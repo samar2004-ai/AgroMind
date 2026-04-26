@@ -1,0 +1,50 @@
+# Global ignores for AgroMind monorepo
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+back/.venv/
+
+# Local env files
+.env
+.env.*
+!.env.example
+
+# Logs and runtime artifacts
+*.log
+*.pid
+*.db-journal
+
+# SQLite and local DB files
+*.db
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+build/
+dist/
+web-build/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# OneDrive / Office temp files
+~$*
+*.tmp
+*.temp
+*.bak

@@ -1,0 +1,175 @@
+import json
+import logging
+import re
+from datetime import datetime
+from threading import Thread
+
+import paho.mqtt.client as mqtt
+
+from app.config import settings
+from app.database import SessionLocal
+from app.models import Measurement, Node, Zone
+from app.services.ai_service import run_ai_analysis
+
+logger = logging.getLogger(__name__)
+
+# Extracts numeric id from values like "zone_1"
+ZONE_PATTERN = re.compile(r"\d+")
+
+
+def extract_zone_id(location: str) -> int:
+    match = ZONE_PATTERN.search(location)
+    if match:
+        return int(match.group())
+    return 1
+
+
+def on_connect(client, userdata, flags, rc):
+    if rc == 0:
+        logger.info("Connected to MQTT broker")
+        topic = "smartfarm/+/sensors"
+        client.subscribe(topic)
+        logger.info("Subscribed to topic: %s", topic)
+    else:
+        logger.error("MQTT connection failed, rc=%s", rc)
+
+
+def on_disconnect(client, userdata, rc):
+    if rc != 0:
+        logger.warning("Unexpected MQTT disconnection (rc=%s). Auto-reconnect is active.", rc)
+    else:
+        logger.info("MQTT client disconnected cleanly")
+
+
+def on_message(client, userdata, msg):
+    try:
+        payload = msg.payload.decode("utf-8")
+        data = json.loads(payload)
+        logger.debug("Message received on %s: %s", msg.topic, data)
+
+        device_data = data.get("device", {})
+        node_id = device_data.get("id")
+        location = device_data.get("location", "")
+
+        soil_data = data.get("soil", {})
+        air_data = data.get("air", {})
+        light_data = data.get("light", {})
+
+        if not node_id:
+            logger.warning("Ignored message: missing device.id")
+            return
+
+        zone_id_parsed = extract_zone_id(location)
+
+        db = SessionLocal()
+        try:
+            node = db.query(Node).filter(Node.node_id == node_id).first()
+            if not node:
+                logger.info("Auto-provisioning new node: %s", node_id)
+                zone = db.query(Zone).filter(Zone.id == zone_id_parsed).first()
+                if not zone:
+                    fallback_zone = db.query(Zone).order_by(Zone.id.asc()).first()
+                    if not fallback_zone:
+                        logger.warning(
+                            "Zone %s not found and no zones exist yet. Skipping node auto-provisioning.",
+                            zone_id_parsed,
+                        )
+                        return
+                    logger.warning(
+                        "Zone %s not found. Falling back to existing zone %s.",
+                        zone_id_parsed,
+                        fallback_zone.id,
+                    )
+                    zone_id_parsed = fallback_zone.id
+
+                node = Node(
+                    node_id=node_id,
+                    zone_id=zone_id_parsed,
+                    name=f"Auto-Node {node_id}",
+                    status="active",
+                )
+                db.add(node)
+                db.commit()
+
+            actual_zone_id = node.zone_id if node else zone_id_parsed
+
+            timestamp_str = data.get("timestamp")
+            timestamp = None
+            if timestamp_str:
+                try:
+                    timestamp = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+                    if timestamp.tzinfo is not None:
+                        timestamp = timestamp.replace(tzinfo=None)
+                except ValueError:
+                    logger.warning("Invalid timestamp format: %s. Using current DB time.", timestamp_str)
+
+            measurement = Measurement(
+                zone_id=actual_zone_id,
+                node_id=node_id,
+                temp_air=air_data.get("temperature"),
+                hum_air=air_data.get("humidity"),
+                hum_sol=soil_data.get("humidity"),
+                temp_sol=soil_data.get("temperature"),
+                ec_sol=soil_data.get("ec"),
+                light_lux=light_data.get("lux"),
+                air_quality_ppm=air_data.get("co2_ppm"),
+            )
+
+            if timestamp:
+                measurement.timestamp = timestamp
+
+            db.add(measurement)
+            db.commit()
+            logger.debug("Measurement saved for node %s (zone %s)", node_id, actual_zone_id)
+
+            Thread(target=run_ai_analysis, args=(measurement.id,)).start()
+
+        except Exception as db_err:
+            db.rollback()
+            logger.error("Database save error: %s", db_err)
+        finally:
+            db.close()
+
+    except json.JSONDecodeError:
+        logger.error("JSON decode error on topic %s", msg.topic)
+    except Exception as e:
+        logger.error("Unexpected error in on_message: %s", e)
+
+
+def get_mqtt_client():
+    # Keep VERSION1 for paho-mqtt 2.x compatibility with existing callbacks.
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+    if settings.mqtt_username and settings.mqtt_password:
+        client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
+
+    client.on_connect = on_connect
+    client.on_message = on_message
+    client.on_disconnect = on_disconnect
+
+    # Backoff reconnect when broker is delayed/unavailable.
+    client.reconnect_delay_set(min_delay=2, max_delay=30)
+    return client
+
+
+def start_mqtt_client():
+    client = get_mqtt_client()
+    try:
+        logger.info(
+            "Starting async MQTT connection to %s:%s with auto-reconnect",
+            settings.mqtt_broker,
+            settings.mqtt_port,
+        )
+        # Important: connect_async keeps retrying in background once loop_start runs.
+        client.connect_async(settings.mqtt_broker, settings.mqtt_port, 60)
+        client.loop_start()
+        return client
+    except Exception as e:
+        logger.error("Failed to start MQTT client: %s", e)
+        return None
+
+
+def stop_mqtt_client(client):
+    if client:
+        client.loop_stop()
+        client.disconnect()
+        logger.info("MQTT client stopped")

@@ -1,23 +1,87 @@
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
 from passlib.context import CryptContext
-from jose import jwt
-from datetime import datetime, timedelta
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database import get_db
+from app.models import User
 
 PWD_CONTEXT = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+BEARER_SCHEME = HTTPBearer(auto_error=False)
 
-SECRET_KEY = "AgroMind_2026_Secure_Super_Secret_Key_99_STIP_Tunisia" # هذا هو المفتاح اللي اخترتولك
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_HOURS = 24 # مدة الصلاحية طويلة كما طلبتِ
 
 def hash_password(password: str):
-    # نزيدو .encode('utf-8') ونقصو أول 72 حرف باش نهنيو على الـ Bcrypt
     return PWD_CONTEXT.hash(password)
 
+
 def verify_password(plain_password, hashed_password):
-    # نفس الشيء هنا عند التثبت
     return PWD_CONTEXT.verify(plain_password, hashed_password)
+
+
 def create_access_token(data: dict):
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
+    to_encode.update(
+        {
+            "exp": expire,
+            "iat": datetime.now(timezone.utc),
+        }
+    )
+    return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(BEARER_SCHEME),
+    db: Session = Depends(get_db),
+):
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+
+    user_id = payload.get("user_id")
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+        )
+
+    return user
+
+
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials = Depends(BEARER_SCHEME),
+    db: Session = Depends(get_db),
+):
+    """Returns the current user if token is valid, otherwise returns None (no 401 raised)."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=[settings.algorithm])
+        user_id = payload.get("user_id")
+        if user_id is None:
+            return None
+        return db.query(User).filter(User.id == user_id).first()
+    except JWTError:
+        return None

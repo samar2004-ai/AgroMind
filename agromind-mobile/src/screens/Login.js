@@ -1,0 +1,150 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../context/AuthContext';
+import { Leaf, Eye, EyeOff, LogIn } from 'lucide-react-native';
+import { COLORS } from '../utils/constants';
+
+const { width } = Dimensions.get('window');
+
+const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, showToggle, onToggle, isPassword }) => (
+  <View className="mb-5">
+    <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">
+      {label}
+    </Text>
+    <View className="relative">
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#5A8070"
+        secureTextEntry={secureTextEntry}
+        autoCapitalize="none"
+        className="bg-smartCard/50 border border-smartCardBorder text-smartText px-4 py-4 rounded-2xl text-base font-medium"
+      />
+      {isPassword && (
+        <TouchableOpacity 
+          onPress={onToggle}
+          className="absolute right-4 top-4"
+        >
+          {secureTextEntry ? <EyeOff size={20} color="#5A8070" /> : <Eye size={20} color="#C9A84C" />}
+        </TouchableOpacity>
+      )}
+    </View>
+  </View>
+);
+
+export default function Login({ onGoToSignup }) {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+
+  const handleLogin = async () => {
+    if (!identifier || !password) {
+      setError('Veuillez remplir tous les champs.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const success = await login(identifier, password);
+      if (!success) {
+        setError('Email ou mot de passe incorrect.');
+      }
+    } catch (err) {
+      setError('Erreur de connexion au serveur.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
+      {/* Background Decorations */}
+      <View className="absolute inset-0 opacity-10 pointer-events-none">
+         <View className="absolute -top-10 -left-10 transform rotate-[-20deg]">
+           <Leaf size={width * 0.8} color={COLORS.gold} />
+         </View>
+         <View className="absolute bottom-20 -right-10 transform rotate-[15deg]">
+           <Leaf size={width * 0.7} color={COLORS.gold} />
+         </View>
+         <View className="absolute top-[40%] left-[30%] opacity-5">
+           <Leaf size={150} color={COLORS.gold} />
+         </View>
+      </View>
+
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        className="flex-1"
+      >
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="px-6 py-10" showsVerticalScrollIndicator={false}>
+          {/* Logo & Header */}
+          <View className="items-center mb-12 mt-10">
+            <View className="w-24 h-24 bg-smartGold/10 rounded-[32px] items-center justify-center border border-smartGold/20 mb-6 shadow-xl shadow-smartGold/10">
+              <Leaf size={48} color={COLORS.gold} />
+            </View>
+            <Text className="text-smartGold text-4xl font-black uppercase tracking-tighter">AgroMind</Text>
+            <Text className="text-smartTextSub text-[10px] tracking-[6px] uppercase mt-2 opacity-60">Smart IOT Monitor</Text>
+          </View>
+
+          {/* Form */}
+          <View className="bg-smartCard/40 p-8 rounded-[48px] border border-smartCardBorder shadow-2xl">
+            <View className="mb-10">
+              <Text className="text-smartText text-3xl font-black">Connexion</Text>
+              <Text className="text-smartTextSub text-sm mt-1">Accédez à votre ferme AgroMind</Text>
+            </View>
+
+            {error ? (
+              <View className="bg-smartDangerDim border border-smartDangerBorder p-4 rounded-2xl mb-6">
+                <Text className="text-smartDanger text-xs font-bold">{error}</Text>
+              </View>
+            ) : null}
+
+            <InputField 
+              label="Adresse Email"
+              placeholder="votre@email.com"
+              value={identifier}
+              onChangeText={setIdentifier}
+            />
+
+            <InputField 
+              label="Mot de Passe"
+              placeholder="••••••••"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPass}
+              isPassword={true}
+              onToggle={() => setShowPass(!showPass)}
+            />
+
+            <TouchableOpacity 
+              onPress={handleLogin}
+              disabled={loading}
+              className={`bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6 shadow-lg shadow-smartGold/20 ${loading ? 'opacity-50' : ''}`}
+            >
+              <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">
+                {loading ? 'Connexion...' : 'Se Connecter'}
+              </Text>
+              {!loading && <LogIn size={20} color="#050B07" />}
+            </TouchableOpacity>
+
+            <View className="flex-row justify-center mt-10">
+              <Text className="text-smartTextSub text-sm">Pas encore de compte ? </Text>
+              <TouchableOpacity onPress={onGoToSignup}>
+                <Text className="text-smartGold font-bold text-sm">Créer un compte</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Bottom Info */}
+          <View className="items-center mt-auto py-6">
+             <Text className="text-smartTextMuted text-[10px] uppercase tracking-[3px] opacity-40">AgroMind v1.0 • Premium Edition</Text>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

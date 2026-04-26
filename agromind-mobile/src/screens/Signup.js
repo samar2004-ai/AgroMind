@@ -1,0 +1,278 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../context/AuthContext';
+import { Leaf, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react-native';
+import { COLORS } from '../utils/constants';
+import { LOCATIONS, SOIL_TYPES, SOIL_CROPS, CROPS_LIST } from '../utils/signupConstants';
+
+const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType }) => (
+  <View className="mb-4">
+    <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">
+      {label}
+    </Text>
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor="#5A8070"
+      secureTextEntry={secureTextEntry}
+      keyboardType={keyboardType}
+      className="bg-smartCard/50 border border-smartCardBorder text-smartText px-4 py-3 rounded-2xl text-base font-medium"
+    />
+  </View>
+);
+
+const Chip = ({ label, selected, onPress }) => (
+  <TouchableOpacity
+    onPress={onPress}
+    className={`px-4 py-2 rounded-full border mb-2 mr-2 ${selected ? 'bg-smartGold/20 border-smartGold' : 'bg-smartText/5 border-smartText/10'}`}
+  >
+    <Text className={`text-xs font-bold ${selected ? 'text-smartGold' : 'text-smartTextSub'}`}>{label}</Text>
+  </TouchableOpacity>
+);
+
+const toNumber = (value) => {
+  const n = parseFloat(String(value || '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+export default function Signup({ onBackToLogin }) {
+  const [step, setStep] = useState(1);
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    farmName: '',
+    totalSurface: '',
+    location: '',
+    soilType: '',
+    crops: [],
+    numZones: 1,
+    zones: [{ name: '', culture: '', surface: '' }],
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { signup } = useAuth();
+
+  const setField = (name, value) => {
+    setFormData((current) => ({ ...current, [name]: value }));
+  };
+
+  const toggleCrop = (crop) => {
+    setFormData((prev) => ({
+      ...prev,
+      crops: prev.crops.includes(crop)
+        ? prev.crops.filter((c) => c !== crop)
+        : [...prev.crops, crop],
+    }));
+  };
+
+  const setZoneSurface = (index, value) => {
+    setFormData((prev) => {
+      const nextZones = [...prev.zones];
+      nextZones[index] = { ...nextZones[index], surface: value };
+      return { ...prev, zones: nextZones };
+    });
+  };
+
+  const handleStep1Next = () => {
+    if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
+      setError("Veuillez remplir tous les champs de l'étape 1.");
+      return;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setError('Les mots de passe ne correspondent pas.');
+      return;
+    }
+    setError('');
+    setStep(2);
+  };
+
+  const handleStep2Next = () => {
+    if (!formData.farmName || !formData.totalSurface || !formData.location || !formData.soilType || formData.crops.length === 0) {
+      setError("Veuillez remplir toutes les informations de la ferme.");
+      return;
+    }
+
+    const autoZones = formData.crops.map((crop, index) => ({
+      name: `Zone ${String.fromCharCode(65 + index)}`,
+      culture: crop,
+      surface: '',
+    }));
+
+    setFormData((prev) => ({
+      ...prev,
+      numZones: autoZones.length || 1,
+      zones: autoZones.length ? autoZones : prev.zones,
+    }));
+    setError('');
+    setStep(3);
+  };
+
+  const handleSubmit = async () => {
+    const zonesValid = formData.zones.every((z) => z.name && z.culture && String(z.surface || '').trim() !== '');
+    if (!zonesValid) {
+      setError('Veuillez remplir les surfaces de toutes les zones.');
+      return;
+    }
+
+    const totalSurface = toNumber(formData.totalSurface);
+    const sumZones = formData.zones.reduce((sum, z) => sum + toNumber(z.surface), 0);
+    if (Math.abs(sumZones - totalSurface) > 0.01) {
+      setError(
+        `Somme des zones (${sumZones.toFixed(2)} ha) differente de la surface totale (${totalSurface.toFixed(2)} ha).`
+      );
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      const result = await signup(formData);
+      if (!result.success) {
+        setError(result.message || "Erreur lors de l'inscription.");
+      }
+    } catch (err) {
+      setError('Erreur de connexion au serveur.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const availableCrops = formData.soilType ? SOIL_CROPS[formData.soilType] || [] : CROPS_LIST;
+
+  return (
+    <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
+      <View className="absolute inset-0 opacity-10 pointer-events-none">
+        <View className="absolute -top-10 -left-10 transform rotate-[-20deg]">
+          <Leaf size={300} color={COLORS.gold} />
+        </View>
+      </View>
+
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="px-6 py-6" showsVerticalScrollIndicator={false}>
+          <View className="flex-row items-center justify-between mb-8 mt-4">
+            <View className="flex-row items-center gap-3">
+              <View className="w-12 h-12 bg-smartGold/10 rounded-2xl items-center justify-center border border-smartGold/20">
+                <Leaf size={26} color={COLORS.gold} />
+              </View>
+              <View>
+                <Text className="text-smartGold text-lg font-black uppercase tracking-tight">Inscription</Text>
+                <Text className="text-smartTextSub text-[10px] uppercase tracking-widest">
+                  Etape {step}/3
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity onPress={onBackToLogin} className="bg-smartText/5 px-4 py-2 rounded-full border border-smartText/10">
+              <Text className="text-smartTextSub text-xs font-bold">Retour</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View className="bg-smartCard/40 p-6 rounded-[40px] border border-smartCardBorder shadow-2xl mb-10">
+            {error ? (
+              <View className="bg-smartDangerDim border border-smartDangerBorder p-4 rounded-2xl mb-6">
+                <Text className="text-smartDanger text-xs font-bold">{error}</Text>
+              </View>
+            ) : null}
+
+            {step === 1 ? (
+              <View>
+                <Text className="text-smartText text-2xl font-black mb-1">Bienvenue</Text>
+                <Text className="text-smartTextSub text-xs mb-8">Vos informations utilisateur</Text>
+                <InputField label="Nom Complet" placeholder="Ahmed Ben Salah" value={formData.fullName} onChangeText={(v) => setField('fullName', v)} />
+                <InputField label="Email" placeholder="votre@email.com" value={formData.email} onChangeText={(v) => setField('email', v)} keyboardType="email-address" />
+                <InputField label="Telephone" placeholder="+216 ..." value={formData.phone} onChangeText={(v) => setField('phone', v)} keyboardType="phone-pad" />
+                <InputField label="Mot de passe" placeholder="********" value={formData.password} onChangeText={(v) => setField('password', v)} secureTextEntry />
+                <InputField label="Confirmation" placeholder="********" value={formData.confirmPassword} onChangeText={(v) => setField('confirmPassword', v)} secureTextEntry />
+                <TouchableOpacity onPress={handleStep1Next} className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6">
+                  <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">Suivant</Text>
+                  <ArrowRight size={20} color="#050B07" />
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            {step === 2 ? (
+              <View>
+                <Text className="text-smartText text-2xl font-black mb-1">Votre Ferme</Text>
+                <Text className="text-smartTextSub text-xs mb-8">Configuration generale</Text>
+                <InputField label="Nom de la ferme" placeholder="Ferme El Baraka" value={formData.farmName} onChangeText={(v) => setField('farmName', v)} />
+                <InputField label="Surface (Hectares)" placeholder="5.5" value={formData.totalSurface} onChangeText={(v) => setField('totalSurface', v)} keyboardType="numeric" />
+
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Region</Text>
+                <View className="flex-row flex-wrap mb-4">
+                  {LOCATIONS.map((loc) => (
+                    <Chip key={loc} label={loc} selected={formData.location === loc} onPress={() => setField('location', loc)} />
+                  ))}
+                </View>
+
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Type de sol</Text>
+                <View className="flex-row flex-wrap mb-4">
+                  {SOIL_TYPES.map((soil) => (
+                    <Chip key={soil} label={soil} selected={formData.soilType === soil} onPress={() => setField('soilType', soil)} />
+                  ))}
+                </View>
+
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Cultures</Text>
+                <View className="flex-row flex-wrap mb-6">
+                  {availableCrops.map((crop) => (
+                    <Chip key={crop} label={crop} selected={formData.crops.includes(crop)} onPress={() => toggleCrop(crop)} />
+                  ))}
+                </View>
+
+                <View className="flex-row gap-4 mt-2">
+                  <TouchableOpacity onPress={() => setStep(1)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
+                    <ArrowLeft size={24} color={COLORS.textSub} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={handleStep2Next} className="bg-smartGold flex-1 py-5 rounded-2xl items-center flex-row justify-center shadow-lg shadow-smartGold/20">
+                    <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">Configurer Zones</Text>
+                    <ArrowRight size={20} color="#050B07" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            {step === 3 ? (
+              <View>
+                <Text className="text-smartText text-2xl font-black mb-1">Zones</Text>
+                <Text className="text-smartTextSub text-xs mb-8">
+                  Renseignez la surface de chaque zone ({formData.numZones}).
+                </Text>
+
+                {formData.zones.map((zone, idx) => (
+                  <View key={`${zone.name}-${idx}`} className="mb-4 bg-smartText/5 border border-smartText/10 rounded-2xl p-4">
+                    <View className="flex-row justify-between items-center mb-2">
+                      <Text className="text-smartGold font-black text-xs uppercase">{zone.name}</Text>
+                      <Text className="text-smartGreen text-[10px] font-bold uppercase">{zone.culture}</Text>
+                    </View>
+                    <InputField
+                      label="Surface zone (Hectares)"
+                      value={String(zone.surface)}
+                      onChangeText={(v) => setZoneSurface(idx, v)}
+                      keyboardType="numeric"
+                      placeholder="Ex: 1.5"
+                    />
+                  </View>
+                ))}
+
+                <View className="flex-row gap-4 mt-2">
+                  <TouchableOpacity onPress={() => setStep(2)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
+                    <ArrowLeft size={24} color={COLORS.textSub} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={handleSubmit} disabled={loading} className="bg-smartGold flex-1 py-5 rounded-2xl items-center flex-row justify-center shadow-lg shadow-smartGold/20">
+                    <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">
+                      {loading ? 'Creation...' : 'Finaliser'}
+                    </Text>
+                    <CheckCircle2 size={20} color="#050B07" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

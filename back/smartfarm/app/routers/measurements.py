@@ -1,79 +1,259 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime, timedelta
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import and_, desc, func
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
-from .. import models, schemas, database
-from typing import List, Optional
-from datetime import datetime
+
+from app import database, models, schemas
+from app.security import get_current_user, get_optional_user
+from app.services.ai_rules import compute_health_score, evaluate_rules
+from ai.inference.ai_models import ml_engine
 
 router = APIRouter(tags=["Measurements"])
+STALE_NODE_WINDOW_MINUTES = 5
 
-# ──────────────────────────────────────────────────────────
-# ✅ FIXED: /latest endpoint - returns most recent measurement
-# ──────────────────────────────────────────────────────────
+
+def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
+    zone = db.query(models.Zone).filter(models.Zone.id == zone_id).first()
+    if not zone:
+        raise HTTPException(status_code=404, detail="Zone not found")
+    return zone
+
+
+def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
+    zone = _get_zone_or_404(db, zone_id)
+    farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
+    if not farm:
+        raise HTTPException(status_code=404, detail="Farm not found")
+    if farm.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+
+def _ensure_node_access(db: Session, current_user: models.User, node_id: str):
+    node = db.query(models.Node).filter(models.Node.node_id == node_id).first()
+    if not node:
+        raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+    _ensure_zone_access(db, current_user, node.zone_id)
+
+
 @router.get("/latest")
 def get_latest_measurement(
     zone_id: Optional[int] = Query(None),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    """
-    Get the most recent measurement(s).
-
-    - If zone_id provided: returns latest from that zone
-    - If no zone_id: returns latest from all zones
-
-    Returns fields in format matching frontend expectations.
-    """
     try:
         query = db.query(models.Measurement).order_by(desc(models.Measurement.timestamp))
 
         if zone_id:
+            _ensure_zone_access(db, current_user, zone_id)
             query = query.filter(models.Measurement.zone_id == zone_id)
+        else:
+            query = (
+                query.join(models.Zone, models.Measurement.zone_id == models.Zone.id)
+                .join(models.Farm, models.Zone.farm_id == models.Farm.id)
+                .filter(models.Farm.user_id == current_user.id)
+            )
 
         latest = query.first()
 
         if not latest:
             return {"message": "No measurements available yet"}
 
-        # ✅ Map database column names to frontend-friendly names
         return {
-            "temperature": getattr(latest, 'temp_air', 0),
-            "humidity": getattr(latest, 'hum_air', 0),
-            "soilHumidity": getattr(latest, 'hum_sol', 0),
-            "soilTemperature": getattr(latest, 'temp_sol', 0),
-            "soilEC": getattr(latest, 'ec_sol', 0),
-            "light": getattr(latest, 'light_lux', 0),
-            "airQualityPPM": getattr(latest, 'air_quality_ppm', 0),
+            "temperature": getattr(latest, "temp_air", 0),
+            "humidity": getattr(latest, "hum_air", 0),
+            "soilHumidity": getattr(latest, "hum_sol", 0),
+            "soilTemperature": getattr(latest, "temp_sol", 0),
+            "soilEC": getattr(latest, "ec_sol", 0),
+            "light": getattr(latest, "light_lux", 0),
+            "airQualityPPM": getattr(latest, "air_quality_ppm", 0),
             "node_id": latest.node_id,
             "zone_id": latest.zone_id,
             "timestamp": latest.timestamp.isoformat() if latest.timestamp else None,
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Error fetching latest measurement: {str(e)}"
+        raise HTTPException(status_code=500, detail=f"Error fetching latest measurement: {str(e)}")
+
+
+@router.get("/latest_all_nodes")
+def get_latest_all_nodes(
+    db: Session = Depends(database.get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    try:
+        node_ids_query = None
+        if current_user is None:
+            # Public access: return all nodes (ESP32 display, before login)
+            node_ids_query = db.query(models.Node.node_id)
+        else:
+            node_ids_query = (
+                db.query(models.Node)
+                .join(models.Zone, models.Node.zone_id == models.Zone.id)
+                .join(models.Farm, models.Zone.farm_id == models.Farm.id)
+                .filter(models.Farm.user_id == current_user.id)
+                .with_entities(models.Node.node_id)
+            )
+
+        node_ids = [row[0] for row in node_ids_query.all()]
+        if not node_ids:
+            return []
+
+        # N+1 fix:
+        # 1 query to get latest timestamp per node, 1 query to fetch corresponding measurements.
+        latest_ts_subquery = (
+            db.query(
+                models.Measurement.node_id.label("node_id"),
+                func.max(models.Measurement.timestamp).label("latest_timestamp"),
+            )
+            .filter(models.Measurement.node_id.in_(node_ids))
+            .group_by(models.Measurement.node_id)
+            .subquery()
         )
 
+        measurements = (
+            db.query(models.Measurement)
+            .join(
+                latest_ts_subquery,
+                and_(
+                    models.Measurement.node_id == latest_ts_subquery.c.node_id,
+                    models.Measurement.timestamp == latest_ts_subquery.c.latest_timestamp,
+                ),
+            )
+            .all()
+        )
 
-# ──────────────────────────────────────────────────────────
-# Create a new measurement (ESP32 sends data)
-# ──────────────────────────────────────────────────────────
+        # Handle rare tie on same timestamp for a node by keeping the newest id.
+        latest_by_node = {}
+        for m in measurements:
+            current = latest_by_node.get(m.node_id)
+            if current is None or (m.timestamp, m.id) > (current.timestamp, current.id):
+                latest_by_node[m.node_id] = m
+
+        results = []
+        stale_cutoff = datetime.utcnow() - timedelta(minutes=STALE_NODE_WINDOW_MINUTES)
+        for node_id in node_ids:
+            latest = latest_by_node.get(node_id)
+            if latest:
+                if latest.timestamp and latest.timestamp < stale_cutoff:
+                    continue
+                results.append(
+                    {
+                        "temperature": getattr(latest, "temp_air", 0),
+                        "humidity": getattr(latest, "hum_air", 0),
+                        "soilHumidity": getattr(latest, "hum_sol", 0),
+                        "soilTemperature": getattr(latest, "temp_sol", 0),
+                        "soilEC": getattr(latest, "ec_sol", 0),
+                        "light": getattr(latest, "light_lux", 0),
+                        "airQualityPPM": getattr(latest, "air_quality_ppm", 0),
+                        "node_id": node_id,
+                        "zone_id": latest.zone_id,
+                        "timestamp": latest.timestamp.isoformat() if latest.timestamp else None,
+                    }
+                )
+        return results
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching latest measurements: {str(e)}")
+
+
+@router.get("/analysis/{zone_id}")
+def analyze_zone(
+    zone_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: Optional[models.User] = Depends(get_optional_user),
+):
+    """
+    Analyze the current state of a zone using the AI Farmer models and Rule-Based Engine.
+    """
+    try:
+        # AI test mode:
+        # - Authenticated users keep access control
+        # - Anonymous access is allowed for live demo/testing
+        if current_user is not None:
+            _ensure_zone_access(db, current_user, zone_id)
+
+        # Get latest measurements for this zone (we can aggregate if multiple nodes exist)
+        latest_measurements = (
+            db.query(models.Measurement)
+            .filter(models.Measurement.zone_id == zone_id)
+            .order_by(desc(models.Measurement.timestamp))
+            .limit(10) # Get recent ones
+            .all()
+        )
+
+        if not latest_measurements:
+            return {"status": "no_data", "message": "No data available for analysis in this zone"}
+
+        # Use the most recent one for simple analysis
+        latest = latest_measurements[0]
+        data_dict = {
+            "temperature": getattr(latest, "temp_air", 0),
+            "humidity": getattr(latest, "hum_air", 0),
+            "soilHumidity": getattr(latest, "hum_sol", 0),
+            "soilTemperature": getattr(latest, "temp_sol", 0),
+            "soilEC": getattr(latest, "ec_sol", 0),
+            "light": getattr(latest, "light_lux", 0),
+            "ppm": getattr(latest, "air_quality_ppm", 0)
+        }
+
+        zone = _get_zone_or_404(db, zone_id)
+        farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
+        culture_type = zone.culture_type
+        soil_type = farm.soil_type if farm else None
+
+        # 1. Rule-Based Engine (context-aware: culture + soil)
+        rules_recommendations = evaluate_rules(
+            data_dict,
+            culture_type=culture_type,
+            soil_type=soil_type,
+        )
+
+        # 2. Machine Learning Engine
+        ml_prediction = ml_engine.predict_state(data_dict)
+        health_score, health_status = compute_health_score(rules_recommendations, ml_prediction)
+
+        return {
+            "status": "success",
+            "zone_id": zone_id,
+            "zone_name": zone.name,
+            "culture_type": culture_type,
+            "soil_type": soil_type,
+            "health_score": health_score,
+            "zone_status": health_status,
+            "data": data_dict,
+            "ml_analysis": {
+                "status": ml_prediction["ml_status"],
+                "anomaly_detected": ml_prediction["anomaly_detected"]
+            },
+            "rules_recommendations": rules_recommendations,
+            "recommendations": rules_recommendations,
+            "recommended_action": rules_recommendations[0]["action"] if rules_recommendations else "Aucune action requise"
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error analyzing zone: {str(e)}")
+
+
 @router.post("/")
 def create_measurement(
     measurement: schemas.MeasurementCreate,
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    """Create a new measurement record from ESP32"""
     try:
-        # Verify zone exists
-        zone = db.query(models.Zone).filter(models.Zone.id == measurement.zone_id).first()
-        if not zone:
-            raise HTTPException(status_code=404, detail=f"Zone {measurement.zone_id} not found")
+        _ensure_zone_access(db, current_user, measurement.zone_id)
 
-        # Verify node exists (if provided)
-        if measurement.node_id:
-            node = db.query(models.Node).filter(models.Node.node_id == measurement.node_id).first()
-            if not node:
-                raise HTTPException(status_code=404, detail=f"Node {measurement.node_id} not found")
+        node = db.query(models.Node).filter(models.Node.node_id == measurement.node_id).first()
+        if not node:
+            raise HTTPException(status_code=404, detail=f"Node {measurement.node_id} not found")
+
+        if node.zone_id != measurement.zone_id:
+            raise HTTPException(status_code=400, detail="Node does not belong to provided zone")
 
         new_measurement = models.Measurement(
             temp_air=measurement.temperature,
@@ -85,7 +265,7 @@ def create_measurement(
             air_quality_ppm=measurement.airQualityPPM,
             zone_id=measurement.zone_id,
             node_id=measurement.node_id,
-            timestamp=datetime.utcnow()
+            timestamp=datetime.utcnow(),
         )
         db.add(new_measurement)
         db.commit()
@@ -99,17 +279,16 @@ def create_measurement(
         raise HTTPException(status_code=500, detail=f"Error creating measurement: {str(e)}")
 
 
-# ──────────────────────────────────────────────────────────
-# Get measurements history for a zone
-# ──────────────────────────────────────────────────────────
 @router.get("/zone/{zone_id}")
 def get_zone_measurements(
     zone_id: int,
-    limit: int = Query(40, le=100),  # max 100 for safety
-    db: Session = Depends(database.get_db)
+    limit: int = Query(40, le=100),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    """Get recent measurements for a specific zone"""
     try:
+        _ensure_zone_access(db, current_user, zone_id)
+
         measurements = (
             db.query(models.Measurement)
             .filter(models.Measurement.zone_id == zone_id)
@@ -127,27 +306,23 @@ def get_zone_measurements(
                 "airQualityPPM": m.air_quality_ppm,
                 "timestamp": m.timestamp.isoformat() if m.timestamp else None,
             }
-            for m in reversed(measurements)  # oldest first
+            for m in reversed(measurements)
         ]
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching measurements: {str(e)}")
 
 
-# ──────────────────────────────────────────────────────────
-# Get measurements for a specific node
-# ──────────────────────────────────────────────────────────
 @router.get("/node/{node_id}")
 def get_node_measurements(
     node_id: str,
     limit: int = Query(40, le=100),
-    db: Session = Depends(database.get_db)
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    """Get recent measurements from a specific node"""
     try:
-        # Verify node exists
-        node = db.query(models.Node).filter(models.Node.node_id == node_id).first()
-        if not node:
-            raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+        _ensure_node_access(db, current_user, node_id)
 
         measurements = (
             db.query(models.Measurement)
@@ -168,26 +343,34 @@ def get_node_measurements(
             }
             for m in reversed(measurements)
         ]
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching node measurements: {str(e)}")
 
 
-# ──────────────────────────────────────────────────────────
-# Health check endpoint (for debugging)
-# ──────────────────────────────────────────────────────────
 @router.get("/health")
-def health_check(db: Session = Depends(database.get_db)):
-    """Check if measurements table is accessible"""
+def health_check(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
+):
     try:
-        count = db.query(models.Measurement).count()
+        count = (
+            db.query(models.Measurement)
+            .join(models.Zone, models.Measurement.zone_id == models.Zone.id)
+            .join(models.Farm, models.Zone.farm_id == models.Farm.id)
+            .filter(models.Farm.user_id == current_user.id)
+            .count()
+        )
+
         return {
             "status": "ok",
             "measurement_count": count,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }
     except Exception as e:
         return {
             "status": "error",
             "error": str(e),
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.utcnow().isoformat(),
         }

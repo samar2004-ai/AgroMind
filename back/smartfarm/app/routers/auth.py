@@ -51,6 +51,19 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             created_at=datetime.datetime.utcnow(),
         )
         db.add(default_farm)
+        db.flush()
+
+        # Create zones if provided
+        if user_data.zones:
+            for z in user_data.zones:
+                new_zone = models.Zone(
+                    farm_id=default_farm.id,
+                    name=z.name,
+                    culture_type=z.culture,
+                    surface=z.surface
+                )
+                db.add(new_zone)
+        
         db.commit()
         db.refresh(new_user)
 

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 
@@ -29,19 +30,23 @@ const getBaseUrl = () => {
   }
 
   const host = getExpoHost();
+  
+  // High priority: Use detected Expo host if it's on the correct subnet
+  if (host && host.startsWith('192.168.1.')) {
+    return `http://${host}:8000`;
+  }
+
+  // Fallback to the specific IP detected from ipconfig
+  const PC_IP = '192.168.1.11';
+  
   if (host && !isTunnelHost(host)) {
     const url = `http://${host}:8000`;
     console.log('[API] Backend URL inferred from Expo host:', url);
     return url;
   }
 
-  if (host && isTunnelHost(host)) {
-    console.warn(
-      '[API] Expo tunnel host detected. Define EXPO_PUBLIC_API_URL with your LAN backend URL, e.g. http://192.168.1.50:8000'
-    );
-  }
-
-  const fallback = 'http://127.0.0.1:8000';
+  // Fallback logic
+  const fallback = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : `http://${PC_IP}:8000`;
   console.log('[API] Backend URL fallback:', fallback);
   return fallback;
 };

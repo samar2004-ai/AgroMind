@@ -1,12 +1,14 @@
+from datetime import datetime, timedelta
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app import database, models, schemas
-from app.security import get_current_user
+from app.security import get_current_user, get_optional_user
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
+ACTIVE_ALERT_FRESHNESS_MINUTES = 15
 
 
 def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
@@ -75,16 +77,44 @@ def get_recent_alerts(
     limit: int = 50,
     include_resolved: bool = Query(False),
     db: Session = Depends(database.get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User | None = Depends(get_optional_user),
 ):
-    query = (
-        db.query(models.Alert)
-        .join(models.Zone, models.Alert.zone_id == models.Zone.id)
-        .join(models.Farm, models.Zone.farm_id == models.Farm.id)
-        .filter(models.Farm.user_id == current_user.id)
-    )
+    query = db.query(models.Alert)
+
+    if current_user is not None:
+        query = (
+            query.join(models.Zone, models.Alert.zone_id == models.Zone.id)
+            .join(models.Farm, models.Zone.farm_id == models.Farm.id)
+            .filter(models.Farm.user_id == current_user.id)
+        )
 
     if not include_resolved:
         query = query.filter(models.Alert.resolved_at == None)
+
+        # Show only active alerts tied to nodes that still report recent data.
+        # This prevents stale unresolved alerts from old/replaced nodes.
+        fresh_cutoff = datetime.utcnow() - timedelta(minutes=ACTIVE_ALERT_FRESHNESS_MINUTES)
+        latest_node_measurement = (
+            db.query(
+                models.Measurement.node_id.label("node_id"),
+                func.max(models.Measurement.timestamp).label("latest_ts"),
+            )
+            .group_by(models.Measurement.node_id)
+            .subquery()
+        )
+
+        query = (
+            query.outerjoin(
+                latest_node_measurement,
+                models.Alert.node_id == latest_node_measurement.c.node_id,
+            )
+            .filter(
+                or_(
+                    latest_node_measurement.c.latest_ts >= fresh_cutoff,
+                    models.Alert.node_id == None,
+                    models.Alert.created_at >= fresh_cutoff,
+                )
+            )
+        )
 
     return query.order_by(models.Alert.created_at.desc()).limit(limit).all()

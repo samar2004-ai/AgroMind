@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app import schemas, models, database
-from app.security import hash_password, verify_password, create_access_token
+from app.security import hash_password, verify_password, create_access_token, get_current_user
 import datetime
 
 router = APIRouter()
@@ -16,13 +16,28 @@ def _serialize_user(user, farm):
     return {
         "id": user.id,
         "email": user.email,
-        "fullName": user.full_name,
-        "name": user.full_name,
+        "firstName": user.first_name,
+        "lastName": user.last_name,
+        "fullName": f"{user.first_name} {user.last_name}",
         "role": user.role,
         "farm": farm_payload,
         "farmId": farm.id if farm else None,
         "farmName": farm.farm_name if farm else None,
     }
+
+@router.get("/check-phone/{phone}")
+def check_phone(phone: str, db: Session = Depends(database.get_db)):
+    """Check if a phone number already exists in the database."""
+    # Ensure we normalize the phone number format if needed (e.g., removing + if stored without it)
+    exists = db.query(models.User).filter(models.User.phone == phone).first() is not None
+    return {"exists": exists}
+
+
+@router.get("/check-email/{email}")
+def check_email(email: str, db: Session = Depends(database.get_db)):
+    """Check if an email already exists in the database."""
+    exists = db.query(models.User).filter(models.User.email == email).first() is not None
+    return {"exists": exists}
 
 
 @router.post("/register")
@@ -32,11 +47,18 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
     if user_exists:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email deja utilise")
 
+    if user_data.phone:
+        phone_exists = db.query(models.User).filter(models.User.phone == user_data.phone).first()
+        if phone_exists:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Numero de telephone deja utilise")
+
     try:
         new_user = models.User(
             email=user_data.email,
-            full_name=user_data.fullName,
+            first_name=user_data.firstName,
+            last_name=user_data.lastName,
             hashed_password=hash_password(user_data.password),
+            phone=user_data.phone,
             role="farmer",
         )
         db.add(new_user)
@@ -96,3 +118,16 @@ def login(user_credentials: schemas.UserLogin, db: Session = Depends(database.ge
         "token_type": "bearer",
         "user": _serialize_user(user, first_farm),
     }
+
+
+@router.post("/reauth")
+def reauth(
+    payload: schemas.ReauthRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    user = db.query(models.User).filter(models.User.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Utilisateur introuvable.")
+    is_valid = verify_password(payload.password, user.hashed_password)
+    return {"valid": bool(is_valid)}

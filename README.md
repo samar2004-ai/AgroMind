@@ -102,6 +102,23 @@ npm start
 3. Le frontend interroge l'API (`/api/measurements/latest`) toutes les 3 secondes.
 4. Le dashboard affiche metriques, alertes, historique et carte des zones.
 
+## Rapports mensuels (etat actuel)
+
+- Le rapport mensuel est **base sur les donnees reelles en base** du mois choisi (`YYYY-MM`):
+  - `Prediction` (score/statut),
+  - `Alert` (volume/criticite),
+  - recommandations IA consolidees.
+- Scope supporte:
+  - `GET /api/reports/monthly/{zone_id}` pour une zone,
+  - `GET /api/reports/monthly/farm/{farm_id}` pour un rapport global ferme (toutes zones).
+- Export PDF:
+  - utilise `window.print()` + `@media print` (pas `html2canvas`),
+  - meilleur rendu des graphiques Recharts.
+- Eau (conservation):
+  - saisie manuelle `compteur debut/fin` par mois,
+  - calcul: `consommation = fin - debut`,
+  - comparaison au mois precedent pour mesurer l'amelioration.
+
 ## Notes utiles
 
 - `Front` est un sous-projet Git (submodule).

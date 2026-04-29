@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLiveData } from '../hooks/useLiveData';
@@ -35,7 +35,7 @@ const AlertItem = ({ alert }) => {
       <View className="flex-1">
         <Text className="text-smartText font-bold text-sm leading-5">{alert.msg || alert.message || 'Alerte'}</Text>
         <Text className="text-smartTextSub text-[10px] mt-1 font-bold uppercase opacity-60">
-          {alert.zone || 'SystÃ¨me'} â€¢ {alert.time || 'Ã€ l\'instant'}
+          {alert.zone || 'Système'} • {alert.time || "À l'instant"}
         </Text>
       </View>
       <View className="bg-white/5 px-3 py-1 rounded-full border border-white/10">
@@ -63,9 +63,9 @@ export default function Alerts() {
       <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View className="mb-8">
-          <Text className="text-smartGold text-[10px] font-black uppercase tracking-[4px] mb-1">Centre de contrÃ´le</Text>
+          <Text className="text-smartGold text-[10px] font-black uppercase tracking-[4px] mb-1">Centre de contrôle</Text>
           <Text className="text-smartText text-3xl font-black">Alertes & Conseils</Text>
-          <Text className="text-smartTextSub text-xs mt-1">Actions recommandÃ©es pour vos cultures</Text>
+          <Text className="text-smartTextSub text-xs mt-1">Actions recommandées pour vos cultures</Text>
         </View>
 
         {/* Stats Row */}
@@ -97,14 +97,14 @@ export default function Alerts() {
             <View className="items-center justify-center py-20 bg-smartCard/30 rounded-[40px] border border-dashed border-smartCardBorder">
               <CheckCircle2 size={48} color={COLORS.green} className="opacity-20 mb-4" />
               <Text className="text-smartText font-black text-lg">Tout va bien !</Text>
-              <Text className="text-smartTextSub text-xs text-center mt-2 px-10">Aucune alerte dÃ©tectÃ©e dans vos zones pour le moment.</Text>
+              <Text className="text-smartTextSub text-xs text-center mt-2 px-10">Aucune alerte détectée dans vos zones pour le moment.</Text>
             </View>
           ) : (
             filteredAlerts.map((alert, i) => <AlertItem key={i} alert={alert} />)
           )}
         </View>
 
-        {/* AI Recommendations Section (Mocked like web) */}
+        {/* AI Recommendations Section */}
         <View className="mb-10">
            <View className="flex-row items-center gap-2 mb-4">
               <Zap size={18} color={COLORS.gold} />
@@ -113,7 +113,7 @@ export default function Alerts() {
            <Card className="p-5 bg-smartGold/5 border-smartGold/20">
               <Text className="text-smartGold text-xs font-black uppercase mb-2">Optimisation de l'arrosage</Text>
               <Text className="text-smartText text-sm leading-5">
-                La tempÃ©rature au sol est Ã©levÃ©e en Zone A. Une surveillance accrue de l'humiditÃ© des racines est recommandÃ©e pour les prochaines heures.
+                La température au sol est élevée en Zone A. Une surveillance accrue de l'humidité des racines est recommandée pour les prochaines heures.
               </Text>
            </Card>
         </View>
@@ -122,4 +122,3 @@ export default function Alerts() {
     </SafeAreaView>
   );
 }
-

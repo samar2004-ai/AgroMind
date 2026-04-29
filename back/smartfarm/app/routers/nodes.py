@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app import database, models, schemas
 from app.security import get_current_user
@@ -160,6 +161,12 @@ def delete_node(
         db.delete(node)
         db.commit()
         return {"status": "success", "message": f"Node {node_id} deleted"}
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Suppression impossible: ce noeud contient un historique de mesures. Desactivez-le au lieu de le supprimer.",
+        )
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Error deleting node: {str(e)}")

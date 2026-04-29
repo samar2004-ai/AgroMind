@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import Thread
 
 import paho.mqtt.client as mqtt
@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Extracts numeric id from values like "zone_1"
 ZONE_PATTERN = re.compile(r"\d+")
+FUTURE_TIMESTAMP_TOLERANCE_MINUTES = 2
 
 
 def extract_zone_id(location: str) -> int:
@@ -100,6 +101,14 @@ def on_message(client, userdata, msg):
                     timestamp = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
                     if timestamp.tzinfo is not None:
                         timestamp = timestamp.replace(tzinfo=None)
+                    max_allowed = datetime.utcnow() + timedelta(minutes=FUTURE_TIMESTAMP_TOLERANCE_MINUTES)
+                    if timestamp > max_allowed:
+                        logger.warning(
+                            "Future timestamp detected for node %s: %s. Using server time instead.",
+                            node_id,
+                            timestamp_str,
+                        )
+                        timestamp = None
                 except ValueError:
                     logger.warning("Invalid timestamp format: %s. Using current DB time.", timestamp_str)
 

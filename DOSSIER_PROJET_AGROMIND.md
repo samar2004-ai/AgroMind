@@ -72,7 +72,7 @@ Objectif: surveiller des zones agricoles en temps reel, detecter des anomalies, 
 | `app/routers/nodes.py` | CRUD noeuds (`/api/nodes...`) |
 | `app/routers/measurements.py` | mesures live/historique, analyse IA (`/api/measurements/...`) |
 | `app/routers/alerts.py` | alertes par zone, resume, recentes (`/alerts/...`) |
-| `app/routers/recommendations.py` | recommandations par zone (`/api/recommendations/...`) |
+| `app/routers/recommendations.py` | recommandations par zone + rapports mensuels zone/ferme (`/api/recommendations/...`, `/api/reports/monthly/...`) |
 | `app/routers/__init__.py` | Package routers. |
 
 ### IA et MQTT
@@ -216,7 +216,7 @@ Note: les fichiers `src/pages/X.jsx` sont surtout des re-export vers `src/pages/
 7. Recommandations d actions agronomiques.
 8. Dashboard live web + mode terrain.
 9. Ecran noeuds (etat, batterie, metriques capteurs).
-10. Rapports mensuels + export PDF (web).
+10. Rapports mensuels web sur donnees reelles (zone + ferme) + export PDF print natif.
 11. Application mobile parallele (React Native Expo).
 
 ## 10) Fonctionnement API (resume de bout en bout)
@@ -237,12 +237,26 @@ Note: les fichiers `src/pages/X.jsx` sont surtout des re-export vers `src/pages/
 
 ## 12) Limites connues (honnetes a expliquer au jury)
 1. Les modeles ML sont de type demo (entrainement dummy), pas encore modele terrain reel.
-2. Plusieurs donnees front (ex: rapports mensuels) sont encore en partie statiques.
-3. Polling HTTP (pas websocket) pour le live UI.
-4. Certaines preferences settings sont locales front (pas toutes persistantes backend).
-5. Les tests backend ont ete supprimes dans l etat actuel du repo.
+2. Polling HTTP (pas websocket) pour le live UI.
+3. Certaines preferences settings sont locales front (pas toutes persistantes backend).
+4. La consommation eau mensuelle repose sur saisie compteur debut/fin (validation front), pas sur telemetrie compteur automatique.
+5. Les tests backend automatises restent a renforcer.
 
-## 13) Questions jury probables + reponses courtes
+## 13) Rapport mensuel: logique actuelle (mise a jour)
+1. L utilisateur choisit un mois (`YYYY-MM`).
+2. Backend calcule les indicateurs depuis la base sur la periode:
+   - score moyen sante,
+   - statut global,
+   - alertes totales/critique,
+   - recommandations prioritaires.
+3. Deux modes:
+   - zone (`/api/reports/monthly/{zone_id}`),
+   - ferme globale (`/api/reports/monthly/farm/{farm_id}`) avec synthese par zone.
+4. Export PDF: rendu `window.print()` + CSS `@media print` pour un resultat propre (graphiques inclus).
+5. Partie conservation eau:
+   - consommation relevee = compteur fin - compteur debut,
+   - comparaison au mois precedent pour visualiser gain/perte.
+## 14) Questions jury probables + reponses courtes
 1. Pourquoi MQTT?
    - Protocole leger adapte IoT, faible latence, publication/subscription scalable.
 2. Pourquoi FastAPI?
@@ -256,5 +270,5 @@ Note: les fichiers `src/pages/X.jsx` sont surtout des re-export vers `src/pages/
 6. Comment passer en production?
    - Externaliser secrets/env, base durable, monitoring, CI/CD, vrai modele ML entraine, tests automatises.
 
-## 14) Resume final a retenir
+## 15) Resume final a retenir
 AgroMind est une plateforme IoT agricole modulaire qui collecte des mesures terrain en temps reel, les analyse avec une IA hybride, puis fournit des alertes et recommandations exploitables sur web et mobile.

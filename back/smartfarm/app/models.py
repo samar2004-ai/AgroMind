@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, Boolean, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, Boolean, ForeignKey, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 import datetime
@@ -10,14 +10,15 @@ class User(Base):
     
     id = Column(Integer, primary_key=True)
     email = Column(String(255), unique=True, index=True)
-    full_name = Column(String(255))
+    first_name = Column(String(150))
+    last_name = Column(String(150))
     hashed_password = Column(String(255))
+    phone = Column(String(50), unique=True, index=True, nullable=True)
     role = Column(String(50), default="farmer")
     
     # Relations
     farms = relationship("Farm", back_populates="user", cascade="all, delete-orphan")
     settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
-
 
 class Farm(Base):  # ← NEW!
     __tablename__ = "farms"
@@ -41,9 +42,13 @@ class Zone(Base):
     farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)  # ← Changed!
     name = Column(String(255))
     culture_type = Column(String(100))
+    culture_justification = Column(Text, nullable=True)
     surface = Column(Float)
+    soil_type_override = Column(String(100), nullable=True)
     gps_lat = Column(Float)
     gps_lng = Column(Float)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    deleted_at = Column(DateTime, nullable=True)
     
     farm = relationship("Farm", back_populates="zones")
     measurements = relationship("Measurement", back_populates="zone")
@@ -149,3 +154,34 @@ class UserSettings(Base):
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 
     user = relationship("User", back_populates="settings")
+
+
+class FarmChangeLog(Base):
+    __tablename__ = "farm_change_logs"
+
+    id = Column(Integer, primary_key=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    action = Column(String(50), nullable=False)
+    entity_type = Column(String(50), nullable=False)
+    entity_id = Column(Integer, nullable=True)
+    before_json = Column(JSON, nullable=True)
+    after_json = Column(JSON, nullable=True)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+
+
+class MonthlyWaterEntry(Base):
+    __tablename__ = "monthly_water_entries"
+    __table_args__ = (
+        UniqueConstraint("scope_type", "scope_id", "month", name="uq_monthly_water_scope_month"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    scope_type = Column(String(20), nullable=False, index=True)  # "farm" | "zone"
+    scope_id = Column(Integer, nullable=False, index=True)
+    month = Column(String(7), nullable=False, index=True)  # YYYY-MM
+    start_level = Column(Float, nullable=True)
+    end_level = Column(Float, nullable=True)
+    added_volume = Column(Float, nullable=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, index=True)

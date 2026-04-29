@@ -3,6 +3,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.config import settings
 from app.database import Base, engine
@@ -44,11 +45,36 @@ def root():
 mqtt_client_instance = None
 
 
+def _ensure_schema_migrations():
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+
+    if "zones" in tables:
+        zone_cols = {c["name"] for c in inspector.get_columns("zones")}
+        migrations = []
+        if "is_active" not in zone_cols:
+            migrations.append("ALTER TABLE zones ADD COLUMN is_active BOOLEAN DEFAULT TRUE")
+        if "deleted_at" not in zone_cols:
+            migrations.append("ALTER TABLE zones ADD COLUMN deleted_at TIMESTAMP NULL")
+        if "soil_type_override" not in zone_cols:
+            migrations.append("ALTER TABLE zones ADD COLUMN soil_type_override VARCHAR(100) NULL")
+        if "culture_justification" not in zone_cols:
+            migrations.append("ALTER TABLE zones ADD COLUMN culture_justification TEXT NULL")
+
+        with engine.begin() as conn:
+            for sql in migrations:
+                conn.execute(text(sql))
+
+    # farm_change_logs table is created by SQLAlchemy metadata if missing.
+    # Ensure add-only compatibility on existing tables is handled above.
+
+
 @app.on_event("startup")
 def startup_event():
     global mqtt_client_instance
     try:
         Base.metadata.create_all(bind=engine)
+        _ensure_schema_migrations()
         logger.info("Database schema ensured successfully")
     except Exception as exc:
         # Keep API process alive so operators can start DB container then retry requests.

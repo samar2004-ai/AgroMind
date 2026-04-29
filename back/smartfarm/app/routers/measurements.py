@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+﻿from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,6 +12,7 @@ from ai.inference.ai_models import ml_engine
 
 router = APIRouter(tags=["Measurements"])
 STALE_NODE_WINDOW_MINUTES = 5
+FUTURE_DATA_TOLERANCE_MINUTES = 2
 
 
 def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
@@ -44,7 +45,12 @@ def get_latest_measurement(
     current_user: models.User = Depends(get_current_user),
 ):
     try:
-        query = db.query(models.Measurement).order_by(desc(models.Measurement.timestamp))
+        max_allowed_ts = datetime.utcnow() + timedelta(minutes=FUTURE_DATA_TOLERANCE_MINUTES)
+        query = (
+            db.query(models.Measurement)
+            .filter(models.Measurement.timestamp <= max_allowed_ts)
+            .order_by(desc(models.Measurement.timestamp))
+        )
 
         if zone_id:
             _ensure_zone_access(db, current_user, zone_id)
@@ -104,12 +110,16 @@ def get_latest_all_nodes(
 
         # N+1 fix:
         # 1 query to get latest timestamp per node, 1 query to fetch corresponding measurements.
+        max_allowed_ts = datetime.utcnow() + timedelta(minutes=FUTURE_DATA_TOLERANCE_MINUTES)
         latest_ts_subquery = (
             db.query(
                 models.Measurement.node_id.label("node_id"),
                 func.max(models.Measurement.timestamp).label("latest_timestamp"),
             )
-            .filter(models.Measurement.node_id.in_(node_ids))
+            .filter(
+                models.Measurement.node_id.in_(node_ids),
+                models.Measurement.timestamp <= max_allowed_ts,
+            )
             .group_by(models.Measurement.node_id)
             .subquery()
         )
@@ -176,9 +186,13 @@ def analyze_zone(
             _ensure_zone_access(db, current_user, zone_id)
 
         # Get latest measurements for this zone (we can aggregate if multiple nodes exist)
+        max_allowed_ts = datetime.utcnow() + timedelta(minutes=FUTURE_DATA_TOLERANCE_MINUTES)
         latest_measurements = (
             db.query(models.Measurement)
-            .filter(models.Measurement.zone_id == zone_id)
+            .filter(
+                models.Measurement.zone_id == zone_id,
+                models.Measurement.timestamp <= max_allowed_ts,
+            )
             .order_by(desc(models.Measurement.timestamp))
             .limit(10) # Get recent ones
             .all()
@@ -237,6 +251,96 @@ def analyze_zone(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error analyzing zone: {str(e)}")
+
+
+@router.get("/analysis/farm")
+@router.get("/analysis-farm")
+def analyze_farm(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """
+    Analyze the current global farm state by averaging latest values of each zone.
+    """
+    try:
+        farms = db.query(models.Farm).filter(models.Farm.user_id == current_user.id).all()
+        farm_ids = [farm.id for farm in farms]
+        if not farm_ids:
+            return {"status": "no_data", "message": "No farm available for this user"}
+
+        zone_ids = [
+            zone.id
+            for zone in db.query(models.Zone).filter(models.Zone.farm_id.in_(farm_ids)).all()
+        ]
+        if not zone_ids:
+            return {"status": "no_data", "message": "No zones available for this farm"}
+
+        max_allowed_ts = datetime.utcnow() + timedelta(minutes=FUTURE_DATA_TOLERANCE_MINUTES)
+        latest_ts_subquery = (
+            db.query(
+                models.Measurement.zone_id.label("zone_id"),
+                func.max(models.Measurement.timestamp).label("latest_timestamp"),
+            )
+            .filter(
+                models.Measurement.zone_id.in_(zone_ids),
+                models.Measurement.timestamp <= max_allowed_ts,
+            )
+            .group_by(models.Measurement.zone_id)
+            .subquery()
+        )
+
+        latest_measurements = (
+            db.query(models.Measurement)
+            .join(
+                latest_ts_subquery,
+                and_(
+                    models.Measurement.zone_id == latest_ts_subquery.c.zone_id,
+                    models.Measurement.timestamp == latest_ts_subquery.c.latest_timestamp,
+                ),
+            )
+            .all()
+        )
+
+        if not latest_measurements:
+            return {"status": "no_data", "message": "No measurement data available for farm analysis"}
+
+        count = len(latest_measurements)
+        avg_data = {
+            "temperature": sum((m.temp_air or 0) for m in latest_measurements) / count,
+            "humidity": sum((m.hum_air or 0) for m in latest_measurements) / count,
+            "soilHumidity": sum((m.hum_sol or 0) for m in latest_measurements) / count,
+            "soilTemperature": sum((m.temp_sol or 0) for m in latest_measurements) / count,
+            "soilEC": sum((m.ec_sol or 0) for m in latest_measurements) / count,
+            "light": sum((m.light_lux or 0) for m in latest_measurements) / count,
+            "ppm": sum((m.air_quality_ppm or 0) for m in latest_measurements) / count,
+        }
+
+        rules_recommendations = evaluate_rules(avg_data)
+        ml_prediction = ml_engine.predict_state(avg_data)
+        health_score, health_status = compute_health_score(rules_recommendations, ml_prediction)
+
+        primary_farm = farms[0] if farms else None
+        return {
+            "status": "success",
+            "scope": "farm",
+            "farm_id": primary_farm.id if primary_farm else None,
+            "farm_name": primary_farm.farm_name if primary_farm else None,
+            "zones_count": len(zone_ids),
+            "health_score": health_score,
+            "zone_status": health_status,
+            "data": avg_data,
+            "ml_analysis": {
+                "status": ml_prediction["ml_status"],
+                "anomaly_detected": ml_prediction["anomaly_detected"],
+            },
+            "rules_recommendations": rules_recommendations,
+            "recommendations": rules_recommendations,
+            "recommended_action": rules_recommendations[0]["action"] if rules_recommendations else "Aucune action requise",
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error analyzing farm: {str(e)}")
 
 
 @router.post("/")
@@ -374,3 +478,4 @@ def health_check(
             "error": str(e),
             "timestamp": datetime.utcnow().isoformat(),
         }
+

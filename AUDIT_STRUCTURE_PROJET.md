@@ -2,6 +2,12 @@
 
 Date: 2026-04-26
 
+Mise a jour documentaire: 2026-04-27
+- Rapports mensuels web: passage en mode dynamique base de donnees (zone + ferme).
+- Endpoint ferme ajoute: `/api/reports/monthly/farm/{farm_id}`.
+- Export PDF rapports: `window.print()` + `@media print` (remplace l approche `html2canvas`).
+- Suivi eau mensuel: saisie compteur debut/fin + comparaison au mois precedent.
+
 ## 1) Vue globale
 AgroMind est un monorepo avec 5 blocs principaux:
 - `back/smartfarm`: Backend FastAPI + IA + ingestion MQTT + scripts utilitaires.
@@ -192,6 +198,8 @@ Objectif du flux:
 
 8. `Front/structure.io` semble decrire des dossiers non presents (`build`, `docs`) et un ancien nom projet.
    - Impact: doc potentiellement obsolete.
+
+9. La section rapports de ce document etait initialement basee sur une version statique du front; ce point est desormais corrige (rapports dynamiques reels).
 
 ---
 

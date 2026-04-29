@@ -1,0 +1,496 @@
+﻿import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { SHARED_FORM_STYLES } from '../../utils/helpers';
+import { CROPS_LIST, LOCATIONS, SOIL_CROPS, SOIL_TYPES } from './constants';
+import { getPasswordStrength, validateField } from './helpers';
+
+const FieldError = ({ message }) => (message ? <div style={{ marginTop: 6, color: '#FCA5A5', fontSize: 12 }}>{message}</div> : null);
+
+export default function Signup() {
+  const [step, setStep] = useState(1);
+  const [formData, setFormData] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    countryCode: '+216',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    farmName: '',
+    totalSurface: '',
+    location: '',
+    soilType: '',
+    crops: [],
+    numZones: 1,
+    zones: [{ name: '', culture: '', surface: '' }],
+  });
+  const [touched, setTouched] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [soilWarning, setSoilWarning] = useState('');
+  const { signup, checkPhone, checkEmail } = useAuth();
+  const navigate = useNavigate();
+
+  const errors = useMemo(
+    () => {
+      // Controle supplementaire sur le numero de telephone
+      let phoneError = validateField('phone', formData.phone, formData);
+      const phone = formData.phone;
+      
+      if (!phoneError && phone) {
+        // Ne doit pas commencer par 0
+        if (phone.startsWith('0')) {
+          phoneError = 'Le numero Ne doit pas commencer par 0.';
+        } else {
+          // Longueur selon le pays (+216 : 8 chiffres, autres : 9 chiffres)
+          const minLengths = { '+216': 8, '+33': 9, '+213': 9, '+212': 9 };
+          const requiredLen = minLengths[formData.countryCode] || 8;
+          if (phone.length !== requiredLen) {
+            phoneError = `Format requis : ${formData.countryCode} puis ${requiredLen} chiffres.`;
+          }
+        }
+      }
+      // Peut ajouter d'autres Controles ici (ex : blacklist, API SIM, etc.)
+      return {
+        firstName: validateField('firstName', formData.firstName, formData),
+        lastName: validateField('lastName', formData.lastName, formData),
+        email: validateField('email', formData.email, formData),
+        phone: phoneError,
+        password: validateField('password', formData.password, formData),
+        confirmPassword: validateField('confirmPassword', formData.confirmPassword, formData),
+        farmName: validateField('farmName', formData.farmName, formData),
+        totalSurface: validateField('totalSurface', formData.totalSurface, formData),
+        location: validateField('location', formData.location, formData),
+        soilType: validateField('soilType', formData.soilType, formData),
+        crops: validateField('crops', formData.crops, formData),
+      };
+    },
+    [formData]
+  );
+
+  const strength = getPasswordStrength(formData.password);
+  const availableCrops = formData.soilType ? SOIL_CROPS[formData.soilType] || [] : CROPS_LIST;
+  const isValid = Object.values(errors).every((value) => !value);
+
+  const setField = (name, value) => {
+    // Gestion speciale pour le changement de type de sol
+    if (name === 'soilType') {
+      const newSoilType = value;
+      const validCrops = newSoilType ? (SOIL_CROPS[newSoilType] || []) : CROPS_LIST;
+      const removedCrops = formData.crops.filter((crop) => !validCrops.includes(crop));
+      if (removedCrops.length > 0) {
+        setSoilWarning(
+          `Attention : Les cultures suivantes ne sont pas compatibles avec le type de sol selectionne et seront retirees : ${removedCrops.join(', ')}`
+        );
+      } else {
+        setSoilWarning('');
+      }
+      setFormData((current) => ({
+        ...current,
+        [name]: value,
+        crops: current.crops.filter((crop) => validCrops.includes(crop)),
+      }));
+      setTouched((current) => ({ ...current, [name]: true }));
+      return;
+    }
+    setFormData((current) => ({ ...current, [name]: value }));
+    setTouched((current) => ({ ...current, [name]: true }));
+  };
+
+  const toggleCrop = (crop) => {
+    setField(
+      'crops',
+      formData.crops.includes(crop) ? formData.crops.filter((item) => item !== crop) : [...formData.crops, crop]
+    );
+  };
+
+  const setZoneField = (index, field, value) => {
+    setFormData((prev) => {
+      const newZones = [...prev.zones];
+      newZones[index] = { ...newZones[index], [field]: value };
+      return { ...prev, zones: newZones };
+    });
+  };
+
+  const handleNext = async () => {
+    setTouched((prev) => ({ ...prev, firstName: true, lastName: true, email: true, phone: true, password: true, confirmPassword: true }));
+    
+    if (!errors.firstName && !errors.lastName && !errors.email && !errors.phone && !errors.password && !errors.confirmPassword) {
+      setLoading(true);
+      setApiError('');
+      
+      try {
+        // Parallel checks for performance
+        const [emailExists, phoneExists] = await Promise.all([
+          checkEmail(formData.email),
+          checkPhone(formData.countryCode + formData.phone)
+        ]);
+
+        if (emailExists) {
+          setApiError('Cette adresse email est deja utilisee.');
+          setLoading(false);
+          return;
+        }
+
+        if (phoneExists) {
+          setApiError('Ce numero de telephone est deja utilise.');
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        setApiError('Erreur de verification des informations.');
+        setLoading(false);
+        return;
+      }
+      
+      setLoading(false);
+      setStep(2);
+    }
+  };
+
+  const handleStep2Next = () => {
+    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, location: true, soilType: true, crops: true }));
+    if (!errors.farmName && !errors.totalSurface && !errors.location && !errors.soilType && !errors.crops) {
+      // Automate zones based on selected crops
+      const autoZones = formData.crops.map((crop, index) => ({
+        name: `Zone ${String.fromCharCode(65 + index)}`, // Zone A, Zone B...
+        culture: crop,
+        surface: '',
+      }));
+
+      setFormData((prev) => ({
+        ...prev,
+        numZones: formData.crops.length,
+        zones: autoZones,
+      }));
+      setStep(3);
+    }
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, location: true, soilType: true, crops: true }));
+    setApiError('');
+
+    // Check if all zones are filled
+    const zonesValid = formData.zones.every(z => z.name && z.culture && z.surface);
+    if (!isValid || !zonesValid) {
+      if (!zonesValid) setApiError('Veuillez remplir tous les champs de chaque zone.');
+      return;
+    }
+
+    // Check if total surface equals sum of zones
+    const sumZones = formData.zones.reduce((sum, z) => sum + parseFloat(z.surface || 0), 0);
+    const totalSurface = parseFloat(formData.totalSurface || 0);
+
+    if (Math.abs(sumZones - totalSurface) > 0.01) {
+      setApiError(`La somme des surfaces des zones (${sumZones.toFixed(2)} ha) doit etre egale a la surface totale de la ferme (${totalSurface.toFixed(2)} ha).`);
+      return;
+    }
+
+    setLoading(true);
+    // Concatene le prefixe au numero de telephone pour l'envoi
+    const dataToSend = {
+      ...formData,
+      phone: formData.countryCode + formData.phone.replace(/^\+/, ''),
+    };
+    const result = await signup(dataToSend);
+    setLoading(false);
+
+    if (!result.success) {
+      setApiError(result.message || 'Inscription impossible.');
+      return;
+    }
+
+    navigate('/');
+  };
+
+  return (
+    <div style={{ 
+      height: '100vh', 
+      width: '100%', 
+      position: 'relative', 
+      background: `url(${process.env.PUBLIC_URL}/smartfarm-bg.png) center/cover no-repeat`,
+      fontFamily: "'DM Sans', sans-serif", 
+      overflow: 'hidden' 
+    }}>
+      <style>{SHARED_FORM_STYLES}</style>
+
+      {/* Logos de fond supprimes */}
+      
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(400px, 680px)', height: '100%', position: 'relative', zIndex: 1 }}>
+
+        <section style={{ position: 'relative', padding: '72px 88px', display: 'flex', alignItems: 'center', background: 'linear-gradient(to right, rgba(2, 6, 4, 0.95) 0%, rgba(2, 6, 4, 0.4) 100%)' }}>
+          <div style={{ position: 'relative', zIndex: 1, maxWidth: 560, marginTop: -40 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 64 }}>
+              {soilWarning && (
+                <div style={{ marginBottom: 8, color: '#FCA5A5', fontSize: 13, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.12)', borderRadius: 8, padding: 8 }}>
+                  {soilWarning}
+                </div>
+              )}
+              <div>
+                <div style={{ fontSize: 28, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em', lineHeight: 1.1 }}>AgroMind</div>
+                <div style={{ fontSize: 10, color: '#C9A84C', fontWeight: 800, letterSpacing: '0.3em', textTransform: 'uppercase', opacity: 0.8, marginTop: 4 }}>Onboarding</div>
+              </div>
+            </div>
+
+            <h1 style={{ fontSize: 'clamp(40px, 5vw, 60px)', fontWeight: 950, color: '#E2EDE7', marginBottom: 24, lineHeight: 1.05, letterSpacing: '-0.03em' }}>
+              Creez votre espace
+              <br />
+              <span style={{ background: 'linear-gradient(90deg, #C9A84C, #E8D080)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>pour piloter votre ferme</span>
+            </h1>
+            <p style={{ color: '#A3B8AD', fontSize: 18, maxWidth: 520, lineHeight: 1.6 }}>
+              Configurez votre compte et vos secteurs dans une interface intelligente et premium.
+            </p>
+          </div>
+        </section>
+
+        <section style={{ 
+          position: 'relative', 
+          zIndex: 1, 
+          padding: '48px 80px', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'center', 
+          background: 'rgba(3, 7, 5, 0.65)', 
+          backdropFilter: 'blur(35px) brightness(0.8)',
+          WebkitBackdropFilter: 'blur(35px) brightness(0.8)',
+          boxShadow: '-15px 0 45px rgba(0,0,0,0.6)', 
+          borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
+          overflowY: 'auto' 
+        }}>
+          <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 540 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 32 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 24, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>
+                  {step === 1 ? 'Creer un compte' : step === 2 ? 'Configurer ma ferme' : 'Configurer mes secteurs'}
+                </div>
+                <div style={{ fontSize: 14, color: '#A3B8AD', marginTop: 4 }}>
+                  {step === 1 ? 'Etape 1/3 : Informations utilisateur' : step === 2 ? 'Etape 2/3 : Details de la ferme' : 'Etape 3/3 : Configuration des zones'}
+                </div>
+              </div>
+            </div>
+
+          {apiError ? <div style={{ marginBottom: 12, color: '#FCA5A5', padding: 10, borderRadius: 10, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.12)' }}>{apiError}</div> : null}
+
+          {step === 1 && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Prenom</label>
+                  <input className="lp-input" type="text" value={formData.firstName} placeholder="Prenom" onChange={(event) => setField('firstName', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                  <FieldError message={touched.firstName ? errors.firstName : ''} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Nom</label>
+                  <input className="lp-input" type="text" value={formData.lastName} placeholder="Nom" onChange={(event) => setField('lastName', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                  <FieldError message={touched.lastName ? errors.lastName : ''} />
+                </div>
+              </div>
+
+              {[
+                ['email', 'Adresse email', 'email', 'vous@email.com'],
+                ['phone', 'Telephone', 'tel', '12345678'],
+              ].map(([name, label, type, placeholder]) => (
+                <div key={name}>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
+                  {name === 'phone' ? (
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      <select 
+                        value={formData.countryCode} 
+                        onChange={(e) => setField('countryCode', e.target.value)}
+                        style={{ 
+                          width: '120px',
+                          padding: '16px 12px', 
+                          fontSize: 16, 
+                          borderRadius: 14, 
+                          background: 'rgba(2, 8, 4, 0.6)', 
+                          backdropFilter: 'blur(10px)',
+                          border: '1px solid rgba(201, 168, 76, 0.3)',
+                          color: '#E8D080',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          fontWeight: '700'
+                        }}
+                      >
+                        <option value="+216" style={{ background: '#030705', color: '#E8D080' }}>Tunisie +216</option>
+                        <option value="+33" style={{ background: '#030705', color: '#E8D080' }}>France +33</option>
+                        <option value="+213" style={{ background: '#030705', color: '#E8D080' }}>Algerie +213</option>
+                        <option value="+212" style={{ background: '#030705', color: '#E8D080' }}>Maroc +212</option>
+                      </select>
+                      <input 
+                        className="lp-input" 
+                        type={type} 
+                        value={formData[name].replace(/^\+216|^\+33|^\+213|^\+212/, '')} 
+                        placeholder={placeholder} 
+                        onChange={(event) => {
+                          // Empeche la saisie du prefixe dans l'input
+                          let val = event.target.value.replace(/^\+216|^\+33|^\+213|^\+212/, '');
+                          // Optionnel : n'accepte que des chiffres
+                          val = val.replace(/[^0-9]/g, '');
+                          setField(name, val);
+                        }} 
+                        style={{ flex: 1, padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} 
+                      />
+
+                    </div>
+                  ) : (
+                    <input className="lp-input" type={type} value={formData[name]} placeholder={placeholder} onChange={(event) => setField(name, event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                  )}
+                  <FieldError message={touched[name] ? errors[name] : ''} />
+                </div>
+              ))}
+
+              <div>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Mot de passe</label>
+                <input className="lp-input" type="password" value={formData.password} placeholder="Mot de passe securise" onChange={(event) => setField('password', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                {formData.password ? (
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: strength.width, background: strength.color, borderRadius: 6 }} />
+                    </div>
+                    <div style={{ fontSize: 12, color: strength.color, marginTop: 6, fontWeight: 600 }}>Force : {strength.level}</div>
+                  </div>
+                ) : null}
+                <FieldError message={touched.password ? errors.password : ''} />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Confirmation</label>
+                <input className="lp-input" type="password" value={formData.confirmPassword} placeholder="Confirmer le mot de passe" onChange={(event) => setField('confirmPassword', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                <FieldError message={touched.confirmPassword ? errors.confirmPassword : ''} />
+              </div>
+
+              <button className="lp-btn" type="button" onClick={handleNext} style={{ marginTop: 12, padding: '18px', fontSize: 16, fontWeight: 800 }}>
+                <span style={{ position: 'relative', zIndex: 1 }}>Continuer vers la ferme &rarr;</span>
+              </button>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {[
+                ['farmName', 'Nom de la ferme', 'text', 'Ex : Ferme El Baraka'],
+                ['totalSurface', 'Surface Totale (Hectares)', 'number', 'Ex : 5.5']
+              ].map(([name, label, type, placeholder]) => (
+                <div key={name}>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
+                  <input className="lp-input" type={type} step={type === 'number' ? "0.01" : undefined} value={formData[name]} placeholder={placeholder} onChange={(event) => setField(name, event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                  <FieldError message={touched[name] ? errors[name] : ''} />
+                </div>
+              ))}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Region</label>
+                  <select className="lp-select" value={formData.location} onChange={(event) => setField('location', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }}>
+                    <option value="">Selectionner</option>
+                    {LOCATIONS.map((location) => <option key={location} value={location}>{location}</option>)}
+                  </select>
+                  <FieldError message={touched.location ? errors.location : ''} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Type de sol</label>
+                  <select className="lp-select" value={formData.soilType} onChange={(event) => setField('soilType', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }}>
+                    <option value="">Selectionner</option>
+                    {SOIL_TYPES.map((soil) => <option key={soil} value={soil}>{soil}</option>)}
+                  </select>
+                  <FieldError message={touched.soilType ? errors.soilType : ''} />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cultures</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
+                  {availableCrops.map((crop) => {
+                    const selected = formData.crops.includes(crop);
+                    return (
+                      <button
+                        key={crop}
+                        type="button"
+                        onClick={() => toggleCrop(crop)}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: 20,
+                          border: `1px solid ${selected ? '#C9A84C' : 'rgba(52,211,153,0.18)'}`,
+                          background: selected ? 'rgba(201,168,76,0.14)' : 'rgba(255,255,255,0.03)',
+                          color: selected ? '#C9A84C' : '#688274',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {crop}
+                      </button>
+                    );
+                  })}
+                </div>
+                <FieldError message={touched.crops ? errors.crops : ''} />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+                <button className="lp-btn-secondary" type="button" onClick={() => setStep(1)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
+                  &larr;
+                </button>
+                <button className="lp-btn" type="button" onClick={handleStep2Next} style={{ padding: '18px', fontSize: 16, fontWeight: 800 }}>
+                  <span style={{ position: 'relative', zIndex: 1 }}>Suivant: Configurer mes Zones &rarr;</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div style={{ background: 'rgba(201,168,76,0.06)', padding: '12px 16px', borderRadius: 12, border: '1px solid rgba(201,168,76,0.12)', marginBottom: 4 }}>
+                <div style={{ fontSize: 13, color: '#E8D080', fontWeight: 600 }}>Configuration Automatique</div>
+                <div style={{ fontSize: 11, color: '#6B8978', marginTop: 2 }}>
+                  Nous avons cree {formData.numZones} zone{formData.numZones > 1 ? 's' : ''} basee{formData.numZones > 1 ? 's' : ''} sur vos cultures.
+                </div>
+              </div>
+
+              <div style={{ maxHeight: '420px', overflowY: 'auto', paddingRight: '8px', display: 'grid', gap: 16 }}>
+                {formData.zones.map((zone, index) => (
+                  <div key={index} style={{ padding: '16px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(201,168,76,0.1)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#C9A84C', textTransform: 'uppercase' }}>{zone.name}</div>
+                      <div style={{ fontSize: 11, background: 'rgba(52,211,153,0.1)', color: '#34D399', padding: '2px 8px', borderRadius: 10 }}>{zone.culture}</div>
+                    </div>
+                    <div style={{ display: 'grid', gap: 12 }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, color: '#5A8070', marginBottom: 6 }}>Surface du secteur (Hectares)</label>
+                        <input 
+                          className="lp-input" 
+                          type="number"
+                          step="0.1"
+                          value={zone.surface}
+                          placeholder="Indiquez la surface"
+                          onChange={(e) => setZoneField(index, 'surface', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+                <button className="lp-btn-secondary" type="button" onClick={() => setStep(2)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
+                  &larr;
+                </button>
+                <button className="lp-btn" type="submit" disabled={loading} style={{ padding: '18px', fontSize: 16, fontWeight: 800 }}>
+                  <span style={{ position: 'relative', zIndex: 1 }}>{loading ? 'Creation en cours...' : 'Finaliser & Creer mon compte'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ marginTop: 32, textAlign: 'center' }}>
+            <span style={{ fontSize: 16, color: '#6B8978' }}>Vous avez deja un compte ? </span>
+            <Link to="/login" style={{ fontSize: 16, color: '#E8D080', fontWeight: 800 }}>Connectez-vous</Link>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+);
+}
+
+

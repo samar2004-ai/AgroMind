@@ -1,4 +1,4 @@
-// ── SettingsFarmSetup Sub-Components ──────────────────────────────────────
+//  SettingsFarmSetup Sub-Components 
 import { T } from '../../utils/helpers';
 
 /** Leaf logo SVG for decorative use */
@@ -82,3 +82,4 @@ export const ToggleSwitch = ({ label, desc, value, onChange, color = '#C9A84C' }
     </button>
   </div>
 );
+

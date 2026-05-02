@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { SHARED_FORM_STYLES } from '../../utils/helpers';
@@ -256,4 +256,5 @@ export default function Login() {
     </div>
   );
 }
+
 

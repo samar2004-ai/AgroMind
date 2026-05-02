@@ -2,13 +2,12 @@ import { T } from '../../utils/helpers';
 
 export const CULTURES = [
   { value: 'tomate', label: 'Tomate' },
+  { value: 'pomme_de_terre', label: 'Pomme de terre' },
+  { value: 'poivron', label: 'Poivron' },
+  { value: 'olivier', label: 'Olivier' },
   { value: 'olive', label: 'Olive' },
+  { value: 'laitue', label: 'Laitue' },
   { value: 'piment', label: 'Piment' },
-  { value: 'ble', label: 'Ble' },
-  { value: 'orge', label: 'Orge' },
-  { value: 'pomme', label: 'Pomme de terre' },
-  { value: 'pasteque', label: 'Pasteque' },
-  { value: 'autre', label: 'Autre' },
 ];
 
 export const DEFAULT_THRESHOLDS = [

@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session
 
 from app import database, models, schemas
 from app.security import get_current_user, get_optional_user
+from app.routers.requests import (
+    maybe_auto_complete_extension_on_first_data,
+)
 from app.services.ai_rules import compute_health_score, evaluate_rules
 from ai.inference.ai_models import ml_engine
 
@@ -359,6 +362,9 @@ def create_measurement(
         if node.zone_id != measurement.zone_id:
             raise HTTPException(status_code=400, detail="Node does not belong to provided zone")
 
+        if (node.status or "").lower() != "active":
+            node.status = "active"
+
         new_measurement = models.Measurement(
             temp_air=measurement.temperature,
             hum_air=measurement.humidity,
@@ -372,6 +378,12 @@ def create_measurement(
             timestamp=datetime.utcnow(),
         )
         db.add(new_measurement)
+        db.flush()
+        maybe_auto_complete_extension_on_first_data(
+            db,
+            node_public_id=measurement.node_id,
+            zone_id=measurement.zone_id,
+        )
         db.commit()
         db.refresh(new_measurement)
 

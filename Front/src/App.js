@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GLOBAL_STYLES, SHARED_FORM_STYLES, T } from './utils/helpers';
@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import HomeScroll from './pages/HomeScroll';
 import SettingsFarmSetup from './pages/SettingsFarmSetup/index';
+import RequestsPage from './pages/Requests';
 import Sidebar from './components/Sidebar';
 
 const SmartFarmLogo = ({ size = 40, color = '#C9A84C', opacity = 1, style = {} }) => (
@@ -33,7 +34,18 @@ function Layout({ children }) {
   if (!user) return <Navigate to="/login" replace />;
 
   return (
-    <div style={{ minHeight: '100vh', overflow: 'hidden', position: 'relative', background: 'radial-gradient(circle at top left, #0d2713 0%, #04100b 45%, #020704 100%)', color: T.text, fontFamily: "'DM Sans', 'Segoe UI', sans-serif", fontSize: 16, lineHeight: 1.45 }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        overflow: 'hidden',
+        position: 'relative',
+        background: 'radial-gradient(circle at top left, #0d2713 0%, #04100b 45%, #020704 100%)',
+        color: T.text,
+        fontFamily: "'DM Sans', 'Segoe UI', sans-serif",
+        fontSize: 16,
+        lineHeight: 1.45,
+      }}
+    >
       <style>{SHARED_FORM_STYLES}</style>
       <style>{`
         @keyframes bgFloat {
@@ -57,7 +69,18 @@ function Layout({ children }) {
 
       <div style={{ display: 'flex', height: '100vh', position: 'relative', zIndex: 1 }}>
         <Sidebar />
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', borderRadius: 24, border: `1px solid ${T.border}`, boxShadow: '0 0 40px rgba(0,0,0,0.5)', background: 'transparent' }}>
+        <main
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            borderRadius: 24,
+            border: `1px solid ${T.border}`,
+            boxShadow: '0 0 40px rgba(0,0,0,0.5)',
+            background: 'transparent',
+          }}
+        >
           <div style={{ flex: 1, overflowY: 'auto' }}>{children}</div>
         </main>
       </div>
@@ -84,18 +107,47 @@ class ErrorBoundary extends React.Component {
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div style={{ padding: 40, color: '#F87171', background: '#0A0A0A', minHeight: '100vh', fontFamily: 'monospace' }}>
-        <h2>L'application a planté</h2>
-        <pre style={{ background: '#1A1A1A', padding: 20, whiteSpace: 'pre-wrap', borderRadius: 8 }}>{this.state.error ? String(this.state.error) : ''}</pre>
-        <pre style={{ background: '#1A1A1A', padding: 20, whiteSpace: 'pre-wrap', marginTop: 10, fontSize: 12, borderRadius: 8 }}>{this.state.errorInfo?.componentStack || ''}</pre>
+      <div
+        style={{
+          padding: 40,
+          color: '#F87171',
+          background: '#0A0A0A',
+          minHeight: '100vh',
+          fontFamily: 'monospace',
+        }}
+      >
+        <h2>L'application a plante</h2>
+        <pre style={{ background: '#1A1A1A', padding: 20, whiteSpace: 'pre-wrap', borderRadius: 8 }}>
+          {this.state.error ? String(this.state.error) : ''}
+        </pre>
+        <pre
+          style={{
+            background: '#1A1A1A',
+            padding: 20,
+            whiteSpace: 'pre-wrap',
+            marginTop: 10,
+            fontSize: 12,
+            borderRadius: 8,
+          }}
+        >
+          {this.state.errorInfo?.componentStack || ''}
+        </pre>
         <button
           onClick={() => {
             localStorage.clear();
             window.location.href = '/login';
           }}
-          style={{ padding: '10px 20px', marginTop: 20, background: '#F87171', color: '#000', border: 'none', cursor: 'pointer', borderRadius: 5 }}
+          style={{
+            padding: '10px 20px',
+            marginTop: 20,
+            background: '#F87171',
+            color: '#000',
+            border: 'none',
+            cursor: 'pointer',
+            borderRadius: 5,
+          }}
         >
-          Revenir à la connexion
+          Revenir a la connexion
         </button>
       </div>
     );
@@ -103,12 +155,18 @@ class ErrorBoundary extends React.Component {
 }
 
 function AppRoutes() {
+  const { user } = useAuth();
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/" element={<Layout><HomeScroll /></Layout>} />
       <Route path="/settings" element={<Layout><SettingsFarmSetup /></Layout>} />
+      <Route path="/farmer/requests" element={<Layout><RequestsPage mode="farmer" /></Layout>} />
+      <Route path="/admin/requests" element={<Layout><RequestsPage mode="admin" /></Layout>} />
+      <Route path="/requests" element={<Navigate to={isAdmin ? "/admin/requests" : "/farmer/requests"} replace />} />
       <Route path="/farm-setup" element={<Navigate to="/settings" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -127,4 +185,3 @@ export default function App() {
     </ErrorBoundary>
   );
 }
-

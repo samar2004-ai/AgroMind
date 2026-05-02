@@ -8,10 +8,15 @@ from app import database, models, schemas
 from app.security import get_current_user, get_optional_user
 
 router = APIRouter(prefix="/alerts", tags=["Alerts"])
+# Fenetre de "fraicheur" pour considerer qu'un noeud remonte encore des donnees.
 ACTIVE_ALERT_FRESHNESS_MINUTES = 15
 
 
 def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
+    """
+    Verifie que la zone existe et qu'elle appartient a l'utilisateur courant.
+    Cette fonction centralise le controle d'autorisation pour eviter les fuites de donnees.
+    """
     zone = db.query(models.Zone).filter(models.Zone.id == zone_id).first()
     if not zone:
         raise HTTPException(status_code=404, detail="Zone not found")
@@ -31,13 +36,16 @@ def get_alerts_for_zone(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
+    # 1) Controle acces sur la zone demandee.
     _ensure_zone_access(db, current_user, zone_id)
 
+    # 2) On recupere les alertes de la zone (plus recentes en premier).
     query = (
         db.query(models.Alert)
         .filter(models.Alert.zone_id == zone_id)
         .order_by(models.Alert.created_at.desc())
     )
+    # 3) Par defaut, on masque les alertes deja resolues.
     if not include_resolved:
         query = query.filter(models.Alert.resolved_at == None)
 
@@ -46,14 +54,17 @@ def get_alerts_for_zone(
 
 @router.get("/summary/{zone_id}", response_model=schemas.AlertSummary)
 def get_alerts_summary(zone_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    # Verification acces utilisateur -> zone.
     _ensure_zone_access(db, current_user, zone_id)
 
+    # Agregations SQL: nombre total, par criticite, et non resolues.
     total = db.query(func.count(models.Alert.id)).filter(models.Alert.zone_id == zone_id).scalar() or 0
     high = db.query(func.count(models.Alert.id)).filter(models.Alert.zone_id == zone_id, models.Alert.criticality == 'high').scalar() or 0
     medium = db.query(func.count(models.Alert.id)).filter(models.Alert.zone_id == zone_id, models.Alert.criticality == 'medium').scalar() or 0
     low = db.query(func.count(models.Alert.id)).filter(models.Alert.zone_id == zone_id, models.Alert.criticality == 'low').scalar() or 0
     unresolved = db.query(func.count(models.Alert.id)).filter(models.Alert.zone_id == zone_id, models.Alert.resolved_at == None).scalar() or 0
 
+    # Derniere alerte (utile pour afficher "dernier incident").
     latest = (
         db.query(models.Alert)
         .filter(models.Alert.zone_id == zone_id)
@@ -79,8 +90,10 @@ def get_recent_alerts(
     db: Session = Depends(database.get_db),
     current_user: models.User | None = Depends(get_optional_user),
 ):
+    # Base query: alertes globales.
     query = db.query(models.Alert)
 
+    # Si utilisateur connecte: limiter aux alertes de ses fermes.
     if current_user is not None:
         query = (
             query.join(models.Zone, models.Alert.zone_id == models.Zone.id)
@@ -89,10 +102,12 @@ def get_recent_alerts(
         )
 
     if not include_resolved:
+        # On ne garde que les alertes encore ouvertes.
         query = query.filter(models.Alert.resolved_at == None)
 
-        # Show only active alerts tied to nodes that still report recent data.
-        # This prevents stale unresolved alerts from old/replaced nodes.
+        # Filtre anti-bruit:
+        # garder seulement les alertes liees a des noeuds "frais" (mesure recente),
+        # pour eviter d'afficher des alertes anciennes de noeuds abandonnes/remplaces.
         fresh_cutoff = datetime.utcnow() - timedelta(minutes=ACTIVE_ALERT_FRESHNESS_MINUTES)
         latest_node_measurement = (
             db.query(
@@ -110,11 +125,15 @@ def get_recent_alerts(
             )
             .filter(
                 or_(
+                    # Noeud actif recemment
                     latest_node_measurement.c.latest_ts >= fresh_cutoff,
+                    # Alertes non liees a un noeud specifique (conservees)
                     models.Alert.node_id == None,
+                    # Alertes tres recentes (conservees meme sans mesure noeud recente)
                     models.Alert.created_at >= fresh_cutoff,
                 )
             )
         )
 
+    # Reponse finale: recentes d'abord + limite configurable.
     return query.order_by(models.Alert.created_at.desc()).limit(limit).all()

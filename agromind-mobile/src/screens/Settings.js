@@ -7,7 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { COLORS } from '../utils/constants';
 import api from '../api/api';
 import {
-  User, Bell, Map, Shield, ChevronRight, LogOut, Settings as SettingsIcon, Cloud,
+  User, Bell, Map, Shield, ChevronRight, LogOut, Settings as SettingsIcon,
   X, Save, Activity, Plus, Trash2, Sliders
 } from 'lucide-react-native';
 import Card from '../components/Card';
@@ -111,7 +111,6 @@ const num = (v) => {
 export default function Settings() {
   const { user, logout, updateUser } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const [useDemoData, setUseDemoData] = useState(true);
   const [activeModal, setActiveModal] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
@@ -119,7 +118,9 @@ export default function Settings() {
   const [farmData, setFarmData] = useState({
     id: null,
     name: user?.farmName || '',
-    location: '',
+    locationLabel: '',
+    gpsLat: null,
+    gpsLng: null,
     soilType: '',
     surface: '',
   });
@@ -143,10 +144,6 @@ export default function Settings() {
 
   useEffect(() => {
     (async () => {
-      try {
-        const v = await AsyncStorage.getItem('@useDemoData');
-        if (v !== null) setUseDemoData(v === 'true');
-      } catch {}
       try {
         const savedNotifs = await AsyncStorage.getItem('@mobile_notifs');
         if (savedNotifs) setNotifs(JSON.parse(savedNotifs));
@@ -172,7 +169,9 @@ export default function Settings() {
         setFarmData({
           id: farm.id,
           name: farm.farm_name || '',
-          location: farm.location || '',
+          locationLabel: farm.location || '',
+          gpsLat: farm.gps_lat ?? null,
+          gpsLng: farm.gps_lng ?? null,
           soilType: farm.soil_type || '',
           surface: farm.total_surface != null ? String(farm.total_surface) : '',
         });
@@ -212,13 +211,6 @@ export default function Settings() {
     loadFarmConfig();
   }, [user?.id]);
 
-  const onToggleDemo = async (val) => {
-    setUseDemoData(val);
-    try {
-      await AsyncStorage.setItem('@useDemoData', val ? 'true' : 'false');
-    } catch {}
-  };
-
   const addZone = () => {
     setZones([...zones, { id: Date.now(), name: '', surface: '', culture_type: 'tomate', nodeIds: '' }]);
   };
@@ -234,7 +226,6 @@ export default function Settings() {
         let farmId = farmData.id || user?.farmId || user?.farm?.id || null;
         const payload = {
           farm_name: txt(farmData.name) || 'My Farm',
-          location: txt(farmData.location) || null,
           soil_type: txt(farmData.soilType) || null,
           total_surface: num(farmData.surface),
         };
@@ -249,7 +240,6 @@ export default function Settings() {
         if (!farmId) {
           const payload = {
             farm_name: txt(farmData.name) || 'My Farm',
-            location: txt(farmData.location) || null,
             soil_type: txt(farmData.soilType) || null,
             total_surface: num(farmData.surface),
           };
@@ -373,14 +363,6 @@ export default function Settings() {
           <Card className="px-5">
             <SettingItem icon={<Shield size={20} color={COLORS.green} />} label="Mot de passe" sub="Modifier votre acces" onPress={() => setActiveModal('password')} />
             <SettingItem icon={<SettingsIcon size={20} color={COLORS.textSub} />} label="Theme Sombre" showSwitch value={isDark} onValueChange={toggleTheme} />
-            <SettingItem
-              icon={<Cloud size={20} color={COLORS.info} />}
-              label="Use demo data"
-              sub="Afficher des donnees simulees si aucune donnee reelle"
-              showSwitch
-              value={useDemoData}
-              onValueChange={onToggleDemo}
-            />
           </Card>
         </View>
 
@@ -392,7 +374,17 @@ export default function Settings() {
 
       <EditModal visible={activeModal === 'farm'} onClose={() => setActiveModal(null)} title="Identite Ferme" onSave={handleSave} loading={loading}>
         <Input label="Nom de la ferme" value={farmData.name} onChange={(v) => setFarmData({ ...farmData, name: v })} />
-        <Input label="Emplacement" value={farmData.location} onChange={(v) => setFarmData({ ...farmData, location: v })} />
+        <View className="mb-4">
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Localisation GPS</Text>
+          <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-4 py-3.5">
+            <Text className="text-smartText text-sm font-bold">
+              {Number.isFinite(Number(farmData.gpsLat)) && Number.isFinite(Number(farmData.gpsLng))
+                ? `${Number(farmData.gpsLat).toFixed(6)}, ${Number(farmData.gpsLng).toFixed(6)}`
+                : 'Non definie'}
+            </Text>
+            <Text className="text-smartTextSub text-[10px] mt-1">Verrouillee apres la creation du compte.</Text>
+          </View>
+        </View>
         <Input label="Type de sol" value={farmData.soilType} onChange={(v) => setFarmData({ ...farmData, soilType: v })} />
         <Input label="Surface totale (m2)" value={farmData.surface} onChange={(v) => setFarmData({ ...farmData, surface: v })} keyboardType="numeric" />
       </EditModal>

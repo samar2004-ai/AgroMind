@@ -1,4 +1,6 @@
-﻿const DEFAULT_PARAMS = [
+import { cleanBrokenText } from '../../utils/textClean';
+
+const DEFAULT_PARAMS = [
   { label: 'Source', val: 'Capteurs temps reel', alert: false },
   { label: 'Etat', val: 'A verifier', alert: false },
 ];
@@ -49,7 +51,7 @@ function detectAction(text) {
 
   return {
     title: 'Verification recommandee',
-    description: 'Une alerte a été détectée. Vérifiez la zone et confirmez la mesure.',
+    description: 'Une alerte a ete detectee. Verifiez la zone et confirmez la mesure.',
     action: 'Verifier zone',
     params: DEFAULT_PARAMS,
   };
@@ -60,35 +62,38 @@ export function buildRecommendationFromAlert(alert) {
   if (alert?.action && alert?.criticality) {
     const crit = String(alert.criticality || '').toLowerCase();
     const priority = crit === 'high' ? 'critique' : crit === 'medium' ? 'attention' : 'info';
-    const zone = alert.zone || (alert.zone_id ? `Zone ${alert.zone_id}` : 'Zone inconnue');
+    const zone = cleanBrokenText(alert.zone || (alert.zone_id ? `Zone ${alert.zone_id}` : 'Zone inconnue'));
     const timestamp = alert.created_at
       ? new Date(alert.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
       : 'Recent';
+    const action = cleanBrokenText(alert.action || 'Verifier la zone');
+    const parameter = cleanBrokenText(alert.parameter || 'parametre');
+    const issue = cleanBrokenText(alert.issue || 'alerte');
 
     return {
       id: `rec-${alert.id}`,
       priority,
       zone,
-      title: alert.action,
-      description: `${alert.parameter || 'parametre'} - ${alert.issue || 'alerte'}`,
-      alertText: alert.issue || 'Alerte detectee',
-      recommendationText: alert.action || 'Verifier la zone',
-      action: alert.action,
+      title: action,
+      description: `${parameter} - ${issue}`,
+      alertText: issue || 'Alerte detectee',
+      recommendationText: action,
+      action,
       deadline: priority === 'critique' ? 'Maintenant' : priority === 'attention' ? 'Aujourd hui' : 'Cette semaine',
       confidence: priority === 'critique' ? 94 : priority === 'attention' ? 86 : 78,
       model: 'AI Rules Engine',
       timestamp,
       params: [
-        { label: 'Capteur', val: alert.parameter || 'n/a', alert: true },
-        { label: 'Etat', val: alert.issue || 'n/a', alert: true },
+        { label: 'Capteur', val: parameter || 'n/a', alert: true },
+        { label: 'Etat', val: issue || 'n/a', alert: true },
       ],
     };
   }
 
-  const text = (alert.message || alert.msg || '').toLowerCase();
+  const text = cleanBrokenText(alert.message || alert.msg || '').toLowerCase();
   if (!text) return null;
 
-  const zone = alert.zone || (alert.zoneId ? `Zone ${alert.zoneId}` : 'Zone inconnue');
+  const zone = cleanBrokenText(alert.zone || (alert.zoneId ? `Zone ${alert.zoneId}` : 'Zone inconnue'));
   const priority = detectPriority(alert.type, text);
   const detail = detectAction(text);
 
@@ -106,4 +111,3 @@ export function buildRecommendationFromAlert(alert) {
     params: detail.params,
   };
 }
-

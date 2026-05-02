@@ -20,13 +20,17 @@ class User(Base):
     farms = relationship("Farm", back_populates="user", cascade="all, delete-orphan")
     settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
-class Farm(Base):  # ← NEW!
+class Farm(Base):
     __tablename__ = "farms"
     
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     farm_name = Column(String(255))
     location = Column(String(255))
+    gps_lat = Column(Float, nullable=True)
+    gps_lng = Column(Float, nullable=True)
+    location_source = Column(String(50), nullable=True)
+    location_updated_at = Column(DateTime, nullable=True)
     soil_type = Column(String(100))
     total_surface = Column(Float)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
@@ -39,7 +43,7 @@ class Zone(Base):
     __tablename__ = "zones"
     
     id = Column(Integer, primary_key=True)
-    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)  # ← Changed!
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=False)
     name = Column(String(255))
     culture_type = Column(String(100))
     culture_justification = Column(Text, nullable=True)
@@ -55,7 +59,7 @@ class Zone(Base):
     nodes = relationship("Node", back_populates="zone")
 
 
-class Node(Base):  # ← NEW!
+class Node(Base):
     __tablename__ = "nodes"
     
     id = Column(Integer, primary_key=True)
@@ -142,7 +146,7 @@ class UserSettings(Base):
     alerts_enabled = Column(Boolean, default=True, nullable=False)
     email_notif = Column(Boolean, default=True, nullable=False)
     sms_notif = Column(Boolean, default=False, nullable=False)
-    use_demo_data = Column(Boolean, default=True, nullable=False)
+    use_demo_data = Column(Boolean, default=False, nullable=False)
 
     email_alert = Column(String(255), nullable=True)
     phone_sms = Column(String(80), nullable=True)
@@ -185,3 +189,44 @@ class MonthlyWaterEntry(Base):
     end_level = Column(Float, nullable=True)
     added_volume = Column(Float, nullable=True)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, index=True)
+
+
+class ServiceRequest(Base):
+    __tablename__ = "service_requests"
+
+    id = Column(Integer, primary_key=True)
+    type = Column(String(50), nullable=False, index=True)
+    status = Column(String(50), nullable=False, default="pending", index=True)
+
+    farmer_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    farm_id = Column(Integer, ForeignKey("farms.id"), nullable=True, index=True)
+    zone_id = Column(Integer, ForeignKey("zones.id"), nullable=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=True, index=True)
+
+    title = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    priority = Column(String(20), nullable=False, default="medium", index=True)
+    payload_json = Column(JSON, nullable=True)
+    admin_note = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, index=True)
+    closed_at = Column(DateTime, nullable=True, index=True)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True)
+    timestamp = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    actor_role = Column(String(50), nullable=False, index=True)
+    action = Column(String(80), nullable=False, index=True)
+
+    entity_type = Column(String(80), nullable=False, index=True)
+    entity_id = Column(Integer, nullable=True, index=True)
+
+    before_json = Column(JSON, nullable=True)
+    after_json = Column(JSON, nullable=True)
+    note = Column(Text, nullable=True)

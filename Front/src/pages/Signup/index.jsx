@@ -1,8 +1,8 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { SHARED_FORM_STYLES } from '../../utils/helpers';
-import { CROPS_LIST, LOCATIONS, SOIL_CROPS, SOIL_TYPES } from './constants';
+import { CROPS_LIST, SOIL_CROPS, SOIL_TYPES } from './constants';
 import { getPasswordStrength, validateField } from './helpers';
 
 const FieldError = ({ message }) => (message ? <div style={{ marginTop: 6, color: '#FCA5A5', fontSize: 12 }}>{message}</div> : null);
@@ -20,6 +20,8 @@ export default function Signup() {
     farmName: '',
     totalSurface: '',
     location: '',
+    gpsLat: null,
+    gpsLng: null,
     soilType: '',
     crops: [],
     numZones: 1,
@@ -29,6 +31,7 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
   const [soilWarning, setSoilWarning] = useState('');
+  const [geoStatus, setGeoStatus] = useState('');
   const { signup, checkPhone, checkEmail } = useAuth();
   const navigate = useNavigate();
 
@@ -150,8 +153,12 @@ export default function Signup() {
   };
 
   const handleStep2Next = () => {
-    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, location: true, soilType: true, crops: true }));
-    if (!errors.farmName && !errors.totalSurface && !errors.location && !errors.soilType && !errors.crops) {
+    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
+    if (formData.gpsLat == null || formData.gpsLng == null) {
+      setApiError('Veuillez detecter et confirmer la position GPS de votre ferme avant de continuer.');
+      return;
+    }
+    if (!errors.farmName && !errors.totalSurface && !errors.soilType && !errors.crops) {
       // Automate zones based on selected crops
       const autoZones = formData.crops.map((crop, index) => ({
         name: `Zone ${String.fromCharCode(65 + index)}`, // Zone A, Zone B...
@@ -170,8 +177,12 @@ export default function Signup() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, location: true, soilType: true, crops: true }));
+    setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
     setApiError('');
+    if (formData.gpsLat == null || formData.gpsLng == null) {
+      setApiError('Localisation GPS requise. Clique sur "Detecter ma position actuelle".');
+      return;
+    }
 
     // Check if all zones are filled
     const zonesValid = formData.zones.every(z => z.name && z.culture && z.surface);
@@ -194,6 +205,10 @@ export default function Signup() {
     const dataToSend = {
       ...formData,
       phone: formData.countryCode + formData.phone.replace(/^\+/, ''),
+      location: null,
+      gpsLat: formData.gpsLat ?? null,
+      gpsLng: formData.gpsLng ?? null,
+      locationSource: formData.gpsLat != null && formData.gpsLng != null ? 'web_init' : null,
     };
     const result = await signup(dataToSend);
     setLoading(false);
@@ -381,14 +396,40 @@ export default function Signup() {
                 </div>
               ))}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Region</label>
-                  <select className="lp-select" value={formData.location} onChange={(event) => setField('location', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }}>
-                    <option value="">Selectionner</option>
-                    {LOCATIONS.map((location) => <option key={location} value={location}>{location}</option>)}
-                  </select>
-                  <FieldError message={touched.location ? errors.location : ''} />
+                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                    Localisation initiale
+                  </label>
+                  <button
+                    type="button"
+                    className="lp-btn-secondary"
+                    onClick={() => {
+                      if (!navigator.geolocation) {
+                        setGeoStatus('Geolocalisation non supportee sur cet appareil.');
+                        return;
+                      }
+                      setGeoStatus('Detection en cours...');
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          const lat = Number(pos.coords.latitude.toFixed(6));
+                          const lng = Number(pos.coords.longitude.toFixed(6));
+                          setFormData((prev) => ({ ...prev, gpsLat: lat, gpsLng: lng }));
+                          setGeoStatus(`Position detectee: ${lat}, ${lng} (precision ~${Math.round(pos.coords.accuracy || 0)}m)`);
+                        },
+                        (err) => {
+                          setGeoStatus(`Echec geolocalisation: ${err.message}`);
+                        },
+                        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                      );
+                    }}
+                    style={{ width: '100%', justifyContent: 'center' }}
+                  >
+                    Detecter ma position actuelle
+                  </button>
+                  <div style={{ marginTop: 8, fontSize: 12, color: '#A3B8AD' }}>
+                    {geoStatus || 'Veuillez confirmer l emplacement de votre ferme.'}
+                  </div>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Type de sol</label>

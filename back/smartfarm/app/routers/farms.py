@@ -220,6 +220,16 @@ def update_farm(
     _ensure_farm_access(current_user, farm)
     before = serialize_farm(farm)
     try:
+        # Localization is immutable after farm creation (business decision).
+        # The client can still send location in payload, but it must stay identical.
+        incoming_location = farm_data.location if farm_data.location is not None else None
+        current_location = farm.location if farm.location is not None else None
+        if incoming_location != current_location:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="La localisation de la ferme est verrouillee et ne peut pas etre modifiee.",
+            )
+
         total_surface = require_positive_surface(farm_data.total_surface, "Surface totale de la ferme")
         if float(farm.total_surface or 0.0) != total_surface:
             ensure_total_surface_can_shrink(db, farm.id, total_surface)

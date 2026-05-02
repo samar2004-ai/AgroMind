@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import SmartFarmLogo from '../Smartfarmlogo';
 import { API_URL } from '../../config/api';
 import { useAuth } from '../../context/AuthContext';
 import { T } from '../../utils/helpers';
 import { getAuthHeaders } from '../../utils/authToken';
+import { cleanBrokenText } from '../../utils/textClean';
 
 const MONTH_NAMES_FR = {
   '01': 'Janvier',
@@ -112,7 +113,7 @@ function formatCount(v) {
 }
 
 function normalizeLabel(v) {
-  return String(v || '')
+  return cleanBrokenText(String(v || ''))
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -163,10 +164,20 @@ function buildZoneNotes(z) {
   return notes.slice(0, 2);
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   const { logout } = useAuth();
   const [month, setMonth] = useState(toMonthValue(initialMonth));
   const [report, setReport] = useState(null);
+  const [reportRequested, setReportRequested] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [waterStart, setWaterStart] = useState('');
@@ -174,8 +185,9 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   const [waterAdded, setWaterAdded] = useState('');
   const [prevWaterEntry, setPrevWaterEntry] = useState(null);
   const [waterSyncError, setWaterSyncError] = useState('');
-  const waterHydratedRef = useRef(false);
-  const waterSyncEnabledRef = useRef(false);
+  const [waterDirty, setWaterDirty] = useState(false);
+  const [waterSaving, setWaterSaving] = useState(false);
+  const [waterInfo, setWaterInfo] = useState('');
 
   const prevMonthValue = prevMonth(month);
   const waterScopeQuery = useMemo(
@@ -196,9 +208,8 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   useEffect(() => {
     if (!farmId && !zoneId) return;
     let cancelled = false;
-    waterHydratedRef.current = false;
-    waterSyncEnabledRef.current = false;
     setWaterSyncError('');
+    setWaterInfo('');
 
     const fetchWaterEntries = async () => {
       try {
@@ -224,20 +235,16 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
         setWaterStart(currentPayload?.exists ? (currentPayload?.start ?? '') : '');
         setWaterEnd(currentPayload?.exists ? (currentPayload?.end ?? '') : '');
         setWaterAdded(currentPayload?.exists ? (currentPayload?.added ?? '') : '');
+        setWaterDirty(false);
         setPrevWaterEntry(prevPayload?.exists ? prevPayload : null);
-        waterSyncEnabledRef.current = true;
       } catch (e) {
         if (cancelled) return;
         setWaterStart('');
         setWaterEnd('');
         setWaterAdded('');
+        setWaterDirty(false);
         setPrevWaterEntry(null);
         setWaterSyncError(e.message || 'Erreur synchronisation eau.');
-        waterSyncEnabledRef.current = false;
-      } finally {
-        if (!cancelled) {
-          waterHydratedRef.current = true;
-        }
       }
     };
 
@@ -246,61 +253,6 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       cancelled = true;
     };
   }, [month, prevMonthValue, waterScopeQuery, farmId, zoneId, logout]);
-
-  useEffect(() => {
-    if (!waterHydratedRef.current) return;
-    if (!waterSyncEnabledRef.current) return;
-    if (!farmId && !zoneId) return;
-    let cancelled = false;
-
-    const syncWaterEntry = async () => {
-      const hasAny = String(waterStart).trim() || String(waterEnd).trim() || String(waterAdded).trim();
-      const baseUrl = `${API_URL}/api/reports/monthly-water?month=${encodeURIComponent(month)}&${waterScopeQuery}`;
-      try {
-        if (!hasAny) {
-          const delRes = await fetch(baseUrl, {
-            method: 'DELETE',
-            headers: getAuthHeaders(),
-          });
-          if (delRes.status === 401) {
-            logout();
-            throw new Error('Session expiree. Reconnecte-toi.');
-          }
-          if (!delRes.ok) throw new Error('Suppression eau impossible.');
-          return;
-        }
-
-        const putRes = await fetch(baseUrl, {
-          method: 'PUT',
-          headers: {
-            ...getAuthHeaders(),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            start: String(waterStart).trim() === '' ? null : Number(waterStart),
-            end: String(waterEnd).trim() === '' ? null : Number(waterEnd),
-            added: String(waterAdded).trim() === '' ? null : Number(waterAdded),
-          }),
-        });
-        if (putRes.status === 401) {
-          logout();
-          throw new Error('Session expiree. Reconnecte-toi.');
-        }
-        if (!putRes.ok) {
-          const payload = await putRes.json().catch(() => ({}));
-          throw new Error(payload?.detail || 'Sauvegarde eau impossible.');
-        }
-      } catch (e) {
-        if (!cancelled) setWaterSyncError(e.message || 'Erreur synchronisation eau.');
-      }
-    };
-
-    const t = window.setTimeout(syncWaterEntry, 450);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [waterStart, waterEnd, waterAdded, waterScopeQuery, month, farmId, zoneId, logout]);
 
   const waterCalc = useMemo(() => {
     const hasStart = String(waterStart).trim() !== '';
@@ -324,7 +276,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: null,
         reliability: 'LOW',
-        methodLabel: 'Donnees incomplètes',
+        methodLabel: 'Donnees incompletes',
         issue: 'missing_start_end',
       };
     }
@@ -403,7 +355,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     };
   }, []);
 
-  const fetchReport = async () => {
+  const fetchReport = useCallback(async () => {
     if (!zoneId && !farmId) {
       setError('zoneId ou farmId requis.');
       return;
@@ -435,21 +387,39 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [zoneId, farmId, month, logout]);
 
-  const printReport = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      window.setTimeout(() => window.print(), 80);
-    });
-  }, []);
+  useEffect(() => {
+    // On change de mois/scope: on masque le rapport precedent.
+    // Le nouveau rapport sera charge uniquement apres clic sur "Generer rapport".
+    setReport(null);
+    setReportRequested(false);
+    setError('');
+  }, [month, zoneId, farmId]);
+
+  const handleGenerateReport = useCallback(async () => {
+    setReportRequested(true);
+    await fetchReport();
+  }, [fetchReport]);
 
   const health = report?.health_summary || {};
   const alerts = report?.alerts_summary || {};
   const resources = report?.resources || {};
-  const diseases = Array.isArray(report?.diseases_detected) ? report.diseases_detected : [];
-  const recs = Array.isArray(report?.top_recommendations) ? report.top_recommendations : [];
+  const diseases = Array.isArray(report?.diseases_detected)
+    ? report.diseases_detected.map((d) => ({
+        ...d,
+        name: cleanBrokenText(d.name),
+        first_seen: cleanBrokenText(d.first_seen),
+      }))
+    : [];
+  const recs = Array.isArray(report?.top_recommendations)
+    ? report.top_recommendations.map((r) => ({
+        ...r,
+        action: cleanBrokenText(r.action),
+      }))
+    : [];
   const paramBreak = alerts.by_parameter || {};
-  const irrigationNextAction = report?.irrigation_next_action || '';
+  const irrigationNextAction = cleanBrokenText(report?.irrigation_next_action || '');
   const irrigationEfficiencyScore = Number(report?.irrigation_efficiency_score ?? 0);
 
   const zones =
@@ -469,7 +439,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   const [year, mNum] = month.split('-');
   const monthLabel = `${MONTH_NAMES_FR[mNum] || mNum} ${year}`;
-  const canExport = Boolean(report) && waterCanExport;
+  const canExport = Boolean(report) && waterCanExport && !waterDirty;
 
   const hasRealData =
     Number(health.avg_score || 0) > 0 ||
@@ -477,6 +447,8 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     Number(health.days_normal || 0) > 0 ||
     Number(health.days_warning || 0) > 0 ||
     Number(health.days_critical || 0) > 0;
+
+  const visibleZones = hasRealData ? zones : [];
 
   const globalStatus = hasRealData ? (health.global_status || 'NO_DATA') : 'NO_DATA';
   const statusLabel = globalStatus === 'NO_DATA' ? 'AUCUNE DONNEE' : globalStatus;
@@ -526,6 +498,104 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     waterWarningText = 'Valeurs eau incoherentes. Verifie debut, fin et ajouts.';
   }
 
+  const saveWaterInputs = useCallback(async () => {
+    if (!farmId && !zoneId) return;
+
+    setWaterSyncError('');
+    setWaterInfo('');
+
+    if (waterCalc.issue && waterCalc.issue !== 'empty') {
+      setWaterSyncError(waterWarningText);
+      return;
+    }
+
+    const baseUrl = `${API_URL}/api/reports/monthly-water?month=${encodeURIComponent(month)}&${waterScopeQuery}`;
+    setWaterSaving(true);
+
+    try {
+      if (waterCalc.issue === 'empty') {
+        const delRes = await fetch(baseUrl, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        if (delRes.status === 401) {
+          logout();
+          throw new Error('Session expiree. Reconnecte-toi.');
+        }
+        if (!delRes.ok) throw new Error('Suppression eau impossible.');
+      } else {
+        const putRes = await fetch(baseUrl, {
+          method: 'PUT',
+          headers: {
+            ...getAuthHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            start: String(waterStart).trim() === '' ? null : Number(waterStart),
+            end: String(waterEnd).trim() === '' ? null : Number(waterEnd),
+            added: String(waterAdded).trim() === '' ? null : Number(waterAdded),
+          }),
+        });
+        if (putRes.status === 401) {
+          logout();
+          throw new Error('Session expiree. Reconnecte-toi.');
+        }
+        if (!putRes.ok) {
+          const payload = await putRes.json().catch(() => ({}));
+          throw new Error(payload?.detail || 'Validation compteur impossible.');
+        }
+      }
+
+      setWaterDirty(false);
+      setWaterInfo('Compteur valide et enregistre pour ce mois.');
+      if (reportRequested) {
+        await fetchReport();
+      }
+    } catch (e) {
+      setWaterSyncError(e.message || 'Erreur synchronisation eau.');
+    } finally {
+      setWaterSaving(false);
+    }
+  }, [
+    farmId,
+    zoneId,
+    month,
+    waterScopeQuery,
+    waterCalc.issue,
+    waterWarningText,
+    waterStart,
+    waterEnd,
+    waterAdded,
+    logout,
+    fetchReport,
+    reportRequested,
+  ]);
+
+  const handleWaterStartChange = (e) => {
+    setWaterStart(e.target.value);
+    setWaterDirty(true);
+    setWaterInfo('');
+    setWaterSyncError('');
+  };
+
+  const handleWaterEndChange = (e) => {
+    setWaterEnd(e.target.value);
+    setWaterDirty(true);
+    setWaterInfo('');
+    setWaterSyncError('');
+  };
+
+  const handleWaterAddedChange = (e) => {
+    setWaterAdded(e.target.value);
+    setWaterDirty(true);
+    setWaterInfo('');
+    setWaterSyncError('');
+  };
+
+  const exportBlockReason = waterDirty
+    ? 'Valide d abord les compteurs du mois avant export.'
+    : waterWarningText;
+
   const watchPoints = [];
   if ((alerts.critical || 0) > 0) watchPoints.push(`${alerts.critical} alertes critiques a traiter en priorite.`);
   if (diseases.length > 0) watchPoints.push(`${diseases.length} type(s) de maladies detectees pendant la periode.`);
@@ -538,8 +608,120 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   if (zones.some((z) => Number(z.avg_score || 0) >= 70)) positivePoints.push('Au moins une zone est restee dans un etat stable.');
   if (positivePoints.length === 0) positivePoints.push('Continuer la surveillance reguliere de la ferme.');
 
+  const exportHtmlReport = () => {
+    if (!report) return;
+    const farmLabel = report?.farm_name || report?.zone_name || (farmId ? `Ferme #${farmId}` : `Zone #${zoneId}`);
+    const zonesHtml =
+      visibleZones.length === 0
+        ? '<div class="empty">Donnees de zones non disponibles pour cette periode.</div>'
+        : visibleZones
+            .map((z) => {
+              const score = clampPercent(z.avg_score || 0);
+              const zStatus = zoneStatus(Number(z.avg_score || 0));
+              const notes = buildZoneNotes(z).map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+              return `<div class="zone">
+                <div class="zone-top"><strong>${escapeHtml(z.zone_name)}</strong><span class="badge">${escapeHtml(zStatus)}</span></div>
+                <div class="bar"><span style="width:${score}%;"></span></div>
+                <div class="muted">Score: ${score}/100</div>
+                <ul>${notes}</ul>
+              </div>`;
+            })
+            .join('');
+    const alertsHtml =
+      topAlerts.length === 0
+        ? '<div class="empty">Aucune alerte enregistree.</div>'
+        : topAlerts
+            .map((a) => {
+              const p = maxAlertCount > 0 ? (a.count / maxAlertCount) * 100 : 0;
+              return `<div class="row"><div class="name">${escapeHtml(normalizeLabel(a.name))}</div><div class="bar"><span style="width:${p}%;background:#d97706;"></span></div><div class="val">${escapeHtml(formatCount(a.count))}</div></div>`;
+            })
+            .join('');
+    const positiveHtml = positivePoints.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+    const watchHtml = watchPoints.map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+    const recsHtml =
+      recs.length === 0
+        ? '<div class="empty">Aucune recommandation disponible.</div>'
+        : recs
+            .slice(0, 3)
+            .map((r, i) => `<div class="rec"><span class="prio">${escapeHtml(r.priority || i + 1)}</span><div>${escapeHtml(r.action)}</div></div>`)
+            .join('');
+
+    const html = `<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rapport AgroMind - ${escapeHtml(monthLabel)}</title>
+  <style>
+    :root { --bg:#f3f8f4; --card:#f8fcf9; --line:#d7e3dd; --text:#0f172a; --muted:#475569; --brand:#166534; }
+    body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#eaf5ed 0%,#f6fbf7 100%);color:var(--text);}
+    .wrap{max-width:980px;margin:20px auto;padding:0 12px;}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;}
+    .head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--brand);padding-bottom:12px;margin-bottom:14px}
+    .muted{color:var(--muted);font-size:12px}
+    .title{font-size:22px;font-weight:800;color:var(--brand)}
+    .h{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--brand);border-bottom:1px solid #d5e8dd;padding-bottom:6px;margin:12px 0 8px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .kpi{border:1px solid #e2e8f0;border-radius:10px;padding:10px}
+    .kpi b{font-size:30px}
+    .row{display:flex;align-items:center;gap:8px;margin:7px 0}
+    .name{width:180px;font-size:12px;color:#334155}
+    .bar{flex:1;height:8px;border-radius:999px;background:#e5e7eb;overflow:hidden}
+    .bar span{display:block;height:8px;border-radius:999px;background:#15803d}
+    .val{width:48px;text-align:right;font-size:12px;font-weight:700}
+    .zone{border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin:8px 0}
+    .zone-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+    .badge{font-size:11px;border:1px solid #cbd5e1;border-radius:999px;padding:2px 8px;background:#f1f5f9}
+    .muted{color:var(--muted);font-size:12px}
+    .twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    ul{margin:6px 0 0 18px;padding:0}
+    li{font-size:12px;line-height:1.6;margin:2px 0}
+    .rec{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eef2f7}
+    .prio{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:999px;background:#166534;color:#fff;font-size:11px;font-weight:700}
+    .empty{font-size:13px;color:#64748b}
+    .water{border:1px solid #dbe6e0;border-radius:8px;padding:10px;background:#fbfdfc;font-size:12px;line-height:1.8}
+  </style>
+</head>
+<body>
+  <div class="wrap"><div class="card">
+    <div class="head">
+      <div><div class="title">AgroMind</div><div class="muted">Rapport mensuel professionnel</div></div>
+      <div class="muted">Periode: ${escapeHtml(monthLabel)}<br/>Ferme/Zone: ${escapeHtml(farmLabel)}<br/>Genere le: ${escapeHtml(generationDate)}</div>
+    </div>
+    <div class="h">Resume</div><div>${escapeHtml(summaryText)}</div>
+    <div class="h">Indicateurs</div>
+    <div class="grid">${metricCards.map((c) => `<div class="kpi"><div class="muted">${escapeHtml(c.label)}</div><b>${escapeHtml(c.value)}</b><div class="muted">${escapeHtml(c.sub)}</div></div>`).join('')}</div>
+    <div class="h">Etat de chaque zone</div>${zonesHtml}
+    <div class="h">Alertes principales</div>${alertsHtml}
+    <div class="h">Points cles du mois</div>
+    <div class="twocol">
+      <div><strong style="font-size:12px;color:#166534">Ce qui s'est bien passe</strong><ul>${positiveHtml}</ul></div>
+      <div><strong style="font-size:12px;color:#b91c1c">A surveiller</strong><ul>${watchHtml}</ul></div>
+    </div>
+    <div class="h">Recommandations prioritaires</div>${recsHtml}
+    <div class="h">Eau et irrigation</div>
+    <div class="water">
+      <div><strong>Consommation:</strong> ${escapeHtml(waterUsed !== null ? `${waterUsed} L` : '--')} (${escapeHtml(waterMethodLabel)}).</div>
+      <div><strong>Niveaux:</strong> debut ${escapeHtml(waterStartView)}, fin ${escapeHtml(waterEndView)}, ajouts ${escapeHtml(waterAddedView)}.</div>
+      <div><strong>Variation:</strong> ${escapeHtml(waterDelta !== null ? `${waterDelta > 0 ? '+' : ''}${waterDelta} L` : 'non disponible')}.</div>
+      <div><strong>Eau economisee:</strong> ${escapeHtml(resources.estimated_water_saved_liters ?? 0)} L.</div>
+      <div><strong>Indice irrigation:</strong> ${escapeHtml(irrigationEfficiencyScore)}/100.</div>
+      <div><strong>Action conseillee:</strong> ${escapeHtml(irrigationNextAction || 'Aucune recommandation specifique.')}</div>
+    </div>
+  </div></div>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `agromind-report-${month}-${farmId || zoneId || 'scope'}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div style={{ padding: 24, background: T.bg || '#f8fafc', minHeight: '100vh', color: T.text || '#0f172a' }}>
+    <div style={{ padding: 24, background: 'radial-gradient(circle at top left, #0d2713 0%, #04100b 45%, #020704 100%)', minHeight: '100vh', color: T.text || '#0f172a' }}>
       <div
         className="no-print"
         style={{
@@ -564,7 +746,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
           </div>
 
           <button
-            onClick={fetchReport}
+            onClick={handleGenerateReport}
             disabled={loading}
             style={{
               border: 'none',
@@ -587,7 +769,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               type="number"
               placeholder="ex: 1200"
               value={waterStart}
-              onChange={(e) => setWaterStart(e.target.value)}
+              onChange={handleWaterStartChange}
               style={{ border: '1px solid #d1d5db', borderRadius: 8, padding: '8px 10px', fontSize: 13, width: 140, background: '#fff' }}
             />
           </div>
@@ -598,44 +780,66 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               type="number"
               placeholder="ex: 980"
               value={waterEnd}
-              onChange={(e) => setWaterEnd(e.target.value)}
+              onChange={handleWaterEndChange}
               style={{ border: `1px solid ${waterInvalid ? '#b45309' : '#d1d5db'}`, borderRadius: 8, padding: '8px 10px', fontSize: 13, width: 140, background: '#fff' }}
             />
           </div>
 
           <div>
-            <div style={{ fontSize: 11, color: waterCalc.issue === 'invalid_added' ? '#b45309' : '#6b7280', marginBottom: 4, fontWeight: 700 }}>Ajouts eau (L)</div>
+            <div style={{ fontSize: 11, color: waterCalc.issue === 'invalid_added' ? '#b45309' : '#6b7280', marginBottom: 4, fontWeight: 700 }}>+ Ajouts eau (L)</div>
             <input
               type="number"
               placeholder="ex: 250"
               value={waterAdded}
-              onChange={(e) => setWaterAdded(e.target.value)}
+              onChange={handleWaterAddedChange}
               style={{ border: `1px solid ${waterCalc.issue === 'invalid_added' ? '#b45309' : '#d1d5db'}`, borderRadius: 8, padding: '8px 10px', fontSize: 13, width: 140, background: '#fff' }}
             />
           </div>
+
+          <button
+            onClick={saveWaterInputs}
+            disabled={waterSaving || (!waterDirty && !waterSyncError)}
+            style={{
+              border: 'none',
+              borderRadius: 8,
+              padding: '10px 16px',
+              background: '#0f4b2b',
+              color: '#fff',
+              fontWeight: 700,
+              cursor: waterSaving || (!waterDirty && !waterSyncError) ? 'not-allowed' : 'pointer',
+              opacity: waterSaving || (!waterDirty && !waterSyncError) ? 0.6 : 1,
+              fontSize: 13,
+            }}
+          >
+            {waterSaving ? 'Validation...' : 'Valider compteur'}
+          </button>
         </div>
 
         <button
-          onClick={printReport}
+          onClick={exportHtmlReport}
           disabled={!canExport}
           style={{
-            border: 'none',
+            border: '1px solid #385b42',
             borderRadius: 8,
             padding: '10px 20px',
-            background: canExport ? '#0f172a' : '#94a3b8',
+            background: canExport ? '#0f3a21' : '#94a3b8',
             color: '#fff',
             fontWeight: 700,
             cursor: canExport ? 'pointer' : 'not-allowed',
             fontSize: 14,
           }}
         >
-          {canExport ? 'Exporter PDF' : 'Completer eau pour export'}
+          Exporter 
         </button>
+      </div>
+
+      <div className="no-print" style={{ maxWidth: 980, margin: '0 auto 12px', fontSize: 12, color: '#cbd5e1' }}>
+        Etapes: 1) Renseigner les compteurs du mois, 2) Valider compteur, 3) Exporte.
       </div>
 
       {!canExport && report ? (
         <div className="no-print" style={{ maxWidth: 980, margin: '0 auto 16px', padding: '10px 14px', background: '#fefce8', border: '1px solid #fcd34d', borderRadius: 8, fontSize: 13, color: '#78350f' }}>
-          {waterWarningText}
+          {exportBlockReason}
         </div>
       ) : null}
 
@@ -651,29 +855,18 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
         </div>
       ) : null}
 
+      {waterInfo ? (
+        <div className="no-print" style={{ maxWidth: 980, margin: '0 auto 16px', padding: '10px 14px', background: '#ecfdf3', border: '1px solid #86efac', borderRadius: 8, fontSize: 13, color: '#166534' }}>
+          {waterInfo}
+        </div>
+      ) : null}
+
       {!report ? (
-        <div style={{ maxWidth: 980, margin: '0 auto', display: 'grid', gap: 14 }}>
-          <div style={{ padding: 22, background: '#ffffff', border: '1px solid #e5e7eb', borderRadius: 14, color: '#334155' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
-              Apercu du rapport
-            </div>
-            <div style={{ fontSize: 14, color: '#64748b', marginBottom: 14 }}>
-              Choisis un mois puis clique sur <strong>"Generer rapport"</strong>. Le document contiendra:
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
-              {[
-                'Resume de la periode',
-                'Etat de chaque zone',
-                'Alertes principales',
-                'Points cles + recommandations',
-                'Bloc eau et irrigation',
-                'Consommation eau: exacte ou estimee + fiabilite',
-                'Mise en page optimisee pour impression PDF',
-              ].map((item) => (
-                <div key={item} style={{ fontSize: 13, color: '#0f172a', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '9px 10px' }}>
-                  {item}
-                </div>
-              ))}
+        <div style={{ maxWidth: 980, margin: '0 auto' }}>
+          <div style={{ background: '#f8fcf9', border: '1px solid #d7e3dd', borderRadius: 14, padding: '22px 24px' }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#166534', marginBottom: 8 }}>Rapport non genere</div>
+            <div style={{ fontSize: 13, color: '#475569' }}>
+              Choisis le mois puis clique sur "Generer rapport" pour afficher les donnees.
             </div>
           </div>
         </div>
@@ -682,7 +875,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
           <div
             className="report-page"
             style={{
-              background: '#fff',
+              background: '#f8fcf9',
               border: '1px solid #d7e3dd',
               borderRadius: 14,
               padding: '26px 28px',
@@ -747,7 +940,11 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
                 2. Etat de chaque zone
               </div>
               <div style={{ display: 'grid', gap: 8 }}>
-                {zones.map((z) => {
+                {visibleZones.length === 0 ? (
+                  <div style={{ fontSize: 13, color: '#64748b' }}>
+                    Donnees de zones non disponibles pour cette periode.
+                  </div>
+                ) : visibleZones.map((z) => {
                   const zStatus = zoneStatus(Number(z.avg_score || 0));
                   const badge = statusBadge(zStatus);
                   const score = clampPercent(z.avg_score || 0);
@@ -844,7 +1041,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
                       <div style={{ width: 20, height: 20, borderRadius: '50%', background: idx === 0 ? '#b91c1c' : idx === 1 ? '#d97706' : '#166534', color: '#fff', fontSize: 11, fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                         {r.priority || idx + 1}
                       </div>
-                      <div style={{ fontSize: 12, color: '#1f2937', lineHeight: 1.7 }}>{r.action}</div>
+                      <div style={{ fontSize: 12, color: '#1f2937', lineHeight: 1.7 }}>{cleanBrokenText(r.action)}</div>
                     </div>
                   ))}
                 </div>

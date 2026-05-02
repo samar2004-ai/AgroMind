@@ -6,6 +6,7 @@ from pathlib import Path
 from app.database import SessionLocal
 from app.models import Alert, Farm, Measurement, Prediction, Zone
 from app.services.weather_service import get_weather_context_sync
+from sqlalchemy import func
 
 ai_root = Path(__file__).resolve().parent.parent.parent / "ai"
 if str(ai_root) not in sys.path:
@@ -27,24 +28,50 @@ DEFAULT_ZONE_CONFIG = {
     "irrigation_duration_min": 15,
     "pump_flow_lph": 500,
 }
+DISEASE_ALERT_PARAMETERS = {
+    "mildiou",
+    "stress_hydrique",
+    "brulure_foliaire",
+    "salinite_excessive",
+    "pourriture_racines",
+    "coup_de_chaleur",
+}
 
 
 def _is_alertable_rule(violation: dict) -> bool:
     return (violation.get("criticality") or "").lower() in ALERTABLE_CRITICALITIES
 
 
+def _alert_identity(parameter: str | None, issue: str | None) -> tuple[str, str]:
+    """
+    Normalize alert identity so the same unresolved problem is not re-created.
+    For disease alerts, ignore dynamic symptom text (values vary every measure).
+    """
+    parameter_norm = (parameter or "").strip().lower()
+    issue_norm = (issue or "").strip().lower()
+    if parameter_norm in DISEASE_ALERT_PARAMETERS:
+        return parameter_norm, "__disease_active__"
+    return parameter_norm, issue_norm
+
+
 def _in_cooldown(db, measurement: Measurement, key: tuple[str, str]) -> bool:
+    parameter, issue = key
+    parameter_norm = (parameter or "").strip().lower()
+    issue_norm = (issue or "").strip().lower()
     latest_same_alert = (
         db.query(Alert)
         .filter(
             Alert.zone_id == measurement.zone_id,
             Alert.node_id == measurement.node_id,
-            Alert.parameter == key[0],
-            Alert.issue == key[1],
+            func.lower(func.coalesce(Alert.parameter, "")) == parameter_norm,
         )
-        .order_by(Alert.created_at.desc())
-        .first()
     )
+    if parameter_norm not in DISEASE_ALERT_PARAMETERS:
+        latest_same_alert = latest_same_alert.filter(
+            func.lower(func.coalesce(Alert.issue, "")) == issue_norm
+        )
+
+    latest_same_alert = latest_same_alert.order_by(Alert.created_at.desc()).first()
     if not latest_same_alert or not latest_same_alert.created_at:
         return False
 
@@ -131,9 +158,18 @@ def run_ai_analysis(measurement_id: int):
         farm = db.query(Farm).filter(Farm.id == zone.farm_id).first() if zone else None
 
         weather_context = None
+        lat = None
+        lng = None
         if farm and getattr(farm, "gps_lat", None) is not None and getattr(farm, "gps_lng", None) is not None:
+            lat = farm.gps_lat
+            lng = farm.gps_lng
+        elif zone and getattr(zone, "gps_lat", None) is not None and getattr(zone, "gps_lng", None) is not None:
+            lat = zone.gps_lat
+            lng = zone.gps_lng
+
+        if lat is not None and lng is not None:
             try:
-                weather_context = get_weather_context_sync(farm.gps_lat, farm.gps_lng)
+                weather_context = get_weather_context_sync(lat, lng)
             except Exception as exc:
                 logger.warning("Weather context failed for farm %s: %s", getattr(farm, "id", None), exc)
 
@@ -193,9 +229,13 @@ def run_ai_analysis(measurement_id: int):
         alertable_violations = [violation for violation in rules_violations if _is_alertable_rule(violation)]
 
         active_violation_keys = {
-            (violation.get("parameter"), violation.get("issue")) for violation in alertable_violations
+            _alert_identity(violation.get("parameter"), violation.get("issue"))
+            for violation in alertable_violations
         }
-        active_disease_keys = {(risk.get("disease_name"), risk.get("symptoms")) for risk in disease_risks}
+        active_disease_keys = {
+            _alert_identity(risk.get("disease_name"), risk.get("symptoms"))
+            for risk in disease_risks
+        }
         active_alert_keys = active_violation_keys | active_disease_keys
 
         unresolved_alerts = (
@@ -207,15 +247,32 @@ def run_ai_analysis(measurement_id: int):
             )
             .all()
         )
-        unresolved_keys = {(alert.parameter, alert.issue) for alert in unresolved_alerts}
+        now_utc = datetime.utcnow()
+        unresolved_by_identity: dict[tuple[str, str], Alert] = {}
+        for alert in sorted(
+            unresolved_alerts,
+            key=lambda a: a.created_at or datetime.min,
+            reverse=True,
+        ):
+            identity = _alert_identity(alert.parameter, alert.issue)
+            # Keep only the newest unresolved alert for each logical identity.
+            if identity in unresolved_by_identity:
+                alert.resolved_at = now_utc
+                continue
+            unresolved_by_identity[identity] = alert
 
-        for alert in unresolved_alerts:
-            if (alert.parameter, alert.issue) not in active_alert_keys:
-                alert.resolved_at = datetime.utcnow()
+        unresolved_keys = set(unresolved_by_identity.keys())
+        for identity, alert in unresolved_by_identity.items():
+            if identity not in active_alert_keys:
+                alert.resolved_at = now_utc
+                unresolved_keys.discard(identity)
 
         for violation in alertable_violations:
-            key = (violation.get("parameter"), violation.get("issue"))
-            if key in unresolved_keys or _in_cooldown(db, measurement, key):
+            raw_key = (violation.get("parameter"), violation.get("issue"))
+            identity_key = _alert_identity(raw_key[0], raw_key[1])
+            if identity_key in unresolved_keys:
+                continue
+            if _in_cooldown(db, measurement, identity_key):
                 continue
 
             db.add(
@@ -231,8 +288,11 @@ def run_ai_analysis(measurement_id: int):
             )
 
         for disease_risk in disease_risks:
-            key = (disease_risk.get("disease_name"), disease_risk.get("symptoms"))
-            if key in unresolved_keys or _in_cooldown(db, measurement, key):
+            raw_key = (disease_risk.get("disease_name"), disease_risk.get("symptoms"))
+            identity_key = _alert_identity(raw_key[0], raw_key[1])
+            if identity_key in unresolved_keys:
+                continue
+            if _in_cooldown(db, measurement, identity_key):
                 continue
 
             db.add(

@@ -17,13 +17,13 @@ export const getPasswordStrength = (password) => {
 export const validateField = (name, value, formData) => {
   switch (name) {
     case 'firstName':
-      return value.trim().length < 2 ? 'Prénom requis (min 2).' : '';
+      return value.trim().length < 2 ? 'Prnom requis (min 2).' : '';
     case 'lastName':
       return value.trim().length < 2 ? 'Nom requis (min 2).' : '';
     case 'email':
       return !RE_EMAIL.test(value) ? 'Adresse email invalide.' : '';
     case 'phone':
-      return !value ? 'Le numéro de téléphone est requis.' : !RE_PHONE.test(value) ? 'Le numéro doit contenir uniquement des chiffres.' : '';
+      return !value ? 'Le numro de tlphone est requis.' : !RE_PHONE.test(value) ? 'Le numro doit contenir uniquement des chiffres.' : '';
     case 'password':
       if (value.length < 8) return 'Minimum 8 caracteres.';
       if (!/[A-Z]/.test(value)) return 'Ajoutez au moins 1 majuscule.';
@@ -35,7 +35,7 @@ export const validateField = (name, value, formData) => {
     case 'farmName':
       return value.trim().length < 2 ? 'Minimum 2 caracteres requis.' : '';
     case 'location':
-      return !value ? 'Selectionnez une region.' : '';
+      return '';
     case 'soilType':
       return !value ? 'Selectionnez un type de sol.' : '';
     case 'crops':
@@ -48,3 +48,5 @@ export const validateField = (name, value, formData) => {
       return '';
   }
 };
+
+

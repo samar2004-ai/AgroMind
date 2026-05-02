@@ -9,6 +9,10 @@ import paho.mqtt.client as mqtt
 from app.config import settings
 from app.database import SessionLocal
 from app.models import Measurement, Node, Zone
+from app.routers.requests import (
+    maybe_auto_complete_extension_on_first_data,
+    maybe_auto_mark_extension_installed_on_node_create,
+)
 from app.services.ai_service import run_ai_analysis
 
 logger = logging.getLogger(__name__)
@@ -90,9 +94,17 @@ def on_message(client, userdata, msg):
                     status="active",
                 )
                 db.add(node)
+                db.flush()
+                maybe_auto_mark_extension_installed_on_node_create(
+                    db,
+                    node=node,
+                    actor=None,
+                )
                 db.commit()
 
             actual_zone_id = node.zone_id if node else zone_id_parsed
+            if (node.status or "").lower() != "active":
+                node.status = "active"
 
             timestamp_str = data.get("timestamp")
             timestamp = None
@@ -128,6 +140,12 @@ def on_message(client, userdata, msg):
                 measurement.timestamp = timestamp
 
             db.add(measurement)
+            db.flush()
+            maybe_auto_complete_extension_on_first_data(
+                db,
+                node_public_id=node_id,
+                zone_id=actual_zone_id,
+            )
             db.commit()
             logger.debug("Measurement saved for node %s (zone %s)", node_id, actual_zone_id)
 

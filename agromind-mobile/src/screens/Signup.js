@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { Leaf, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react-native';
+import * as Location from 'expo-location';
+import { Leaf, ArrowRight, ArrowLeft, CheckCircle2, LocateFixed } from 'lucide-react-native';
 import { COLORS } from '../utils/constants';
-import { LOCATIONS, SOIL_TYPES, SOIL_CROPS, CROPS_LIST } from '../utils/signupConstants';
+import { SOIL_TYPES, SOIL_CROPS, CROPS_LIST } from '../utils/signupConstants';
 
 const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType }) => (
   <View className="mb-4">
@@ -47,12 +48,15 @@ export default function Signup({ onBackToLogin }) {
     confirmPassword: '',
     farmName: '',
     totalSurface: '',
-    location: '',
     soilType: '',
     crops: [],
     numZones: 1,
     zones: [{ name: '', culture: '', surface: '' }],
+    gpsLat: null,
+    gpsLng: null,
+    locationSource: 'mobile_gps',
   });
+  const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { signup } = useAuth();
@@ -78,9 +82,38 @@ export default function Signup({ onBackToLogin }) {
     });
   };
 
+  const handleDetectLocation = async () => {
+    setError('');
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setError("Permission GPS refusee. Activez-la pour continuer.");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
+      const lat = Number(pos?.coords?.latitude);
+      const lng = Number(pos?.coords?.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        setError('Position GPS non disponible. Reessayez.');
+        return;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        gpsLat: lat,
+        gpsLng: lng,
+        locationSource: 'mobile_gps',
+      }));
+    } catch (e) {
+      setError('Impossible de recuperer la position GPS.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const handleStep1Next = () => {
     if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
-      setError("Veuillez remplir tous les champs de l'étape 1.");
+      setError("Veuillez remplir tous les champs de l'etape 1.");
       return;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -92,8 +125,12 @@ export default function Signup({ onBackToLogin }) {
   };
 
   const handleStep2Next = () => {
-    if (!formData.farmName || !formData.totalSurface || !formData.location || !formData.soilType || formData.crops.length === 0) {
+    if (!formData.farmName || !formData.totalSurface || !formData.soilType || formData.crops.length === 0) {
       setError("Veuillez remplir toutes les informations de la ferme.");
+      return;
+    }
+    if (!Number.isFinite(formData.gpsLat) || !Number.isFinite(formData.gpsLng)) {
+      setError("Veuillez d'abord detecter la position GPS de votre ferme.");
       return;
     }
 
@@ -201,11 +238,27 @@ export default function Signup({ onBackToLogin }) {
                 <InputField label="Nom de la ferme" placeholder="Ferme El Baraka" value={formData.farmName} onChangeText={(v) => setField('farmName', v)} />
                 <InputField label="Surface (Hectares)" placeholder="5.5" value={formData.totalSurface} onChangeText={(v) => setField('totalSurface', v)} keyboardType="numeric" />
 
-                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Region</Text>
-                <View className="flex-row flex-wrap mb-4">
-                  {LOCATIONS.map((loc) => (
-                    <Chip key={loc} label={loc} selected={formData.location === loc} onPress={() => setField('location', loc)} />
-                  ))}
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Position GPS</Text>
+                <View className="bg-smartText/5 border border-smartText/10 rounded-2xl p-4 mb-4">
+                  <Text className="text-smartTextSub text-xs mb-3">
+                    Position actuelle de la ferme (obligatoire, verrouillee apres creation).
+                  </Text>
+                  <TouchableOpacity
+                    onPress={handleDetectLocation}
+                    disabled={locating}
+                    className="bg-smartGold/20 border border-smartGold rounded-xl py-3 px-4 flex-row items-center justify-center"
+                    style={{ opacity: locating ? 0.6 : 1 }}
+                  >
+                    <LocateFixed size={16} color={COLORS.gold} />
+                    <Text className="text-smartGold font-black text-xs uppercase tracking-wider ml-2">
+                      {locating ? 'Detection...' : 'Detecter ma position actuelle'}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text className="text-smartText text-xs mt-3">
+                    {Number.isFinite(formData.gpsLat) && Number.isFinite(formData.gpsLng)
+                      ? `GPS confirme: ${formData.gpsLat.toFixed(6)}, ${formData.gpsLng.toFixed(6)}`
+                      : 'GPS non detecte'}
+                  </Text>
                 </View>
 
                 <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Type de sol</Text>
@@ -276,3 +329,4 @@ export default function Signup({ onBackToLogin }) {
     </SafeAreaView>
   );
 }
+

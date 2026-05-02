@@ -1,6 +1,6 @@
-// ══════════════════════════════════════════════════
+// 
 //  ZONES DE LA FERME
-// ══════════════════════════════════════════════════
+// 
 export const ZONES_INIT = [
   {
     id:      "NODE_01",
@@ -8,7 +8,7 @@ export const ZONES_INIT = [
     desc:    "Serre Principale",
     status:  "normal",
     color:   "#22c55e",
-    icon:    "🌿",
+    icon:    "",
     coords: [
       [35.8265, 10.6355],
       [35.8275, 10.6375],
@@ -24,7 +24,7 @@ export const ZONES_INIT = [
     desc:    "Champ Nord",
     status:  "warning",
     color:   "#f97316",
-    icon:    "🌾",
+    icon:    "",
     coords: [
       [35.8275, 10.6375],
       [35.8285, 10.6395],
@@ -37,10 +37,10 @@ export const ZONES_INIT = [
   {
     id:      "NODE_03",
     label:   "Zone C",
-    desc:    "Élevage",
+    desc:    "levage",
     status:  "danger",
     color:   "#ef4444",
-    icon:    "🐄",
+    icon:    "",
     coords: [
       [35.8248, 10.6375],
       [35.8260, 10.6390],
@@ -53,9 +53,9 @@ export const ZONES_INIT = [
   },
 ];
 
-// ══════════════════════════════════════════════════
+// 
 //  STATUTS
-// ══════════════════════════════════════════════════
+// 
 export const STATUS_LABEL = {
   normal:  "Normal",
   warning: "Attention",
@@ -63,9 +63,9 @@ export const STATUS_LABEL = {
 };
 
 export const STATUS_ICON = {
-  normal:  "✅",
-  warning: "⚠️",
-  danger:  "🚨",
+  normal:  "",
+  warning: "",
+  danger:  "",
 };
 
 export const STATUS_COLOR = {
@@ -80,9 +80,9 @@ export const STATUS_BG = {
   danger:  "#ef444418",
 };
 
-// ══════════════════════════════════════════════════
+// 
 //  SEUILS CAPTEURS
-// ══════════════════════════════════════════════════
+// 
 export const THRESHOLDS = {
   temperature: { low: 10, high: 36, critical: 40 },
   humidity:    { low: 30, high: 85, critical: 95 },
@@ -93,22 +93,22 @@ export const THRESHOLDS = {
   soilEC:         { low: 0.8, high: 1.8, critical: 2.5 },
 };
 
-// ══════════════════════════════════════════════════
+// 
 //  TOOLTIPS D'AIDE CAPTEURS
-// ══════════════════════════════════════════════════
+// 
 export const CAPTEUR_HELP = {
-  temperature: "Température ambiante (DHT22). Optimal : 10–36°C. Au-delà de 40°C → danger culture.",
-  humiditeAir: "Humidité relative de l'air (DHT22). Idéal : 30–85%. Trop élevé → risque moisissures.",
-  humiditeSol:     "Humidité du sol (capteur résistif). En dessous de 30% → irrigation requise.",
-  soilTemperature: "Température du sol (capteur de sol). Idéal : 10–30°C.",
-  soilEC:          "Conductivité électrique du sol (EC). 0.8–1.8 mS/cm recommandé.",
-  luminosite:      "Luminosité en klux (BH1750). Photosynthèse optimale : 3–25 klux.",
-  qualiteAir:      "Qualité de l'air via MQ135 (CO₂/NH₃ en ppm). Au-dessus de 700 → ventilation requise.",
+  temperature: "Temprature ambiante (DHT22). Optimal : 1036C. Au-del de 40C  danger culture.",
+  humiditeAir: "Humidit relative de l'air (DHT22). Idal : 3085%. Trop lev  risque moisissures.",
+  humiditeSol:     "Humidit du sol (capteur rsistif). En dessous de 30%  irrigation requise.",
+  soilTemperature: "Temprature du sol (capteur de sol). Idal : 1030C.",
+  soilEC:          "Conductivit lectrique du sol (EC). 0.81.8 mS/cm recommand.",
+  luminosite:      "Luminosit en klux (BH1750). Photosynthse optimale : 325 klux.",
+  qualiteAir:      "Qualit de l'air via MQ135 (CO/NH en ppm). Au-dessus de 700  ventilation requise.",
 };
 
-// ══════════════════════════════════════════════════
+// 
 //  MQTT CONFIG
-// ══════════════════════════════════════════════════
+// 
 export const MQTT_CONFIG = {
   broker:   "192.168.1.41",
   port:     1883,
@@ -116,21 +116,22 @@ export const MQTT_CONFIG = {
   interval: 3000,
 };
 
-// ══════════════════════════════════════════════════
+// 
 //  CARTE
-// ══════════════════════════════════════════════════
+// 
 export const MAP_CONFIG = {
   center: [35.8260, 10.6385],
   zoom:   16,
 };
 
-// ══════════════════════════════════════════════════
+// 
 //  ALERTES INITIALES
-// ══════════════════════════════════════════════════
+// 
 export const INITIAL_ALERTS = [
-  { id: 1, type: "danger",  msg: "Zone C — Température critique 38.1°C",      time: "09:12" },
-  { id: 2, type: "warning", msg: "Zone B — Humidité sol faible (28%)",         time: "09:05" },
-  { id: 3, type: "warning", msg: "Zone C — Qualité air dégradée (820 ppm)",    time: "08:58" },
-  { id: 4, type: "info",    msg: "Zone B — Irrigation automatique déclenchée", time: "08:45" },
-  { id: 5, type: "success", msg: "Tous les nœuds connectés",                   time: "08:30" },
+  { id: 1, type: "danger",  msg: "Zone C  Temprature critique 38.1C",      time: "09:12" },
+  { id: 2, type: "warning", msg: "Zone B  Humidit sol faible (28%)",         time: "09:05" },
+  { id: 3, type: "warning", msg: "Zone C  Qualit air dgrade (820 ppm)",    time: "08:58" },
+  { id: 4, type: "info",    msg: "Zone B  Irrigation automatique dclenche", time: "08:45" },
+  { id: 5, type: "success", msg: "Tous les nuds connects",                   time: "08:30" },
 ];
+

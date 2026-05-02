@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { API_URL } from '../../config/api';
 import { T } from '../../utils/helpers';
 import { getAuthHeaders } from '../../utils/authToken';
+import { cleanBrokenText } from '../../utils/textClean';
 import { buildRecommendationFromAlert } from './helpers';
 import RecCard from './RecCard';
 
@@ -61,7 +62,10 @@ export default function AlertsRecommendations() {
 
           return {
             ...alert,
-            zone: zoneNameById.get(String(alert.zone_id)) || `Zone ${alert.zone_id}`,
+            zone: cleanBrokenText(zoneNameById.get(String(alert.zone_id)) || `Zone ${alert.zone_id}`),
+            action: cleanBrokenText(alert.action),
+            issue: cleanBrokenText(alert.issue),
+            parameter: cleanBrokenText(alert.parameter),
             type,
           };
         });

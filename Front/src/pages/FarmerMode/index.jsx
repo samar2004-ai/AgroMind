@@ -2,9 +2,9 @@ import { healthColor, healthLabel, sColor, airLabel } from '../../utils/sensorHe
 import { sensorCards } from './constants';
 
 const STATUS_ICON = {
-  normal: '✅',
-  warning: '⚠️',
-  danger: '🚨',
+  normal: '',
+  warning: '',
+  danger: '',
 };
 
 const STATUS_LABEL = {
@@ -53,7 +53,7 @@ export default function FarmerMode({ zones, current, health, onExit }) {
             <div style={{ fontSize: 11, color: '#4B6B3E', marginBottom: 10 }}>{zone.desc}</div>
             <div style={{ fontSize: 28, fontWeight: 900, color: zone.color }}>{STATUS_ICON[zone.status]}</div>
             <div style={{ fontSize: 14, fontWeight: 600, color: zone.color, marginTop: 4 }}>{STATUS_LABEL[zone.status]}</div>
-            <div style={{ fontSize: 12, color: '#4B6B3E', marginTop: 6 }}>{zone.capteurs?.temp_air?.toFixed(1) ?? '0.0'}C · {zone.capteurs?.hum_air?.toFixed(0) ?? '0'}%</div>
+            <div style={{ fontSize: 12, color: '#4B6B3E', marginTop: 6 }}>{zone.capteurs?.temp_air?.toFixed(1) ?? '0.0'}C  {zone.capteurs?.hum_air?.toFixed(0) ?? '0'}%</div>
           </div>
         ))}
       </div>
@@ -68,7 +68,8 @@ export default function FarmerMode({ zones, current, health, onExit }) {
         ))}
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: 11, color: '#4B6B3E' }}>Mise a jour en temps reel · AgroMind IoT</div>
+      <div style={{ textAlign: 'center', fontSize: 11, color: '#4B6B3E' }}>Mise a jour en temps reel  AgroMind IoT</div>
     </div>
   );
 }
+

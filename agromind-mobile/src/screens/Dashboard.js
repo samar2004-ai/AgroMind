@@ -1,17 +1,16 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLiveData } from '../hooks/useLiveData';
 import { useAIAnalysis, ML_STATUS_STYLE, CRITICALITY_COLORS } from '../hooks/useAIAnalysis';
 import { computeHealthScore } from '../utils/sensorHelpers';
 import { COLORS } from '../utils/constants';
+import { cleanBrokenText } from '../utils/textClean';
 import SchematicMap from '../components/SchematicMap';
 import Card from '../components/Card';
 import { LineChart } from 'react-native-gifted-charts';
-import { BlurView } from 'expo-blur';
-import { Bell, Droplets, Thermometer, Sun, Wind, Activity, LogOut, Cloud, Zap } from 'lucide-react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Droplets, Sun, Wind, Activity, LogOut, Zap } from 'lucide-react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const { width } = Dimensions.get('window');
@@ -23,13 +22,12 @@ const Leaf = ({ size, color }) => (
   </Svg>
 );
 
-
-const Pill = ({ color = "green", children }) => {
+const Pill = ({ color = 'green', children }) => {
   const styles = {
-    green:  'bg-smartGreenDim border-smartGreenBorder text-smartGreen',
-    warn:   'bg-smartWarnDim border-smartWarnBorder text-smartWarn',
+    green: 'bg-smartGreenDim border-smartGreenBorder text-smartGreen',
+    warn: 'bg-smartWarnDim border-smartWarnBorder text-smartWarn',
     danger: 'bg-smartDangerDim border-smartDangerBorder text-smartDanger',
-    info:   'bg-blue-500/10 border-blue-500/20 text-blue-400',
+    info: 'bg-blue-500/10 border-blue-500/20 text-blue-400',
   }[color] || 'bg-smartText/5 border-smartText/10 text-smartTextSub';
 
   const parts = styles.split(' ');
@@ -52,117 +50,106 @@ const ScoreRing = ({ value, size = 60, stroke = 6 }) => {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size/2} cy={size/2} r={radius} stroke="rgba(255,255,255,0.05)" strokeWidth={stroke} fill="none" />
-        <Circle 
-          cx={size/2} cy={size/2} r={radius} stroke={color} strokeWidth={stroke} fill="none"
+        <Circle cx={size / 2} cy={size / 2} r={radius} stroke="rgba(255,255,255,0.05)" strokeWidth={stroke} fill="none" />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={color}
+          strokeWidth={stroke}
+          fill="none"
           strokeDasharray={`${circum} ${circum}`}
           strokeDashoffset={progress}
           strokeLinecap="round"
         />
       </Svg>
       <View style={{ position: 'absolute' }}>
-        <Text style={{ color, fontSize: size/4, fontWeight: '900' }}>{value}%</Text>
+        <Text style={{ color, fontSize: size / 4, fontWeight: '900' }}>{value}%</Text>
       </View>
     </View>
   );
 };
 
-export default function Dashboard({ onEnterFarmerMode }) {
+export default function Dashboard() {
   const [selectedZoneId, setSelectedZoneId] = useState(null);
-  const { user, logout } = useAuth();
-  const { history, current, zones, alerts, connected } = useLiveData();
-  const [useDemoData, setUseDemoData] = useState(true);
+  const { logout } = useAuth();
+  const { history, current, zones, connected } = useLiveData();
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const v = await AsyncStorage.getItem('@useDemoData');
-        if (v !== null) setUseDemoData(v === 'true');
-      } catch (e) {
-        // ignore
-      }
-    })();
-  }, []);
-  
   const health = useMemo(() => computeHealthScore(current, zones), [current, zones]);
   const activeZone = zones.find((z) => String(z.id) === String(selectedZoneId)) || zones[0];
   const { analysis: aiAnalysis, loading: aiLoading } = useAIAnalysis(activeZone?.id);
   const zoneData = activeZone?.capteurs ?? {};
 
   const metrics = {
-    temperature: zoneData.temperature ?? current?.temperature ?? (useDemoData ? 28.4 : null),
-    humiditeAir: zoneData.humiditeAir ?? current?.humiditeAir ?? (useDemoData ? 62 : null),
-    humiditeSol: zoneData.humiditeSol ?? current?.humiditeSol ?? (useDemoData ? 41 : null),
-    soilTemperature: zoneData.soilTemperature ?? current?.soilTemperature ?? (useDemoData ? 22 : null),
-    soilEC: zoneData.soilEC ?? current?.soilEC ?? (useDemoData ? 1.15 : null),
-    luminosite: zoneData.luminosite ?? current?.luminosite ?? (useDemoData ? 34500 : null),
-    ppm: zoneData.ppm ?? current?.ppm ?? (useDemoData ? 16 : null),
-    airQuality: zoneData.qualiteAir ?? current?.airQuality ?? (useDemoData ? 405 : null),
+    temperature: zoneData.temperature ?? current?.temperature ?? null,
+    humiditeAir: zoneData.humiditeAir ?? current?.humiditeAir ?? null,
+    humiditeSol: zoneData.humiditeSol ?? current?.humiditeSol ?? null,
+    soilTemperature: zoneData.soilTemperature ?? current?.soilTemperature ?? null,
+    soilEC: zoneData.soilEC ?? current?.soilEC ?? null,
+    luminosite: zoneData.luminosite ?? current?.luminosite ?? null,
+    ppm: zoneData.ppm ?? current?.ppm ?? null,
+    airQuality: zoneData.qualiteAir ?? current?.airQuality ?? null,
   };
 
   const fmtNum = (v, decimals = 0, suffix = '') => {
-    if (v === null || v === undefined) return '—';
+    if (v === null || v === undefined) return '--';
     const n = Number(v);
-    if (Number.isNaN(n)) return '—';
+    if (Number.isNaN(n)) return '--';
     return `${n.toFixed(decimals)}${suffix}`;
   };
 
   const fmtLum = (v) => {
-    if (v === null || v === undefined) return '—';
+    if (v === null || v === undefined) return '--';
     const n = Number(v);
-    if (Number.isNaN(n)) return '—';
-    return `${(n/1000).toFixed(1)}k`;
+    if (Number.isNaN(n)) return '--';
+    return `${(n / 1000).toFixed(1)}k`;
   };
 
-  const activeHistory = history.filter(h => (selectedZoneId ? String(h.zoneId) === String(selectedZoneId) : true));
+  const activeHistory = history.filter((h) => (selectedZoneId ? String(h.zoneId) === String(selectedZoneId) : true));
 
   const summaryCards = [
-    { 
-      title: 'Climat', 
-      icon: <Wind size={20} color={COLORS.info} />, 
+    {
+      title: 'Climat',
+      icon: <Wind size={20} color={COLORS.info} />,
       color: COLORS.info,
       metrics: [
-        { label: 'Air', value: fmtNum(metrics.temperature, 1, '°C'), color: COLORS.warn },
-        { label: 'Hum.', value: fmtNum(metrics.humiditeAir, 0, '%'), color: COLORS.info }
+        { label: 'Air', value: fmtNum(metrics.temperature, 1, 'C'), color: COLORS.warn },
+        { label: 'Hum.', value: fmtNum(metrics.humiditeAir, 0, '%'), color: COLORS.info },
       ],
-      chartData: activeHistory.map(h => ({ value: h.temperature }))
+      chartData: activeHistory.map((h) => ({ value: h.temperature })),
     },
-    { 
-      title: 'Sol', 
-      icon: <Droplets size={20} color={COLORS.green} />, 
+    {
+      title: 'Sol',
+      icon: <Droplets size={20} color={COLORS.green} />,
       color: COLORS.green,
       metrics: [
         { label: 'Hum.', value: fmtNum(metrics.humiditeSol, 1, '%'), color: COLORS.green },
-        { label: 'EC', value: fmtNum(metrics.soilEC, 2, ''), color: COLORS.gold }
+        { label: 'EC', value: fmtNum(metrics.soilEC, 2, ''), color: COLORS.gold },
       ],
-      chartData: activeHistory.map(h => ({ value: h.humiditeSol }))
+      chartData: activeHistory.map((h) => ({ value: h.humiditeSol })),
     },
-    { 
-      title: 'Lumière', 
-      icon: <Sun size={20} color={COLORS.gold} />, 
+    {
+      title: 'Lumiere',
+      icon: <Sun size={20} color={COLORS.gold} />,
       color: COLORS.gold,
-      metrics: [
-        { label: 'Int.', value: fmtLum(metrics.luminosite), color: COLORS.gold }
-      ],
-      chartData: activeHistory.map(h => ({ value: h.luminosite / 1000 }))
+      metrics: [{ label: 'Int.', value: fmtLum(metrics.luminosite), color: COLORS.gold }],
+      chartData: activeHistory.map((h) => ({ value: h.luminosite / 1000 })),
     },
-    { 
-      title: 'Qualité', 
-      icon: <Activity size={20} color="#6EE7B7" />, 
-      color: "#6EE7B7",
+    {
+      title: 'Qualite',
+      icon: <Activity size={20} color="#6EE7B7" />,
+      color: '#6EE7B7',
       metrics: [
-        { label: 'CO2', value: fmtNum(metrics.airQuality, 0, ''), color: "#6EE7B7" },
-        { label: 'Gaz', value: fmtNum(metrics.ppm, 0, ''), color: COLORS.green }
+        { label: 'CO2', value: fmtNum(metrics.airQuality, 0, ''), color: '#6EE7B7' },
+        { label: 'Gaz', value: fmtNum(metrics.ppm, 0, ''), color: COLORS.green },
       ],
-      chartData: activeHistory.map(h => ({ value: h.ppm }))
+      chartData: activeHistory.map((h) => ({ value: h.ppm })),
     },
   ];
 
   return (
     <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-        
-        {/* Header Section with Blur Background */}
         <View className="px-6 pt-6 pb-4">
           <View className="flex-row justify-between items-center mb-6">
             <View className="flex-row items-center gap-3">
@@ -175,12 +162,6 @@ export default function Dashboard({ onEnterFarmerMode }) {
               </View>
             </View>
             <View className="flex-row items-center gap-3">
-              <TouchableOpacity 
-                onPress={onEnterFarmerMode}
-                className="bg-smartGreenDim px-3 py-1.5 rounded-full border border-smartGreenBorder mr-1"
-              >
-                <Text className="text-smartGreen font-bold text-[9px] uppercase">Terrain</Text>
-              </TouchableOpacity>
               <Pill color={connected ? 'green' : 'danger'}>{connected ? 'LIVE' : 'OFF'}</Pill>
               <TouchableOpacity onPress={logout} className="w-10 h-10 bg-smartText/5 rounded-full items-center justify-center border border-smartText/10">
                 <LogOut size={18} color={COLORS.danger} />
@@ -188,98 +169,89 @@ export default function Dashboard({ onEnterFarmerMode }) {
             </View>
           </View>
 
-          {/* Top Row Cards */}
           <View className="flex-row gap-4 mb-6">
-             <Card className="flex-1 p-5 flex-row items-center justify-between">
-                <View>
-                  <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Météo</Text>
-                  <Text className="text-smartText text-2xl font-black">{fmtNum(metrics.temperature, 1, '°C')}</Text>
-                  <Text className="text-smartTextSub text-[10px] mt-1">Ensoleillé</Text>
-                </View>
-                <Sun size={32} color={COLORS.gold} />
-             </Card>
-             <Card className="flex-1 p-5 flex-row items-center justify-between">
-                <View>
-                  <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Santé</Text>
-                  <Text className={`text-2xl font-black ${health >= 80 ? 'text-smartGreen' : health >= 60 ? 'text-smartWarn' : 'text-smartDanger'}`}>
-                    {health >= 80 ? 'Stable' : 'Alerte'}
-                  </Text>
-                </View>
-                <ScoreRing value={health} size={48} stroke={4} />
-             </Card>
+            <Card className="flex-1 p-5 flex-row items-center justify-between">
+              <View>
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Meteo</Text>
+                <Text className="text-smartText text-2xl font-black">{fmtNum(metrics.temperature, 1, 'C')}</Text>
+                <Text className="text-smartTextSub text-[10px] mt-1">Ensoleille</Text>
+              </View>
+              <Sun size={32} color={COLORS.gold} />
+            </Card>
+            <Card className="flex-1 p-5 flex-row items-center justify-between">
+              <View>
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Sante</Text>
+                <Text className={`text-2xl font-black ${health >= 80 ? 'text-smartGreen' : health >= 60 ? 'text-smartWarn' : 'text-smartDanger'}`}>
+                  {health >= 80 ? 'Stable' : 'Alerte'}
+                </Text>
+              </View>
+              <ScoreRing value={health} size={48} stroke={4} />
+            </Card>
           </View>
         </View>
 
-        {/* Map Section */}
         <View className="px-6 mb-8">
           <View className="flex-row justify-between items-center mb-4 px-1">
-             <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px]">Carte de la ferme</Text>
-             <View className="flex-row gap-2">
-                {zones.map(z => (
-                  <TouchableOpacity 
-                    key={z.id}
-                    onPress={() => setSelectedZoneId(z.id)}
-                    className={`px-3 py-1 rounded-full border ${selectedZoneId === z.id ? 'bg-smartGold/10 border-smartGold' : 'bg-smartText/5 border-transparent'}`}
-                  >
-                    <Text className={`text-[10px] font-bold ${selectedZoneId === z.id ? 'text-smartGold' : 'text-smartTextMuted'}`}>
-                      {z.name || `Z${z.id}`}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-             </View>
+            <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px]">Carte de la ferme</Text>
+            <View className="flex-row gap-2">
+              {zones.map((z) => (
+                <TouchableOpacity
+                  key={z.id}
+                  onPress={() => setSelectedZoneId(z.id)}
+                  className={`px-3 py-1 rounded-full border ${selectedZoneId === z.id ? 'bg-smartGold/10 border-smartGold' : 'bg-smartText/5 border-transparent'}`}
+                >
+                  <Text className={`text-[10px] font-bold ${selectedZoneId === z.id ? 'text-smartGold' : 'text-smartTextMuted'}`}>{z.name || `Z${z.id}`}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
-          <SchematicMap 
-            zones={zones} 
-            selectedId={selectedZoneId} 
-            onZoneClick={setSelectedZoneId} 
-          />
+          <SchematicMap zones={zones} selectedId={selectedZoneId} onZoneClick={setSelectedZoneId} />
         </View>
 
-        {/* Summary Grid with Mini Charts */}
         <View className="px-6 mb-10">
-           <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Capteurs et Analyses</Text>
-           <View className="flex-row flex-wrap justify-between">
-             {summaryCards.map((card, i) => (
-               <Card key={i} className="w-[48%] mb-4 p-0">
-                  <View className="p-4 border-b border-smartText/5">
-                    <View className="flex-row justify-between items-center mb-4">
-                       <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-tight">{card.title}</Text>
-                       {card.icon}
-                    </View>
-                    <View className="flex-row flex-wrap gap-x-4 gap-y-2">
-                      {card.metrics.map((m, j) => (
-                        <View key={j}>
-                          <Text className="text-smartTextMuted text-[9px] uppercase font-bold">{m.label}</Text>
-                          <Text className="text-lg font-black" style={{ color: m.color }}>{m.value}</Text>
-                        </View>
-                      ))}
-                    </View>
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Capteurs et analyses</Text>
+          <View className="flex-row flex-wrap justify-between">
+            {summaryCards.map((card, i) => (
+              <Card key={i} className="w-[48%] mb-4 p-0">
+                <View className="p-4 border-b border-smartText/5">
+                  <View className="flex-row justify-between items-center mb-4">
+                    <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-tight">{card.title}</Text>
+                    {card.icon}
                   </View>
-                  <View className="h-24 pt-2">
-                     <LineChart
-                        data={card.chartData.length > 0 ? card.chartData : [{value: 0}]}
-                        width={width * 0.4}
-                        height={80}
-                        color={card.color}
-                        thickness={2}
-                        hideDataPoints
-                        hideAxesAndRules
-                        hideYAxisText
-                        xAxisThickness={0}
-                        yAxisThickness={0}
-                        areaChart
-                        startFillColor={card.color}
-                        startOpacity={0.15}
-                        endFillColor={card.color}
-                        endOpacity={0.01}
-                        curved
-                     />
+                  <View className="flex-row flex-wrap gap-x-4 gap-y-2">
+                    {card.metrics.map((m, j) => (
+                      <View key={j}>
+                        <Text className="text-smartTextMuted text-[9px] uppercase font-bold">{m.label}</Text>
+                        <Text className="text-lg font-black" style={{ color: m.color }}>{m.value}</Text>
+                      </View>
+                    ))}
                   </View>
-               </Card>
-             ))}
-           </View>
+                </View>
+                <View className="h-24 pt-2">
+                  <LineChart
+                    data={card.chartData.length > 0 ? card.chartData : [{ value: 0 }]}
+                    width={width * 0.4}
+                    height={80}
+                    color={card.color}
+                    thickness={2}
+                    hideDataPoints
+                    hideAxesAndRules
+                    hideYAxisText
+                    xAxisThickness={0}
+                    yAxisThickness={0}
+                    areaChart
+                    startFillColor={card.color}
+                    startOpacity={0.15}
+                    endFillColor={card.color}
+                    endOpacity={0.01}
+                    curved
+                  />
+                </View>
+              </Card>
+            ))}
+          </View>
         </View>
-        {/* AI Farmer Recommendations Panel */}
+
         <View className="mx-6 mb-10">
           <View className="flex-row items-center gap-3 mb-4">
             <Zap size={18} color={COLORS.gold} />
@@ -296,13 +268,13 @@ export default function Dashboard({ onEnterFarmerMode }) {
 
           {aiLoading && !aiAnalysis && (
             <View className="bg-smartCard p-4 rounded-3xl border border-smartCardBorder items-center">
-              <Text className="text-smartTextSub text-xs font-bold">⏳ Analyse IA en cours...</Text>
+              <Text className="text-smartTextSub text-xs font-bold">Analyse IA en cours...</Text>
             </View>
           )}
 
           {aiAnalysis?.ml_analysis?.anomaly_detected && (
             <View className="bg-smartDangerDim border border-smartDangerBorder p-3 rounded-2xl mb-3">
-              <Text className="text-smartDanger text-xs font-bold">⚠️ Anomalie capteur détectée — vérifiez votre matériel</Text>
+              <Text className="text-smartDanger text-xs font-bold">Anomalie capteur detectee | verifier le materiel</Text>
             </View>
           )}
 
@@ -311,26 +283,26 @@ export default function Dashboard({ onEnterFarmerMode }) {
               const c = CRITICALITY_COLORS[rec.criticality] || CRITICALITY_COLORS.low;
               return (
                 <View key={i} className={`p-4 rounded-3xl border mb-3 ${c.bg} ${c.border}`}>
-                  <Text style={{ fontSize: 20 }}>{c.icon}</Text>
-                  <Text className={`font-black text-sm mt-1 ${c.text}`}>{rec.action}</Text>
-                  <Text className="text-smartTextSub text-[10px] mt-1 uppercase font-bold opacity-70">{rec.parameter} — {rec.issue}</Text>
+                  <Text className={`font-black text-[10px] ${c.text}`}>{c.label}</Text>
+                  <Text className={`font-black text-sm mt-1 ${c.text}`}>{cleanBrokenText(rec.action)}</Text>
+                  <Text className="text-smartTextSub text-[10px] mt-1 uppercase font-bold opacity-70">
+                    {cleanBrokenText(rec.parameter)} | {cleanBrokenText(rec.issue)}
+                  </Text>
                 </View>
               );
             })
           ) : aiAnalysis?.status === 'success' ? (
             <View className="bg-smartGreenDim border border-smartGreenBorder p-4 rounded-3xl items-center">
-              <Text className="text-smartGreen font-black text-sm">✅ Toutes les valeurs sont normales</Text>
+              <Text className="text-smartGreen font-black text-sm">Toutes les valeurs sont normales</Text>
               <Text className="text-smartTextSub text-xs mt-1">Aucune action requise pour cette zone.</Text>
             </View>
           ) : aiAnalysis?.status === 'no_data' ? (
             <View className="bg-smartCard border border-dashed border-smartCardBorder p-4 rounded-3xl items-center">
-              <Text className="text-smartTextSub text-xs font-bold">📡 Aucune donnée capteur pour cette zone</Text>
+              <Text className="text-smartTextSub text-xs font-bold">Aucune donnee capteur pour cette zone</Text>
             </View>
           ) : null}
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
 }
-

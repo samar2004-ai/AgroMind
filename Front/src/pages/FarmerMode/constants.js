@@ -1,6 +1,6 @@
 export const sensorCards = (current) => [
   {
-    icon: '🌡️',
+    icon: '',
     label: 'Temperature',
     val: `${current.temp_air?.toFixed(1) ?? '0.0'}C`,
     ok: (current.temp_air ?? 0) <= 38 && (current.temp_air ?? 0) >= 10,
@@ -9,7 +9,7 @@ export const sensorCards = (current) => [
     hi: 38,
   },
   {
-    icon: '🌱',
+    icon: '',
     label: 'Humidite sol',
     val: `${current.hum_sol?.toFixed(1) ?? '0.0'}%`,
     ok: (current.hum_sol ?? 0) >= 30 && (current.hum_sol ?? 0) <= 80,
@@ -18,17 +18,18 @@ export const sensorCards = (current) => [
     hi: 80,
   },
   {
-    icon: '🌫️',
+    icon: '',
     label: 'Qualite air',
     val: `${current.air_quality_ppm ?? 0} ppm`,
     ok: (current.air_quality_ppm ?? 0) < 700,
     field: 'air_quality_ppm',
   },
   {
-    icon: '☀️',
+    icon: '',
     label: 'Luminosite',
     val: `${((current.light_lux ?? 0) / 1000).toFixed(1)} klux`,
     ok: true,
     field: 'light_lux',
   },
 ];
+

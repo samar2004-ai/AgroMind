@@ -10,9 +10,9 @@ Provides:
 
 from copy import deepcopy
 
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 # DEFAULT THRESHOLDS
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 DEFAULT_THRESHOLDS = {
     "temperature": {"min": 18.0, "max": 32.0},
@@ -29,23 +29,83 @@ DEFAULT_THRESHOLDS = {
 # These can be moved later to DB tables (crop_profiles / soil_profiles).
 CROP_PROFILES = {
     "tomate": {
-        "temperature": {"min": 20.0, "max": 30.0},
-        "humidity": {"min": 55.0, "max": 75.0},
-        "soilHumidity": {"min": 45.0, "max": 75.0},
-        "soilTemperature": {"min": 18.0, "max": 26.0},
-        "light": {"min": 18000.0, "max": 70000.0},
+        "temperature":     {"min": 18.0, "max": 30.0},
+        "humidity":        {"min": 50.0, "max": 80.0},
+        "soilHumidity":    {"min": 55.0, "max": 80.0},
+        "soilTemperature": {"min": 15.0, "max": 25.0},
+        "soilEC":          {"min": 0.8,  "max": 3.0},
+        "light":           {"min": 25000.0, "max": 85000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
     },
+
     "ble": {
-        "temperature": {"min": 14.0, "max": 28.0},
-        "humidity": {"min": 35.0, "max": 65.0},
-        "soilHumidity": {"min": 30.0, "max": 60.0},
-        "soilTemperature": {"min": 12.0, "max": 24.0},
+        "temperature":     {"min": 10.0, "max": 24.0},
+        "humidity":        {"min": 40.0, "max": 70.0},
+        "soilHumidity":    {"min": 40.0, "max": 65.0},
+        "soilTemperature": {"min": 8.0,  "max": 20.0},
+        "soilEC":          {"min": 0.3,  "max": 2.0},
+        "light":           {"min": 20000.0, "max": 70000.0},
+        "ppm":             {"min": 300.0, "max": 600.0},
     },
+
     "mais": {
-        "temperature": {"min": 18.0, "max": 33.0},
-        "humidity": {"min": 40.0, "max": 70.0},
-        "soilHumidity": {"min": 35.0, "max": 68.0},
-        "soilTemperature": {"min": 16.0, "max": 28.0},
+        "temperature":     {"min": 18.0, "max": 33.0},
+        "humidity":        {"min": 45.0, "max": 75.0},
+        "soilHumidity":    {"min": 50.0, "max": 75.0},
+        "soilTemperature": {"min": 15.0, "max": 28.0},
+        "soilEC":          {"min": 0.5,  "max": 2.5},
+        "light":           {"min": 30000.0, "max": 90000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
+
+    "olivier": {
+        "temperature":     {"min": 10.0, "max": 36.0},
+        "humidity":        {"min": 25.0, "max": 60.0},
+        "soilHumidity":    {"min": 20.0, "max": 50.0},
+        "soilTemperature": {"min": 8.0,  "max": 30.0},
+        "soilEC":          {"min": 0.3,  "max": 3.5},
+        "light":           {"min": 40000.0, "max": 95000.0},
+        "ppm":             {"min": 300.0, "max": 600.0},
+    },
+
+    "piment": {
+        "temperature":     {"min": 20.0, "max": 33.0},
+        "humidity":        {"min": 50.0, "max": 75.0},
+        "soilHumidity":    {"min": 50.0, "max": 70.0},
+        "soilTemperature": {"min": 18.0, "max": 28.0},
+        "soilEC":          {"min": 0.8,  "max": 2.8},
+        "light":           {"min": 30000.0, "max": 85000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
+
+    "poivron": {
+        "temperature":     {"min": 18.0, "max": 30.0},
+        "humidity":        {"min": 55.0, "max": 80.0},
+        "soilHumidity":    {"min": 55.0, "max": 75.0},
+        "soilTemperature": {"min": 16.0, "max": 26.0},
+        "soilEC":          {"min": 0.8,  "max": 2.5},
+        "light":           {"min": 30000.0, "max": 80000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
+
+    "pomme_de_terre": {
+        "temperature":     {"min": 14.0, "max": 24.0},
+        "humidity":        {"min": 60.0, "max": 85.0},
+        "soilHumidity":    {"min": 60.0, "max": 80.0},
+        "soilTemperature": {"min": 10.0, "max": 20.0},
+        "soilEC":          {"min": 0.5,  "max": 2.5},
+        "light":           {"min": 20000.0, "max": 60000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
+
+    "laitue": {
+        "temperature":     {"min": 8.0,  "max": 21.0},
+        "humidity":        {"min": 60.0, "max": 85.0},
+        "soilHumidity":    {"min": 55.0, "max": 75.0},
+        "soilTemperature": {"min": 7.0,  "max": 18.0},
+        "soilEC":          {"min": 0.5,  "max": 1.8},
+        "light":           {"min": 12000.0, "max": 45000.0},
+        "ppm":             {"min": 300.0, "max": 600.0},
     },
 }
 
@@ -61,9 +121,20 @@ SOIL_ADJUSTMENTS = {
 
 
 CULTURE_ALIASES = {
-    "wheat": "ble",
-    "blé": "ble",
-    "corn": "mais",
+    "olive":          "olivier",
+    "olivier":        "olivier",
+    "pomme de terre": "pomme_de_terre",
+    "potato":         "pomme_de_terre",
+    "pomme_de_terre": "pomme_de_terre",
+    "pomme":          "pomme_de_terre",
+    "pepper":         "poivron",
+    "poivron":        "poivron",
+    "lettuce":        "laitue",
+    "laitue":         "laitue",
+    "chili":          "piment",
+    "piment":         "piment",
+    "wheat":          "ble",
+    "corn":           "mais",
 }
 
 SOIL_ALIASES = {
@@ -73,9 +144,9 @@ SOIL_ALIASES = {
 }
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 # HELPER FUNCTIONS
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 def _normalize(value: str | None, aliases: dict[str, str]) -> str:
     """Normalize and alias a string value (e.g., 'wheat' -> 'ble')."""
@@ -158,8 +229,13 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
             recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Augmenter la ventilation", "criticality": "medium"})
 
     ppm = data.get("ppm")
-    if ppm is not None and ppm > thresholds["ppm"]["max"]:
-        recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Renouveler l'air immediatement", "criticality": "high"})
+    ppm_min = thresholds["ppm"].get("min")
+    ppm_max = thresholds["ppm"].get("max")
+    if ppm is not None:
+        if ppm_min is not None and ppm < ppm_min:
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Enrichir en CO2 / reduire la ventilation", "criticality": "medium"})
+        elif ppm_max is not None and ppm > ppm_max:
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Renouveler l'air immediatement", "criticality": "high"})
 
     light = data.get("light")
     if light is not None:
@@ -256,15 +332,40 @@ def compute_health_score(
     return score, status
 
 
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 # DISEASE DETECTION
-# ══════════════════════════════════════════════════════════════════════════════
+# Ã¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢ÂÃ¢â€¢Â
 
 _DISEASE_CROP_OVERRIDES = {
     "tomate": {
         "mildiou_hum_air_min":       75.0,
         "mildiou_temp_max":          24.0,
         "stress_hydrique_sol_max":   30.0,
+    },
+    "pomme_de_terre": {
+        "mildiou_hum_air_min":       72.0,
+        "mildiou_temp_max":          22.0,
+        "stress_hydrique_sol_max":   34.0,
+    },
+    "poivron": {
+        "mildiou_hum_air_min":       78.0,
+        "mildiou_temp_max":          25.0,
+        "stress_hydrique_sol_max":   32.0,
+    },
+    "piment": {
+        "mildiou_hum_air_min":       78.0,
+        "mildiou_temp_max":          25.0,
+        "stress_hydrique_sol_max":   30.0,
+        "brulure_temp_min":          35.0,
+    },
+    "laitue": {
+        "mildiou_hum_air_min":       76.0,
+        "mildiou_temp_max":          22.0,
+        "stress_hydrique_sol_max":   35.0,
+    },
+    "olivier": {
+        "stress_hydrique_sol_max":   20.0,
+        "brulure_temp_min":          36.0,
     },
     "ble": {
         "stress_hydrique_sol_max":   32.0,
@@ -281,136 +382,98 @@ def detect_disease_risk(
     soil_type: str | None = None,
 ) -> list[dict]:
     """
-    Analyze sensor combinations to detect disease or physiological stress risks.
-    
-    Args:
-        data: Sensor readings dict
-        culture_type: Crop type
-        soil_type: Soil type
-    
-    Returns:
-        list: Disease risk dicts with keys:
-        - disease_name: name of disease/risk
-        - risk_level: "low", "medium", or "high"
-        - symptoms: description
-        - recommended_action: action to take
-        - capteurs_impliques: sensor list involved
+    Analyze sensor combinations and return simple disease/stress risks.
+    Output fields:
+    - disease_name
+    - risk_level: low | medium | high
+    - symptoms
+    - recommended_action
+    - capteurs_impliques
     """
     culture = _normalize(culture_type, CULTURE_ALIASES)
     overrides = _DISEASE_CROP_OVERRIDES.get(culture, {})
 
-    hum_air   = data.get("humidity")
-    temp      = data.get("temperature")
-    light     = data.get("light")
-    hum_sol   = data.get("soilHumidity")
-    ec_sol    = data.get("soilEC")
+    hum_air = data.get("humidity")
+    temp = data.get("temperature")
+    light = data.get("light")
+    hum_sol = data.get("soilHumidity")
+    ec_sol = data.get("soilEC")
 
     risks = []
 
-    # ── 1. MILDIOU ──────────────────────────────────────────────────
-    mildiou_hum_min  = overrides.get("mildiou_hum_air_min", 80.0)
+    # 1) Mildiou
+    mildiou_hum_min = overrides.get("mildiou_hum_air_min", 80.0)
     mildiou_temp_max = overrides.get("mildiou_temp_max", 24.0)
-
     if (
-        hum_air  is not None and hum_air  >= mildiou_hum_min
+        hum_air is not None and hum_air >= mildiou_hum_min
         and temp is not None and 13.0 <= temp <= mildiou_temp_max
         and light is not None and light <= 8000.0
     ):
         level = "high" if hum_air >= 90.0 else "medium"
         risks.append({
-            "disease_name":       "mildiou",
-            "risk_level":         level,
-            "symptoms":           (
-                f"Humidité air élevée ({hum_air:.0f}%) avec température "
-                f"modérée ({temp:.1f}°C) et faible luminosité"
-            ),
-            "recommended_action": (
-                "Appliquer fongicide préventif, augmenter ventilation"
-            ),
+            "disease_name": "mildiou",
+            "risk_level": level,
+            "symptoms": f"Humidite air elevee ({hum_air:.0f}%), temperature moderee ({temp:.1f} C), faible lumiere.",
+            "recommended_action": "Traitement preventif et ventilation de la zone.",
             "capteurs_impliques": ["hum_air", "temperature", "light"],
         })
 
-    # ── 2. STRESS HYDRIQUE ──────────────────────────────────────────
+    # 2) Stress hydrique
     stress_sol_max = overrides.get("stress_hydrique_sol_max", 25.0)
-
-    if (
-        hum_sol is not None and hum_sol <= stress_sol_max
-        and temp  is not None and temp  >= 30.0
-    ):
+    if hum_sol is not None and hum_sol <= stress_sol_max and temp is not None and temp >= 30.0:
         level = "high" if hum_sol <= 15.0 else "medium"
         risks.append({
-            "disease_name":       "stress_hydrique",
-            "risk_level":         level,
-            "symptoms":           (
-                f"Sol trop sec ({hum_sol:.0f}%) avec température élevée ({temp:.1f}°C)"
-            ),
-            "recommended_action": (
-                "Irrigation immédiate, vérifier le mulching"
-            ),
+            "disease_name": "stress_hydrique",
+            "risk_level": level,
+            "symptoms": f"Sol trop sec ({hum_sol:.0f}%) avec temperature elevee ({temp:.1f} C).",
+            "recommended_action": "Lancer une irrigation courte puis re-mesurer.",
             "capteurs_impliques": ["soilHumidity", "temperature"],
         })
 
-    # ── 3. BRÛLURE FOLIAIRE ─────────────────────────────────────────
+    # 3) Brulure foliaire
     brulure_temp_min = overrides.get("brulure_temp_min", 34.0)
-
-    if (
-        light is not None and light >= 85000.0
-        and temp  is not None and temp  >= brulure_temp_min
-    ):
+    if light is not None and light >= 85000.0 and temp is not None and temp >= brulure_temp_min:
         level = "high" if light >= 95000.0 else "medium"
         risks.append({
-            "disease_name":       "brulure_foliaire",
-            "risk_level":         level,
-            "symptoms":           (
-                f"Lumière critique ({light:.0f} lux) avec température élevée ({temp:.1f}°C)"
-            ),
-            "recommended_action": (
-                "Déployer filets d'ombrage, augmenter irrigation"
-            ),
+            "disease_name": "brulure_foliaire",
+            "risk_level": level,
+            "symptoms": f"Lumiere tres forte ({light:.0f} lux) avec temperature elevee ({temp:.1f} C).",
+            "recommended_action": "Ajouter ombrage et reduire stress thermique.",
             "capteurs_impliques": ["light", "temperature"],
         })
 
-    # ── 4. SALINITÉ EXCESSIVE ───────────────────────────────────────
+    # 4) Salinite excessive
     if ec_sol is not None and ec_sol >= 3.0:
         level = "high" if ec_sol >= 4.0 else "medium"
         risks.append({
-            "disease_name":       "salinite_excessive",
-            "risk_level":         level,
-            "symptoms":           f"Conductivité élevée ({ec_sol:.2f} mS/cm) — stress salin",
-            "recommended_action": (
-                "Lessivage du sol, suspendre fertigation, vérifier eau d'irrigation"
-            ),
+            "disease_name": "salinite_excessive",
+            "risk_level": level,
+            "symptoms": f"EC sol elevee ({ec_sol:.2f} mS/cm).",
+            "recommended_action": "Faire un rincage du sol et controler la fertigation.",
             "capteurs_impliques": ["soilEC"],
         })
 
-    # ── 5. POURRITURE RACINES ───────────────────────────────────────
+    # 5) Pourriture racines
     if hum_sol is not None and hum_sol >= 85.0:
         level = "high" if hum_sol >= 92.0 else "medium"
         risks.append({
-            "disease_name":       "pourriture_racines",
-            "risk_level":         level,
-            "symptoms":           f"Sol saturé en eau ({hum_sol:.0f}%) — conditions anaérobies",
-            "recommended_action": (
-                "Arrêter irrigation, améliorer drainage, inspecter racines"
-            ),
+            "disease_name": "pourriture_racines",
+            "risk_level": level,
+            "symptoms": f"Sol trop humide ({hum_sol:.0f}%).",
+            "recommended_action": "Arreter irrigation et ameliorer drainage.",
             "capteurs_impliques": ["soilHumidity"],
         })
 
-    # ── 6. COUP DE CHALEUR ──────────────────────────────────────────
-    if (
-        temp    is not None and temp    >= 38.0
-        and hum_air is not None and hum_air <= 35.0
-    ):
+    # 6) Coup de chaleur
+    if temp is not None and temp >= 38.0 and hum_air is not None and hum_air <= 35.0:
         risks.append({
-            "disease_name":       "coup_de_chaleur",
-            "risk_level":         "high",
-            "symptoms":           (
-                f"Température extrême ({temp:.1f}°C) avec air très sec ({hum_air:.0f}%)"
-            ),
-            "recommended_action": (
-                "Ombrage urgent + brumisation, irrigation refroidissement"
-            ),
+            "disease_name": "coup_de_chaleur",
+            "risk_level": "high",
+            "symptoms": f"Temperature extreme ({temp:.1f} C) avec air sec ({hum_air:.0f}%).",
+            "recommended_action": "Ombrage urgent et refroidissement par irrigation controlee.",
             "capteurs_impliques": ["temperature", "hum_air"],
         })
 
     return risks
+
+

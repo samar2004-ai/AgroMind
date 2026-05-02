@@ -2,11 +2,15 @@ import { MapContainer, Polygon, TileLayer, Tooltip as MapTooltip } from 'react-l
 import { MAP_CONFIG } from '../../utils/constants';
 
 export default function FarmMap({ zones, selectedId, onZoneClick }) {
+  const drawableZones = (zones || []).filter(
+    (zone) => Array.isArray(zone?.coords) && zone.coords.length >= 3
+  );
+
   return (
-    <div style={{ background: '#0E1A0B', border: '1px solid #0F2040', borderRadius: 14, overflow: 'hidden' }}>
+    <div style={{ background: '#0E1A0B', border: '1px solid #0F2040', borderRadius: 14, overflow: 'hidden', position: 'relative' }}>
       <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #0F2040' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <span>🗺️</span>
+          <span></span>
           <span style={{ fontWeight: 600, fontSize: 13 }}>Zones de la ferme</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -21,8 +25,8 @@ export default function FarmMap({ zones, selectedId, onZoneClick }) {
       </div>
 
       <MapContainer center={MAP_CONFIG.center} zoom={MAP_CONFIG.zoom} style={{ height: 280, width: '100%' }} zoomControl>
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap" />
-        {zones.map((zone) => (
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution=" OpenStreetMap" />
+        {drawableZones.map((zone) => (
           <Polygon
             key={zone.id}
             positions={zone.coords}
@@ -35,6 +39,26 @@ export default function FarmMap({ zones, selectedId, onZoneClick }) {
           </Polygon>
         ))}
       </MapContainer>
+
+      {drawableZones.length === 0 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: 14,
+            right: 14,
+            bottom: 14,
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: 'rgba(0,0,0,0.62)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            color: '#D1D5DB',
+            fontSize: 12,
+          }}
+        >
+          Aucune geometrie reelle de zone disponible pour la carte.
+        </div>
+      ) : null}
     </div>
   );
 }
+

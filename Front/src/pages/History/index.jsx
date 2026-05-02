@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
@@ -81,7 +81,7 @@ export default function History() {
               onClick={showAllCurves}
               style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid #475569', color: '#E2E8F0', padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
             >
-              Réinitialiser (défaut)
+              Reinitialiser (defaut)
             </button>
             <button
               onClick={hideAllCurves}
@@ -91,13 +91,13 @@ export default function History() {
             </button>
           </div>
           <div style={{ fontSize: 11, color: '#4B6B3E', fontFamily: "'DM Mono', monospace" }}>
-            Dernières 40 mesures • {visibleCount}/{curves.length} courbes visibles
+            Dernieres 40 mesures - {visibleCount}/{curves.length} courbes visibles
           </div>
         </div>
 
         {!hasHistory ? (
           <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8', fontSize: 14 }}>
-            Aucune donnée historique disponible pour le moment.
+            Aucune donnee historique disponible pour le moment.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={320}>
@@ -135,7 +135,7 @@ export default function History() {
       </div>
 
       <div style={{ background: 'linear-gradient(135deg,#0F172A,#1E293B)', border: '1px solid #1E293B', borderRadius: 16, overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid #1E293B', fontWeight: 600, fontSize: 14, color: '#ECFDF5' }}>Tableau des données</div>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid #1E293B', fontWeight: 600, fontSize: 14, color: '#ECFDF5' }}>Tableau des donnees</div>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>

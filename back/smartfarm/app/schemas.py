@@ -19,6 +19,9 @@ class UserCreate(BaseModel):
     phone: Optional[str] = None
     farmName: Optional[str] = None
     location: Optional[str] = None
+    gpsLat: Optional[float] = None
+    gpsLng: Optional[float] = None
+    locationSource: Optional[str] = None
     soilType: Optional[str] = None
     cropTypes: Optional[List[str]] = []
     totalSurface: Optional[float] = None
@@ -67,6 +70,10 @@ class FarmResponse(BaseModel):
     user_id: int
     farm_name: str
     location: Optional[str]
+    gps_lat: Optional[float] = None
+    gps_lng: Optional[float] = None
+    location_source: Optional[str] = None
+    location_updated_at: Optional[datetime] = None
     soil_type: Optional[str]
     total_surface: Optional[float]
     created_at: datetime
@@ -94,6 +101,29 @@ class NodeResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class NodeHealthItem(BaseModel):
+    node_db_id: Optional[int] = None
+    node_id: str
+    zone_id: int
+    farm_id: Optional[int] = None
+    name: Optional[str] = None
+    status: str
+    last_seen: Optional[datetime] = None
+    is_online: bool
+
+
+class NodeHealthSummaryResponse(BaseModel):
+    total_farms: int = 0
+    total_zones: int = 0
+    total_nodes: int
+    online_nodes: int
+    offline_nodes: int
+    active_nodes: int
+    error_nodes: int
+    technical_issues: int = 0
+    items: List[NodeHealthItem]
 
 
 # ==========================================
@@ -231,7 +261,7 @@ class UserSettingsUpsert(BaseModel):
     alerts_enabled: bool = True
     email_notif: bool = True
     sms_notif: bool = False
-    use_demo_data: bool = True
+    use_demo_data: bool = False
     email_alert: Optional[str] = None
     phone_sms: Optional[str] = None
     greenhouse_name: Optional[str] = None
@@ -266,4 +296,57 @@ class MonthlyWaterEntryResponse(BaseModel):
     added: Optional[float] = None
     exists: bool = False
     updated_at: Optional[datetime] = None
+
+
+class ServiceRequestCreate(BaseModel):
+    type: str
+    title: str
+    description: Optional[str] = None
+    priority: str = "medium"
+    farm_id: Optional[int] = None
+    zone_id: Optional[int] = None
+    node_id: Optional[int] = None
+    payload_json: Optional[Dict] = None
+
+
+class ServiceRequestStatusUpdate(BaseModel):
+    status: str
+    note: Optional[str] = None
+
+
+class ServiceRequestResponse(BaseModel):
+    id: int
+    type: str
+    status: str
+    farmer_id: int
+    farm_id: Optional[int] = None
+    zone_id: Optional[int] = None
+    node_id: Optional[int] = None
+    title: str
+    description: Optional[str] = None
+    priority: str
+    payload_json: Optional[Dict] = None
+    admin_note: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    closed_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class AuditLogResponse(BaseModel):
+    id: int
+    timestamp: datetime
+    actor_id: Optional[int] = None
+    actor_role: str
+    action: str
+    entity_type: str
+    entity_id: Optional[int] = None
+    before_json: Optional[Dict] = None
+    after_json: Optional[Dict] = None
+    note: Optional[str] = None
+
+    class Config:
+        from_attributes = True
 

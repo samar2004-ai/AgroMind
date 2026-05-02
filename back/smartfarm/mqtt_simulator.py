@@ -45,6 +45,17 @@ SCENARIOS = {
         "light": (45000.0, 100000.0),
         "co2": (700.0, 1400.0),
     },
+    # Conditions ciblees pour declencher des risques maladie (mildiou):
+    # humidite air tres elevee + temperature moderee + faible luminosite.
+    "maladie_mildiou": {
+        "air_temp": (17.0, 23.0),
+        "air_hum": (88.0, 97.0),
+        "soil_temp": (16.0, 22.0),
+        "soil_hum": (62.0, 80.0),
+        "soil_ec": (1.0, 2.1),
+        "light": (2500.0, 7000.0),
+        "co2": (420.0, 820.0),
+    },
 }
 
 
@@ -250,7 +261,7 @@ def main():
     parser.add_argument("--duration", type=int, default=None, help="Simulation duration in seconds")
     parser.add_argument(
         "--scenario",
-        choices=["normal", "secheresse", "chaleur_critique"],
+        choices=sorted(SCENARIOS.keys()),
         default="normal",
         help="Simulation scenario",
     )

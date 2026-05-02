@@ -1,17 +1,17 @@
 import { THRESHOLDS } from "./constants";
 
-// ── Couleur selon valeur et seuils ────────────────
+//  Couleur selon valeur et seuils 
 export const sColor = (v, lo, hi) =>
   v < lo ? "#f97316" : v > hi ? "#ef4444" : "#22c55e";
 
-// ── Label qualité air ─────────────────────────────
+//  Label qualit air 
 export const airLabel = (v) =>
   v < 300 ? { label: "Excellent", color: "#22c55e" } :
   v < 500 ? { label: "Bon",       color: "#a3e635" } :
   v < 700 ? { label: "Moyen",     color: "#facc15" } :
             { label: "Mauvais",   color: "#f87171" };
 
-// ── Statut d'une zone selon ses capteurs ─────────
+//  Statut d'une zone selon ses capteurs 
 export const computeZoneStatus = (capteurs) => {
   const { temperature: t, humidity: h, airQuality: a } = capteurs;
   if (t > THRESHOLDS.temperature.critical || a > THRESHOLDS.airQuality.danger || h > THRESHOLDS.humidity.critical) {
@@ -23,11 +23,11 @@ export const computeZoneStatus = (capteurs) => {
   return { status: "normal", color: "#22c55e" };
 };
 
-// ── Score santé global 0–100 ──────────────────────
+//  Score sant global 0100 
 export const computeHealthScore = (current, zones) => {
   let score = 100;
 
-  // Pénalités capteurs globaux
+  // Pnalits capteurs globaux
   if (current.temperature > 40 || current.temperature < 5) score -= 20;
   else if (current.temperature > 36)                        score -= 10;
 
@@ -39,7 +39,7 @@ export const computeHealthScore = (current, zones) => {
 
   if (current.humiditeAir < 20 || current.humiditeAir > 95) score -= 10;
 
-  // Pénalités zones
+  // Pnalits zones
   zones.forEach((z) => {
     if (z.status === "danger")  score -= 10;
     else if (z.status === "warning") score -= 4;
@@ -48,7 +48,7 @@ export const computeHealthScore = (current, zones) => {
   return Math.max(0, Math.min(100, score));
 };
 
-// ── Couleur et label du score santé ──────────────
+//  Couleur et label du score sant 
 export const healthColor = (score) =>
   score >= 75 ? "#22c55e" :
   score >= 50 ? "#facc15" :
@@ -57,15 +57,16 @@ export const healthColor = (score) =>
 export const healthLabel = (score) =>
   score >= 75 ? "Excellente" :
   score >= 50 ? "Moyenne"    :
-  score >= 25 ? "Dégradée"   : "Critique";
+  score >= 25 ? "Dgrade"   : "Critique";
 
-// ── Clamp et jitter pour simulation ──────────────
+//  Clamp et jitter pour simulation 
 export const clamp  = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const jitter = (v, d)      => v + (Math.random() - 0.5) * d;
 
-// ── Formater l'heure actuelle ─────────────────────
+//  Formater l'heure actuelle 
 export const nowTime = () =>
   new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export const nowTimeShort = () =>
   new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+

@@ -11,8 +11,9 @@ from app.database import Base, engine
 # Import models so SQLAlchemy metadata includes all model classes before create_all
 import app.models  # ensures all models (including Alert) are registered
 
-from app.routers import auth, farms, measurements, nodes, zones, alerts, recommendations
+from app.routers import auth, farms, measurements, nodes, zones, alerts, recommendations, requests
 from app.services.mqtt_service import start_mqtt_client, stop_mqtt_client
+from app.services.node_health_service import start_node_health_monitor, stop_node_health_monitor
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,15 @@ app = FastAPI(title="Smart Farm API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origin_regex=(
+        r"^https?://("
+        r"localhost|"
+        r"127\.0\.0\.1|"
+        r"192\.168\.\d{1,3}\.\d{1,3}|"
+        r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+        r"172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}"
+        r")(:\d+)?$"
+    ),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -35,6 +44,8 @@ app.include_router(measurements.router, prefix="/api/measurements", tags=["Measu
 app.include_router(alerts.router)
 app.include_router(recommendations.router)
 app.include_router(recommendations.reports_router)
+app.include_router(requests.router)
+app.include_router(requests.admin_router)
 
 
 @app.get("/")
@@ -43,6 +54,7 @@ def root():
 
 
 mqtt_client_instance = None
+node_health_monitor_thread = None
 
 
 def _ensure_schema_migrations():
@@ -65,13 +77,29 @@ def _ensure_schema_migrations():
             for sql in migrations:
                 conn.execute(text(sql))
 
+    if "farms" in tables:
+        farm_cols = {c["name"] for c in inspector.get_columns("farms")}
+        farm_migrations = []
+        if "gps_lat" not in farm_cols:
+            farm_migrations.append("ALTER TABLE farms ADD COLUMN gps_lat DOUBLE PRECISION NULL")
+        if "gps_lng" not in farm_cols:
+            farm_migrations.append("ALTER TABLE farms ADD COLUMN gps_lng DOUBLE PRECISION NULL")
+        if "location_source" not in farm_cols:
+            farm_migrations.append("ALTER TABLE farms ADD COLUMN location_source VARCHAR(50) NULL")
+        if "location_updated_at" not in farm_cols:
+            farm_migrations.append("ALTER TABLE farms ADD COLUMN location_updated_at TIMESTAMP NULL")
+
+        with engine.begin() as conn:
+            for sql in farm_migrations:
+                conn.execute(text(sql))
+
     # farm_change_logs table is created by SQLAlchemy metadata if missing.
     # Ensure add-only compatibility on existing tables is handled above.
 
 
 @app.on_event("startup")
 def startup_event():
-    global mqtt_client_instance
+    global mqtt_client_instance, node_health_monitor_thread
     try:
         Base.metadata.create_all(bind=engine)
         _ensure_schema_migrations()
@@ -80,12 +108,14 @@ def startup_event():
         # Keep API process alive so operators can start DB container then retry requests.
         logger.error("Database initialization failed at startup: %s", exc, exc_info=True)
     mqtt_client_instance = start_mqtt_client()
+    node_health_monitor_thread = start_node_health_monitor()
 
 
 @app.on_event("shutdown")
 def shutdown_event():
     global mqtt_client_instance
     stop_mqtt_client(mqtt_client_instance)
+    stop_node_health_monitor()
 
 
 if __name__ == "__main__":

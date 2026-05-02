@@ -52,6 +52,18 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
         if phone_exists:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Numero de telephone deja utilise")
 
+    if user_data.gpsLat is None or user_data.gpsLng is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Localisation GPS initiale requise pour creer la ferme.",
+        )
+
+    # Optional GPS validation for initial farm localization
+    if user_data.gpsLat is not None and not (-90 <= user_data.gpsLat <= 90):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Latitude invalide.")
+    if user_data.gpsLng is not None and not (-180 <= user_data.gpsLng <= 180):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Longitude invalide.")
+
     try:
         new_user = models.User(
             email=user_data.email,
@@ -68,6 +80,10 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             user_id=new_user.id,
             farm_name=user_data.farmName or "My Farm",
             location=user_data.location,
+            gps_lat=user_data.gpsLat,
+            gps_lng=user_data.gpsLng,
+            location_source=user_data.locationSource or ("web_init" if user_data.gpsLat is not None and user_data.gpsLng is not None else None),
+            location_updated_at=datetime.datetime.utcnow() if user_data.gpsLat is not None and user_data.gpsLng is not None else None,
             soil_type=user_data.soilType,
             total_surface=user_data.totalSurface,
             created_at=datetime.datetime.utcnow(),
@@ -131,3 +147,27 @@ def reauth(
         raise HTTPException(status_code=401, detail="Utilisateur introuvable.")
     is_valid = verify_password(payload.password, user.hashed_password)
     return {"valid": bool(is_valid)}
+
+
+@router.post("/change-password")
+def change_password(
+    payload: schemas.ChangePasswordRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    user = db.query(models.User).filter(models.User.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Utilisateur introuvable.")
+
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Mot de passe actuel incorrect.")
+
+    if len(payload.new_password or "") < 6:
+        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit contenir au moins 6 caracteres.")
+
+    if verify_password(payload.new_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit etre different de l ancien.")
+
+    user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    return {"status": "success", "message": "Mot de passe mis a jour avec succes."}

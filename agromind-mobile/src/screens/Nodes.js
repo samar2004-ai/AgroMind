@@ -8,9 +8,9 @@ import { Activity, Thermometer, Droplets, Sun, Wind, CheckCircle2, AlertCircle }
 import Card from '../components/Card';
 
 const SENSOR_STATUS = {
-  ok: { color: COLORS.green, bg: 'bg-smartGreenDim', border: 'border-smartGreenBorder', label: 'Opérationnel', icon: <CheckCircle2 size={16} color={COLORS.green} /> },
-  fault: { color: COLORS.danger, bg: 'bg-smartDangerDim', border: 'border-smartDangerBorder', label: 'En panne', icon: <AlertCircle size={16} color={COLORS.danger} /> },
-  unknown: { color: COLORS.textMuted, bg: 'bg-smartCard', border: 'border-smartCardBorder', label: 'Hors ligne', icon: <Activity size={16} color={COLORS.textMuted} /> },
+  online: { color: COLORS.green, label: 'En ligne', icon: <CheckCircle2 size={16} color={COLORS.green} /> },
+  error: { color: COLORS.danger, label: 'En panne', icon: <AlertCircle size={16} color={COLORS.danger} /> },
+  offline: { color: COLORS.textMuted, label: 'Hors ligne', icon: <Activity size={16} color={COLORS.textMuted} /> },
 };
 
 export default function Nodes() {
@@ -23,68 +23,71 @@ export default function Nodes() {
 
   useEffect(() => {
     if (!user?.id) return;
+    let mounted = true;
 
     const fetchAllData = async () => {
       try {
-        setLoading(true);
-        
-        // 1. Fetch user's zones directly
+        if (mounted) setLoading((prev) => (nodes.length === 0 ? true : prev));
+
         const zonesRes = await api.get(`/api/zones/user/${user.id}`);
         const zoneMapping = {};
         if (Array.isArray(zonesRes.data)) {
-          zonesRes.data.forEach(z => { zoneMapping[z.id] = z.name || `Zone ${z.id}`; });
+          zonesRes.data.forEach((z) => {
+            zoneMapping[String(z.id)] = z.name || `Zone ${z.id}`;
+          });
         }
-        setZonesMap(zoneMapping);
+        if (mounted) setZonesMap(zoneMapping);
 
-        // 2. Fetch all nodes
-        const nodesRes = await api.get('/api/nodes');
-        const nodesData = nodesRes.data;
+        const [healthRes, metricsRes] = await Promise.all([
+          api.get('/api/nodes/health-summary'),
+          api.get('/api/measurements/latest_all_nodes'),
+        ]);
 
-        // 3. Fetch latest metrics for all nodes
-        const metricsRes = await api.get('/api/measurements/latest_all_nodes');
-        const metricsData = metricsRes.data;
-
+        const healthNodes = Array.isArray(healthRes?.data?.items) ? healthRes.data.items : [];
+        const metricsData = Array.isArray(metricsRes?.data) ? metricsRes.data : [];
         const metricsMap = {};
-        if (Array.isArray(metricsData)) {
-          metricsData.forEach(m => { metricsMap[m.node_id] = m; });
-        }
-        setNodeMetrics(metricsMap);
+        metricsData.forEach((m) => {
+          metricsMap[m.node_id] = m;
+        });
+        if (mounted) setNodeMetrics(metricsMap);
 
-        // Filter nodes that belong to the user's zones (or show all if zoneMapping is empty for debugging)
-        const allNodes = Array.isArray(nodesData) ? nodesData : [];
-        const myNodes = Object.keys(zoneMapping).length > 0 
-          ? allNodes.filter(n => zoneMapping[n.zone_id] !== undefined)
-          : allNodes;
-          
-        setNodes(myNodes);
-        
-        if (myNodes.length > 0 && !selected) {
-          setSelected(myNodes[0].node_id);
+        const myNodes =
+          Object.keys(zoneMapping).length > 0
+            ? healthNodes.filter((n) => zoneMapping[String(n.zone_id)] !== undefined)
+            : healthNodes;
+
+        if (mounted) {
+          setNodes(myNodes);
+          if (myNodes.length > 0 && !selected) {
+            setSelected(myNodes[0].node_id);
+          }
         }
       } catch (err) {
-        console.error('Error fetching nodes/metrics:', err);
+        console.error('Error fetching nodes/health:', err?.response?.data || err.message);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
 
     fetchAllData();
-    const interval = setInterval(fetchAllData, 10000);
-    return () => clearInterval(interval);
-  }, [user?.id, selected]);
+    const interval = setInterval(fetchAllData, 5000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, [user?.id, selected, nodes.length]);
 
-  const selectedNode = nodes.find(n => n.node_id === selected);
+  const selectedNode = nodes.find((n) => n.node_id === selected);
   const selectedMetrics = selectedNode ? nodeMetrics[selectedNode.node_id] : null;
 
-  const getStatus = (metrics) => {
-    if (!metrics) return SENSOR_STATUS.unknown;
-    const isOld = (Date.now() - new Date(metrics.timestamp).getTime()) > 60000 * 5; // 5 mins
-    return isOld ? SENSOR_STATUS.unknown : SENSOR_STATUS.ok;
+  const getStatus = (node) => {
+    if (!node) return SENSOR_STATUS.offline;
+    if (String(node.status || '').toLowerCase() === 'error') return SENSOR_STATUS.error;
+    if (node.is_online) return SENSOR_STATUS.online;
+    return SENSOR_STATUS.offline;
   };
 
-  const getZoneName = (zoneId) => {
-    return zonesMap[zoneId] || `Zone ${zoneId}`;
-  };
+  const getZoneName = (zoneId) => zonesMap[String(zoneId)] || `Zone ${zoneId}`;
 
   if (loading && nodes.length === 0) {
     return (
@@ -98,28 +101,25 @@ export default function Nodes() {
   return (
     <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
       <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
-        {/* Header */}
         <View className="mb-6">
-          <Text className="text-smartGold text-[10px] font-black uppercase tracking-[4px] mb-1">Matériel</Text>
+          <Text className="text-smartGold text-[10px] font-black uppercase tracking-[4px] mb-1">Materiel</Text>
           <Text className="text-smartText text-3xl font-black">Noeuds ESP32</Text>
         </View>
 
         {nodes.length === 0 ? (
           <Card className="p-6 items-center">
             <Activity size={32} color={COLORS.textSub} className="mb-4 opacity-50" />
-            <Text className="text-smartText font-bold">Aucun noeud détecté</Text>
-            <Text className="text-smartTextSub text-xs text-center mt-2">Veuillez configurer vos zones et noeuds dans les paramètres.</Text>
+            <Text className="text-smartText font-bold">Aucun noeud detecte</Text>
+            <Text className="text-smartTextSub text-xs text-center mt-2">Verifiez la configuration des zones/noeuds.</Text>
           </Card>
         ) : (
           <View>
-            {/* List of nodes (horizontal scroll) */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-8 -mx-6 px-6">
-              {nodes.map(node => {
+              {nodes.map((node) => {
                 const isActive = selected === node.node_id;
-                const status = getStatus(nodeMetrics[node.node_id]);
-                
+                const status = getStatus(node);
                 return (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     key={node.node_id}
                     onPress={() => setSelected(node.node_id)}
                     className={`mr-3 p-4 rounded-3xl border w-40 ${isActive ? 'bg-smartGold/10 border-smartGold' : 'bg-smartCard border-smartCardBorder'}`}
@@ -131,7 +131,7 @@ export default function Nodes() {
                       </View>
                     </View>
                     <Text className={`font-black text-sm mb-1 ${isActive ? 'text-smartGold' : 'text-smartText'}`} numberOfLines={1}>
-                      {node.name || node.node_id}
+                      {node.node_name || node.name || node.node_id}
                     </Text>
                     <View className="bg-smartGreenDim self-start px-2 py-1 rounded-full border border-smartGreenBorder">
                       <Text className="text-smartGreen text-[9px] font-bold uppercase">{getZoneName(node.zone_id)}</Text>
@@ -141,19 +141,18 @@ export default function Nodes() {
               })}
             </ScrollView>
 
-            {/* Selected Node Details */}
             {selectedNode && (
               <View className="mb-10">
                 <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">
-                  Métriques en direct - {selectedNode.name || selectedNode.node_id}
+                  Metriques en direct - {selectedNode.node_name || selectedNode.node_id}
                 </Text>
-                
+
                 {selectedMetrics ? (
                   <View className="flex-row flex-wrap justify-between">
                     <Card className="w-[48%] mb-4 p-4 items-center">
                       <Thermometer size={24} color={COLORS.warn} className="mb-2" />
                       <Text className="text-smartTextMuted text-[10px] uppercase font-bold mb-1">Temp. Air</Text>
-                      <Text className="text-xl font-black text-smartText">{selectedMetrics.temperature?.toFixed(1) || '--'}°C</Text>
+                      <Text className="text-xl font-black text-smartText">{selectedMetrics.temperature?.toFixed(1) || '--'}C</Text>
                     </Card>
                     <Card className="w-[48%] mb-4 p-4 items-center">
                       <Wind size={24} color={COLORS.info} className="mb-2" />
@@ -167,18 +166,20 @@ export default function Nodes() {
                     </Card>
                     <Card className="w-[48%] mb-4 p-4 items-center">
                       <Sun size={24} color={COLORS.gold} className="mb-2" />
-                      <Text className="text-smartTextMuted text-[10px] uppercase font-bold mb-1">Luminosité</Text>
-                      <Text className="text-xl font-black text-smartText">{selectedMetrics.light ? (selectedMetrics.light/1000).toFixed(1) + 'k' : '--'}</Text>
+                      <Text className="text-smartTextMuted text-[10px] uppercase font-bold mb-1">Luminosite</Text>
+                      <Text className="text-xl font-black text-smartText">
+                        {selectedMetrics.light ? `${(selectedMetrics.light / 1000).toFixed(1)}k` : '--'}
+                      </Text>
                     </Card>
                     <Card className="w-full mb-4 p-4 items-center">
-                      <Text className="text-smartTextMuted text-[10px] uppercase font-bold mb-2">Dernière mise à jour</Text>
+                      <Text className="text-smartTextMuted text-[10px] uppercase font-bold mb-2">Derniere mise a jour</Text>
                       <Text className="text-sm font-bold text-smartTextSub">{new Date(selectedMetrics.timestamp).toLocaleString('fr-FR')}</Text>
                     </Card>
                   </View>
                 ) : (
                   <Card className="p-6 items-center">
-                    <Text className="text-smartText font-bold">Aucune donnée</Text>
-                    <Text className="text-smartTextSub text-xs text-center mt-2">Ce noeud n'a envoyé aucune donnée récemment.</Text>
+                    <Text className="text-smartText font-bold">Aucune donnee</Text>
+                    <Text className="text-smartTextSub text-xs text-center mt-2">Ce noeud est hors ligne ou n'a pas encore envoye de mesures.</Text>
                   </Card>
                 )}
               </View>

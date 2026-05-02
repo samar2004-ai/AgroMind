@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { T } from '../utils/helpers';
@@ -10,9 +10,10 @@ const NAV = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'alerts', label: 'Alertes et recos' },
   { id: 'history', label: 'Historique' },
+  { id: 'requests', label: 'Demandes' },
   { id: 'reports', label: 'Rapports mensuels' },
-  { id: 'nodes', label: 'Nœuds' },
-  { id: 'settings', label: 'Paramètres ferme' },
+  { id: 'nodes', label: 'Noeuds' },
+  { id: 'settings', label: 'Parametres' },
 ];
 
 export default function Sidebar() {
@@ -23,6 +24,9 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const SECTION_IDS = new Set(['dashboard', 'alerts', 'history', 'reports', 'nodes']);
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
+  const requestsPath = isAdmin ? '/admin/requests' : '/farmer/requests';
+  const requestsLabel = isAdmin ? 'Gestion demandes' : 'Mes demandes';
 
   const farmName = user?.farmName || user?.farm?.farmName || 'Ferme AgroMind';
   const displayName = user?.fullName || user?.name || user?.email || 'Utilisateur';
@@ -62,6 +66,10 @@ export default function Sidebar() {
       setActiveId('settings');
       return;
     }
+    if (location.pathname === '/requests' || location.pathname === '/admin/requests' || location.pathname === '/farmer/requests') {
+      setActiveId('requests');
+      return;
+    }
     if (location.pathname === '/') {
       setActiveId((current) => (current === 'settings' ? 'dashboard' : current));
     }
@@ -70,11 +78,14 @@ export default function Sidebar() {
   // Fetch real nodes from API
   useEffect(() => {
     let mounted = true;
+    let inFlight = false;
     const fetchNodes = async () => {
+      if (inFlight) return;
       const token = getAuthToken();
       if (!token) return;
+      inFlight = true;
       try {
-        const res = await fetch(`${API_URL}/api/nodes`, {
+        const res = await fetch(`${API_URL}/api/nodes/health-summary`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.status === 401) {
@@ -84,21 +95,29 @@ export default function Sidebar() {
         if (!res.ok) return;
         const data = await res.json();
         if (!mounted) return;
+        const items = Array.isArray(data?.items) ? data.items : [];
         setLiveNodes(
-          (Array.isArray(data) ? data : []).map((n) => ({
+          items.map((n) => ({
             id: n.node_id || n.name || `Node ${n.id}`,
             zone: `Zone ${n.zone_id}`,
-            status: n.status === 'active' ? 'online' : 'offline',
+            status: n.is_online ? 'online' : 'offline',
           }))
         );
       } catch {
         // Non-blocking: sidebar still works without nodes
+      } finally {
+        inFlight = false;
       }
     };
     fetchNodes();
-    const interval = window.setInterval(fetchNodes, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchNodes();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const interval = window.setInterval(fetchNodes, 5000);
     return () => {
       mounted = false;
+      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(interval);
     };
   }, []);
@@ -107,6 +126,11 @@ export default function Sidebar() {
   const handleNavClick = (id) => {
     if (id === 'settings') {
       navigate('/settings');
+      setActiveId(id);
+      return;
+    }
+    if (id === 'requests') {
+      navigate(requestsPath);
       setActiveId(id);
       return;
     }
@@ -172,7 +196,7 @@ export default function Sidebar() {
         <button
           onClick={() => setOpen((value) => !value)}
           style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: T.textMuted, fontSize: 16, flexShrink: 0 }}
-          aria-label={open ? 'Réduire la barre latérale' : 'Ouvrir la barre latérale'}
+          aria-label={open ? 'Reduire la barre laterale' : 'Ouvrir la barre laterale'}
         >
           {open ? '<' : '>'}
         </button>
@@ -188,7 +212,7 @@ export default function Sidebar() {
             <button
               key={item.id}
               onClick={() => handleNavClick(item.id)}
-              title={!open ? item.label : undefined}
+              title={!open ? (item.id === 'requests' ? requestsLabel : item.label) : undefined}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -207,7 +231,7 @@ export default function Sidebar() {
                 transition: 'all .15s',
               }}
             >
-              {open ? <span style={{ fontSize: 14, fontWeight: active ? 600 : 400, flex: 1 }}>{item.label}</span> : null}
+              {open ? <span style={{ fontSize: 14, fontWeight: active ? 600 : 400, flex: 1 }}>{item.id === 'requests' ? requestsLabel : item.label}</span> : null}
               {open && active ? <div style={{ width: 7, height: 7, borderRadius: '50%', background: T.accent }} /> : null}
             </button>
           );
@@ -216,9 +240,9 @@ export default function Sidebar() {
 
       {open ? (
         <div style={{ padding: '14px 16px', borderTop: `1px solid ${T.border}`, flexShrink: 0 }}>
-          <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 10, letterSpacing: 2, fontFamily: 'monospace' }}>NŒUDS ESP32</div>
+          <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 10, letterSpacing: 2, fontFamily: 'monospace' }}>NOEUDS ESP32</div>
           {liveNodes.length === 0 ? (
-            <div style={{ fontSize: 11, color: T.textMuted, fontStyle: 'italic' }}>Aucun nœud</div>
+            <div style={{ fontSize: 11, color: T.textMuted, fontStyle: 'italic' }}>Aucun noeud</div>
           ) : (
             liveNodes.map((node) => (
               <div key={node.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -258,7 +282,7 @@ export default function Sidebar() {
             flexDirection: 'column',
             justifyContent: 'center',
           }}
-          title={farmName ? `Ferme: ${farmName}` : 'Ferme non renseignée'}
+          title={farmName ? `Ferme: ${farmName}` : 'Ferme non renseignee'}
         >
           {open ? (
             <>
@@ -293,7 +317,7 @@ export default function Sidebar() {
           }}
         >
           <span>OUT</span>
-          {open ? <span>Déconnexion</span> : null}
+          {open ? <span>Deconnexion</span> : null}
         </button>
       </div>
     </aside>

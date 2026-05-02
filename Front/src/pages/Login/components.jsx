@@ -1,6 +1,6 @@
-// ── Login Shared Components ────────────────────────────────────────────────
+//  Login Shared Components 
 
-/** Leaf SVG logo — gold, used for background decoration and branding */
+/** Leaf SVG logo  gold, used for background decoration and branding */
 export const LeafLogo = ({ size = 40, color = '#C9A84C', opacity = 1, style = {} }) => (
   <svg
     width={size} height={size} viewBox="0 0 100 100"
@@ -116,3 +116,4 @@ export const LOGIN_CSS = `
     .lp-right { width:100%!important; max-width:100%; padding:40px 28px; }
   }
 `;
+

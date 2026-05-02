@@ -39,14 +39,14 @@ RF_CONFIG = {
     "n_estimators": 100,
     "max_depth": 10,
     "random_state": 42,
-    "n_jobs": -1,
+    "n_jobs": 1,
 }
 
 # IsolationForest for anomaly detection
 ISO_CONFIG = {
     "contamination": 0.1,
     "random_state": 42,
-    "n_jobs": -1,
+    "n_jobs": 1,
 }
 
 # Synthetic data generation

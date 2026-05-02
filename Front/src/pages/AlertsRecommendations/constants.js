@@ -1,8 +1,8 @@
 export const TYPE_STYLE = {
-  danger: { bg: '#EF444415', border: '#EF444433', color: '#F87171', icon: 'ðŸš¨', label: 'Critique' },
-  warning: { bg: '#FBBF2412', border: '#FBBF2430', color: '#FBBF24', icon: 'âš ï¸', label: 'Attention' },
-  info: { bg: '#38BDF812', border: '#38BDF830', color: '#38BDF8', icon: 'â„¹ï¸', label: 'Info' },
-  success: { bg: '#4ADE8010', border: '#4ADE8028', color: '#4ADE80', icon: 'âœ…', label: 'Normal' },
+  danger: { bg: '#EF444415', border: '#EF444433', color: '#F87171', icon: '', label: 'Critique' },
+  warning: { bg: '#FBBF2412', border: '#FBBF2430', color: '#FBBF24', icon: '', label: 'Attention' },
+  info: { bg: '#38BDF812', border: '#38BDF830', color: '#38BDF8', icon: '', label: 'Info' },
+  success: { bg: '#4ADE8010', border: '#4ADE8028', color: '#4ADE80', icon: '', label: 'Normal' },
 };
 
 export const PRIORITY_STYLE = {

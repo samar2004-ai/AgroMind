@@ -52,6 +52,11 @@ const getBaseUrl = () => {
 };
 
 const API_URL = getBaseUrl();
+let unauthorizedHandler = null;
+
+export const setUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null;
+};
 
 const api = axios.create({
   baseURL: API_URL,
@@ -72,6 +77,26 @@ api.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error?.response?.status;
+    const requestUrl = String(error?.config?.url || '');
+    const isAuthEndpoint =
+      requestUrl.includes('/api/auth/login') || requestUrl.includes('/api/auth/register');
+
+    if (status === 401 && !isAuthEndpoint && unauthorizedHandler) {
+      try {
+        await unauthorizedHandler(error);
+      } catch (logoutError) {
+        console.warn('[API] Unauthorized handler error:', logoutError?.message || logoutError);
+      }
+    }
+
+    return Promise.reject(error);
+  }
 );
 
 export default api;

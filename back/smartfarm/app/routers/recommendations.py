@@ -9,9 +9,7 @@ from sqlalchemy.orm import Session
 from app import database, models, schemas
 from app.security import get_current_user
 
-# ─────────────────────────────────────────────────────────────────────────────
 # NEW: Import from centralized AI module
-# ─────────────────────────────────────────────────────────────────────────────
 ai_root = Path(__file__).resolve().parent.parent.parent / "ai"
 if str(ai_root) not in sys.path:
     sys.path.insert(0, str(ai_root))
@@ -22,6 +20,14 @@ from app.services.report_prompt import build_monthly_report_prompt, build_monthl
 
 router = APIRouter(prefix="/api/recommendations", tags=["Recommendations"])
 reports_router = APIRouter(prefix="/api/reports", tags=["Reports"])
+DISEASE_ALERT_PARAMETERS = {
+    "mildiou",
+    "stress_hydrique",
+    "brulure_foliaire",
+    "salinite_excessive",
+    "pourriture_racines",
+    "coup_de_chaleur",
+}
 
 
 def _extract_resource_marker(advice: str, key: str) -> str | None:
@@ -30,6 +36,19 @@ def _extract_resource_marker(advice: str, key: str) -> str | None:
         return None
     raw = advice.split(token, 1)[1]
     return raw.split(";", 1)[0].strip()
+
+
+def _incident_signature(alert: models.Alert) -> tuple[int, str, str]:
+    """
+    Stable incident key for monthly reports.
+    Disease alerts keep a fixed signature even if symptom text changes.
+    """
+    parameter = (alert.parameter or "").strip().lower()
+    if parameter in DISEASE_ALERT_PARAMETERS:
+        issue_key = "__disease_active__"
+    else:
+        issue_key = (alert.issue or "").strip().lower()
+    return (alert.zone_id, parameter, issue_key)
 
 
 def _build_irrigation_next_action(resources: dict, health_summary: dict) -> str:
@@ -398,14 +417,7 @@ def get_monthly_report(
     month_alerts = month_alerts_q.all()
 
     critical_alerts = sum(1 for a in month_alerts if (a.criticality or "").lower() == "high")
-    unique_incident_keys = {
-        (
-            a.zone_id,
-            (a.parameter or "").strip().lower(),
-            (a.issue or "").strip().lower(),
-        )
-        for a in month_alerts
-    }
+    unique_incident_keys = {_incident_signature(a) for a in month_alerts}
     unique_incidents = len(unique_incident_keys)
     by_parameter = {}
     action_frequency = {}
@@ -473,8 +485,8 @@ def get_monthly_report(
             or "pluie prevue" in (pred.advice or "").lower()
             or "suspendre l'irrigation" in (pred.advice or "").lower()
         )
-    if estimated_water_saved_liters == 0:
-        estimated_water_saved_liters = irrigation_avoided_rain * 120
+    if estimated_water_saved_liters < 0:
+        estimated_water_saved_liters = 0
 
     ec_alerts = sum(
         1
@@ -657,14 +669,7 @@ def get_monthly_farm_report(
     month_alerts = month_alerts_q.all()
 
     critical_alerts = sum(1 for a in month_alerts if (a.criticality or "").lower() == "high")
-    unique_incident_keys = {
-        (
-            a.zone_id,
-            (a.parameter or "").strip().lower(),
-            (a.issue or "").strip().lower(),
-        )
-        for a in month_alerts
-    }
+    unique_incident_keys = {_incident_signature(a) for a in month_alerts}
     unique_incidents = len(unique_incident_keys)
     by_parameter = {}
     action_frequency = {}
@@ -745,8 +750,8 @@ def get_monthly_farm_report(
             or "pluie prevue" in (pred.advice or "").lower()
             or "suspendre l'irrigation" in (pred.advice or "").lower()
         )
-    if estimated_water_saved_liters == 0:
-        estimated_water_saved_liters = irrigation_avoided_rain * 120
+    if estimated_water_saved_liters < 0:
+        estimated_water_saved_liters = 0
 
     ec_alerts = sum(
         1

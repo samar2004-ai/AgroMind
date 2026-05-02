@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { computeZoneStatus } from '../utils/sensorHelpers';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config/api';
@@ -38,7 +38,7 @@ const formatData = (raw) => {
     luminosite: getField('light', 'light_lux', 'luminosite'),
     qualiteAir: getField('airQuality', 'air_quality', 'qualiteAir'),
     ppm: getField('airQualityPPM', 'air_quality_ppm', 'ppm'),
-    nodeId: raw.node_id ?? raw.nodeId ?? 'ESP32_NODE_01',
+    nodeId: raw.node_id ?? raw.nodeId ?? null,
     zoneId: raw.zone_id ?? raw.zoneId ?? null,
     uptime: raw.uptime ?? 0,
   };
@@ -86,6 +86,10 @@ export function useLiveData(onNewAlert) {
           ...getAuthHeaders(token),
         },
       });
+      if (response.status === 401) {
+        window.dispatchEvent(new Event('sf-auth-expired'));
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Backend responded with ${response.status}`);
       }

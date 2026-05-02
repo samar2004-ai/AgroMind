@@ -11,7 +11,6 @@ import Alerts from './src/screens/Alerts';
 import Settings from './src/screens/Settings';
 import Reports from './src/screens/Reports';
 import Nodes from './src/screens/Nodes';
-import FarmerMode from './src/screens/FarmerMode';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LayoutDashboard, Bell, Settings as SettingsIcon, FileText, Cpu } from 'lucide-react-native';
 import { COLORS } from './src/utils/constants';
@@ -21,7 +20,6 @@ function Root() {
   const { isDark } = useTheme();
   const [currentScreen, setCurrentScreen] = useState('login'); 
   const [currentTab, setCurrentTab] = useState('dashboard'); 
-  const [farmerMode, setFarmerMode] = useState(false);
 
   if (loading) {
     return (
@@ -32,12 +30,10 @@ function Root() {
   }
 
   if (user) {
-    if (farmerMode) return <FarmerMode onExit={() => setFarmerMode(false)} />;
-
     return (
       <View className={`flex-1 ${isDark ? 'bg-smartDark' : 'bg-white'}`}>
         <View className="flex-1">
-          {currentTab === 'dashboard' && <Dashboard onEnterFarmerMode={() => setFarmerMode(true)} />}
+          {currentTab === 'dashboard' && <Dashboard />}
           {currentTab === 'alerts' && <Alerts />}
           {currentTab === 'nodes' && <Nodes />}
           {currentTab === 'reports' && <Reports />}

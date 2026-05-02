@@ -35,9 +35,15 @@ def _generate_sample(scenario: str) -> dict:
     target = scenario_def["target"]
     
     sample = {"target": target}
-    for param, (min_val, max_val) in scenario_def.items():
-        if param != "target":
-            sample[param] = random.uniform(min_val, max_val)
+    for param, value_range in scenario_def.items():
+        if param == "target":
+            continue
+        min_val, max_val = value_range
+        sample[param] = random.uniform(min_val, max_val)
+
+    # Derive soil temperature from air temperature to satisfy HEALTH_FEATURES
+    if "temperature" in sample and "soilTemperature" not in sample:
+        sample["soilTemperature"] = _soil_temperature_from_air(sample["temperature"])
     
     return sample
 
@@ -65,9 +71,11 @@ def generate_synthetic_dataset(
     
     df = pd.DataFrame(data)
     
-    # Reorder columns to put target at the end
-    feature_cols = [c for c in df.columns if c != "target"]
-    df = df[feature_cols + ["target"]]
+    # Ensure all expected health features exist and are ordered
+    for feature in HEALTH_FEATURES:
+        if feature not in df.columns:
+            df[feature] = 0.0
+    df = df[HEALTH_FEATURES + ["target"]]
     
     logger.info(f"✅ Generated {len(df)} synthetic samples")
     logger.info(f"   Class distribution:\n{df['target'].value_counts()}")

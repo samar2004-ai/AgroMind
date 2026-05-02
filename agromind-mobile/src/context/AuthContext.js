@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import api, { API_URL } from '../api/api';
+import api, { API_URL, setUnauthorizedHandler } from '../api/api';
 
 const AuthContext = createContext(null);
 
@@ -51,6 +51,14 @@ const clearSession = async () => {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -60,16 +68,24 @@ export function AuthProvider({ children }) {
 
         if (savedUser && savedUser !== 'undefined' && token && token !== 'undefined') {
           const restoredUser = await persistSession(JSON.parse(savedUser), token);
-          setUser(restoredUser);
+          if (mountedRef.current) setUser(restoredUser);
         }
       } catch (error) {
         console.error('Session restoration error:', error);
         await clearSession();
       } finally {
-        setLoading(false);
+        if (mountedRef.current) setLoading(false);
       }
     };
     restoreSession();
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(async () => {
+      if (mountedRef.current) setUser(null);
+      await clearSession();
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   const login = useCallback(async (identifier, password) => {
@@ -85,7 +101,7 @@ export function AuthProvider({ children }) {
       if (response.data?.status === 'success') {
         console.log('[Auth] Login successful');
         const normalizedUser = await persistSession(response.data.user, response.data.access_token);
-        setUser(normalizedUser);
+        if (mountedRef.current) setUser(normalizedUser);
         return true;
       }
       console.warn('[Auth] Login failed:', response.data);
@@ -95,21 +111,6 @@ export function AuthProvider({ children }) {
       console.error('[Auth] Login Error:', detail);
       if (!error.response) {
         console.error('[Auth] Network issue. Verify mobile backend URL is reachable:', API_URL);
-        // AI-first test mode fallback:
-        // allow entering the app to validate live MQTT + AI flows quickly.
-        const offlineUser = {
-          id: 0,
-          fullName: 'Offline Tester',
-          name: 'Offline Tester',
-          email: String(identifier || '').trim() || 'offline@test.local',
-          role: 'farmer',
-          farmId: null,
-          farmName: 'AI Test Mode',
-        };
-        const normalizedUser = await persistSession(offlineUser, 'demo-token-offline');
-        setUser(normalizedUser);
-        console.warn('[Auth] Offline test mode enabled');
-        return true;
       }
       return false;
     }
@@ -117,6 +118,11 @@ export function AuthProvider({ children }) {
 
   const signup = useCallback(async (userData) => {
     try {
+      const fullName = String(userData.fullName || userData.name || '').trim();
+      const nameParts = fullName.split(/\s+/).filter(Boolean);
+      const firstName = nameParts[0] || 'User';
+      const lastName = nameParts.slice(1).join(' ') || 'Farmer';
+
       const zonesPayload = Array.isArray(userData?.zones)
         ? userData.zones
             .map((zone) => ({
@@ -128,15 +134,18 @@ export function AuthProvider({ children }) {
         : [];
 
       const response = await api.post('/api/auth/register', {
-        fullName: userData.fullName || userData.name,
+        firstName,
+        lastName,
         email: userData.email,
         phone: userData.phone,
         password: userData.password,
         farmName: userData.farmName,
-        location: userData.location,
         soilType: userData.soilType,
         cropTypes: userData.crops,
         totalSurface: userData.totalSurface ? Number(userData.totalSurface) : null,
+        gpsLat: userData.gpsLat,
+        gpsLng: userData.gpsLng,
+        locationSource: userData.locationSource || 'mobile_gps',
         thresholds: userData.thresholds,
         numZones: zonesPayload.length || 1,
         zones: zonesPayload,
@@ -167,7 +176,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    setUser(null);
+    if (mountedRef.current) setUser(null);
     await clearSession();
   }, []);
 

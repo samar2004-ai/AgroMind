@@ -1,17 +1,17 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { API_URL } from '../config/api';
 import { getAuthToken } from '../utils/authToken';
 
 const CRITICALITY_ICONS = {
-  high: 'ðŸš¨',
-  medium: 'âš ï¸',
-  low: 'â„¹ï¸',
+  high: '',
+  medium: '',
+  low: '',
 };
 
 const ML_STATUS_STYLE = {
-  NORMAL: { color: '#4ADE80', label: 'Normal', icon: 'ðŸŸ¢' },
-  WARNING: { color: '#FBBF24', label: 'Attention', icon: 'ðŸŸ¡' },
-  CRITICAL: { color: '#F87171', label: 'Critique', icon: 'ðŸ”´' },
+  NORMAL: { color: '#4ADE80', label: 'Normal', icon: '' },
+  WARNING: { color: '#FBBF24', label: 'Attention', icon: '' },
+  CRITICAL: { color: '#F87171', label: 'Critique', icon: '' },
 };
 
 const getAuthHeaders = (token) => (token ? { Authorization: `Bearer ${token}` } : {});

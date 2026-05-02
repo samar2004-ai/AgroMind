@@ -211,6 +211,9 @@ export function AuthProvider({ children }) {
         password: userData.password,
         farmName: userData.farmName,
         location: userData.location,
+        gpsLat: userData.gpsLat ?? null,
+        gpsLng: userData.gpsLng ?? null,
+        locationSource: userData.locationSource ?? null,
         soilType: userData.soilType,
         cropTypes: Array.isArray(userData?.crops) ? userData.crops : [],
         totalSurface: userData.totalSurface ? Number(userData.totalSurface) : null,
@@ -221,7 +224,7 @@ export function AuthProvider({ children }) {
 
       const ok = response.status === 200 || response.status === 201 || response.data?.status === 'success';
       if (!ok) {
-        const msg = typeof response.data?.detail === 'string' ? response.data.detail : 'Erreur lors de la création du compte.';
+        const msg = typeof response.data?.detail === 'string' ? response.data.detail : 'Erreur lors de la cration du compte.';
         return { success: false, message: msg };
       }
 
@@ -280,3 +283,4 @@ export function AuthProvider({ children }) {
 export function useAuth() {
   return useContext(AuthContext);
 }
+

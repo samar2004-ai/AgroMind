@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { T } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
 import { API_URL } from '../../config/api';
@@ -12,9 +12,11 @@ const SENSOR_STATUS = {
 
 export default function Nodes() {
   const { user } = useAuth();
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
   const [nodes, setNodes] = useState([]);
   const [zones, setZones] = useState({});
   const [nodeMetrics, setNodeMetrics] = useState({});
+  const [adminSummary, setAdminSummary] = useState(null);
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
@@ -83,9 +85,36 @@ export default function Nodes() {
     const interval = setInterval(fetchMetrics, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+
+    const fetchAdminSummary = async () => {
+      const authHeaders = getAuthHeaders();
+      if (!authHeaders.Authorization) return;
+      try {
+        const res = await fetch(`${API_URL}/api/nodes/health-summary`, { headers: authHeaders });
+        if (res.status === 401) {
+          window.dispatchEvent(new Event('sf-auth-expired'));
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        setAdminSummary(data || null);
+      } catch (err) {
+        console.error('Error fetching admin node summary:', err);
+      }
+    };
+
+    fetchAdminSummary();
+    const interval = setInterval(fetchAdminSummary, 8000);
+    return () => clearInterval(interval);
+  }, [isAdmin]);
   const node = nodes.find((item) => item.node_id === selected);
   const current = nodeMetrics[selected] || null;
   const online = nodes.filter((item) => item.status === 'active').length;
+  const totalNodesDisplay = isAdmin ? (adminSummary?.total_nodes ?? 0) : nodes.length;
+  const onlineNodesDisplay = isAdmin ? (adminSummary?.online_nodes ?? 0) : online;
   
   const metrics = [
     { label: 'Temperature air', source: 'DHT22', value: current ? `${current.temperature.toFixed(1)}C` : '-', color: '#F97316' },
@@ -108,9 +137,26 @@ export default function Nodes() {
   return (
     <div style={{ padding: '24px 28px', background: T.bg, minHeight: '100vh', color: T.text, fontFamily: "'Inter','Segoe UI',sans-serif" }}>
       <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: T.text, marginBottom: 4 }}>NÅ“uds ESP32</h1>
-        <p style={{ fontSize: 14, color: T.muted }}>{online}/{nodes.length} noeuds operationnels Â· reseau local</p>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: T.text, marginBottom: 4 }}>Noeuds ESP32</h1>
+        <p style={{ fontSize: 14, color: T.muted }}>{onlineNodesDisplay}/{totalNodesDisplay} noeuds operationnels - reseau local</p>
       </div>
+
+      {isAdmin ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 18 }}>
+          {[
+            { label: 'Fermes', value: adminSummary?.total_farms ?? 0, color: '#60A5FA' },
+            { label: 'Zones actives', value: adminSummary?.total_zones ?? 0, color: '#A78BFA' },
+            { label: 'Noeuds en ligne', value: adminSummary?.online_nodes ?? 0, color: '#4ADE80' },
+            { label: 'Noeuds hors ligne', value: adminSummary?.offline_nodes ?? 0, color: '#F87171' },
+            { label: 'Pannes techniques', value: adminSummary?.technical_issues ?? 0, color: '#FBBF24' },
+          ].map((kpi) => (
+            <div key={kpi.label} style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 12, padding: '12px 14px' }}>
+              <div style={{ fontSize: 11, color: T.muted, textTransform: 'uppercase', letterSpacing: 0.7 }}>{kpi.label}</div>
+              <div style={{ fontSize: 24, fontWeight: 800, color: kpi.color, marginTop: 4 }}>{kpi.value}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr', gap: 18 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -132,7 +178,6 @@ export default function Nodes() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: '20px 24px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, marginBottom: 20 }}>
-                <div style={{ fontSize: 36 }}>ðŸ“¡</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 20, fontWeight: 800, color: T.text }}>{node.name || node.node_id}</div>
                   <div style={{ fontSize: 14, color: T.accentL, fontWeight: 600, marginTop: 2 }}>{zones[node.zone_id] || 'Zone Inconnue'}</div>
@@ -145,8 +190,17 @@ export default function Nodes() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
                 {[
-                  { label: 'Batterie', value: node.battery_level ? `${node.battery_level}%` : 'Secteur', color: node.battery_level > 20 ? '#4ADE80' : '#F87171' },
-                  { label: 'Dernière Mesure', value: current ? new Date(current.timestamp).toLocaleTimeString() : 'Aucune', color: current ? '#4ADE80' : '#F87171' },
+                  {
+                    label: 'Batterie',
+                    value: node.battery_level !== null && node.battery_level !== undefined ? `${node.battery_level}%` : '--',
+                    color:
+                      node.battery_level === null || node.battery_level === undefined
+                        ? T.muted
+                        : node.battery_level > 20
+                          ? '#4ADE80'
+                          : '#F87171',
+                  },
+                  { label: 'Derniere mesure', value: current ? new Date(current.timestamp).toLocaleTimeString() : 'Aucune', color: current ? '#4ADE80' : '#F87171' },
                   { label: 'Statut', value: node.status === 'active' ? 'Operationnel' : 'Defaillant', color: node.status === 'active' ? T.text : '#F87171' },
                 ].map((item) => (
                   <div key={item.label} style={{ padding: '12px 14px', borderRadius: 10, background: T.bg, border: `1px solid ${T.border}` }}>
@@ -195,4 +249,5 @@ export default function Nodes() {
     </div>
   );
 }
+
 

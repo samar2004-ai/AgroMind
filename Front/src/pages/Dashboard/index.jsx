@@ -1,41 +1,19 @@
-﻿import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useNotifications } from '../../hooks/useNotifications';
 import { computeHealthScore } from '../../utils/sensorHelpers';
+import { API_URL } from '../../config/api';
+import { getAuthHeaders } from '../../utils/authToken';
 import Toast from '../../components/widgets/Toast';
 import FarmMap from '../../components/map/FarmMap';
 import SmartFarmLogo from '../Smartfarmlogo';
 import { MultiLineCurve } from '../../components/charts/Charts';
-import { COLORS, WEATHER_FORECAST } from './constants';
+import { COLORS } from './constants';
 import { Card, Label, Pill, ScoreRing, GoldLogo } from './components';
 
 const C = COLORS;
-const SAMPLE_COORDS = [
-  [
-    [35.8265, 10.6355],
-    [35.8275, 10.6375],
-    [35.826, 10.639],
-    [35.8248, 10.6375],
-    [35.8252, 10.6358],
-  ],
-  [
-    [35.8275, 10.6375],
-    [35.8285, 10.6395],
-    [35.827, 10.641],
-    [35.826, 10.6395],
-    [35.826, 10.639],
-  ],
-  [
-    [35.8248, 10.6375],
-    [35.826, 10.639],
-    [35.826, 10.6395],
-    [35.8248, 10.6408],
-    [35.8235, 10.639],
-    [35.8238, 10.6372],
-  ],
-];
 
 const toNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -44,9 +22,10 @@ const toNumber = (value, fallback = 0) => {
 
 export default function Dashboard() {
   const [selectedZoneId, setSelectedZoneId] = useState('general');
-  const [useDemoData, setUseDemoData] = useState(false);
   const { user } = useAuth();
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
   const { toasts, notify } = useNotifications();
+  const [adminTechKpis, setAdminTechKpis] = useState(null);
 
   const handleNewAlert = useCallback(
     (alert) => {
@@ -60,17 +39,6 @@ export default function Dashboard() {
   const { history, current, zones, alerts, connected, lastMeasurementTime } = useLiveData(handleNewAlert);
   const health = current ? computeHealthScore(current, zones) : null;
   const isOnline = Boolean(lastMeasurementTime && Date.now() - new Date(lastMeasurementTime).getTime() < 5 * 60 * 1000);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sf_settings');
-      if (!saved) return;
-      const data = JSON.parse(saved);
-      if (data && data.useDemoData !== undefined) setUseDemoData(Boolean(data.useDemoData));
-    } catch (err) {
-      // ignore
-    }
-  }, []);
 
   const liveZones = useMemo(
     () =>
@@ -94,7 +62,7 @@ export default function Dashboard() {
               zone.name ||
               `Zone ${String.fromCharCode(64 + (Number(zone.id) || index + 1))}`,
             color: aiColor,
-            coords: zone.coords || SAMPLE_COORDS[index % SAMPLE_COORDS.length],
+            coords: Array.isArray(zone.coords) ? zone.coords : null,
             });
           })
         : [],
@@ -107,6 +75,34 @@ export default function Dashboard() {
     if (selectedZoneId === 'general') return;
     setSelectedZoneId('general');
   }, [liveZones, selectedZoneId]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setAdminTechKpis(null);
+      return undefined;
+    }
+
+    const fetchAdminTechKpis = async () => {
+      const authHeaders = getAuthHeaders();
+      if (!authHeaders.Authorization) return;
+      try {
+        const res = await fetch(`${API_URL}/api/nodes/health-summary`, { headers: authHeaders });
+        if (res.status === 401) {
+          window.dispatchEvent(new Event('sf-auth-expired'));
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        setAdminTechKpis(data || null);
+      } catch (err) {
+        console.error('Erreur chargement KPIs admin:', err);
+      }
+    };
+
+    fetchAdminTechKpis();
+    const interval = window.setInterval(fetchAdminTechKpis, 8000);
+    return () => window.clearInterval(interval);
+  }, [isAdmin]);
 
   const isGeneralView = selectedZoneId === 'general';
   const activeZone = isGeneralView
@@ -123,7 +119,7 @@ export default function Dashboard() {
     (zone) => String(zone.aiStatus || '').toUpperCase() === 'CRITICAL' || zone.status === 'danger'
   );
   const globalHealthStatus = !isOnline
-    ? 'Aucune donnée'
+    ? 'Aucune donnee'
     : hasCriticalZone
       ? 'CRITICAL'
       : globalHealthScore >= 80
@@ -140,7 +136,7 @@ export default function Dashboard() {
         ? Number(activeZone.healthScore)
         : health;
   const zoneHealthStatus = !isOnline
-    ? 'Aucune donnée'
+    ? 'Aucune donnee'
     : isGeneralView
       ? globalHealthStatus
       : String(
@@ -153,14 +149,14 @@ export default function Dashboard() {
   const formatMetric = (v, digits = 0) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : '--');
 
   const metrics = {
-    temperature: toNumber((isGeneralView ? null : zoneData.temperature) ?? current?.temperature ?? (useDemoData ? 28 : null), null),
-    humiditeAir: toNumber((isGeneralView ? null : (zoneData.humiditeAir ?? zoneData.humidity)) ?? current?.humiditeAir ?? (useDemoData ? 64 : null), null),
-    humiditeSol: toNumber((isGeneralView ? null : (zoneData.humiditeSol ?? zoneData.soilHumidity)) ?? current?.humiditeSol ?? (useDemoData ? 38 : null), null),
-    soilTemperature: toNumber((isGeneralView ? null : zoneData.soilTemperature) ?? current?.soilTemperature ?? (useDemoData ? 24 : null), null),
-    soilEC: toNumber((isGeneralView ? null : zoneData.soilEC) ?? current?.soilEC ?? (useDemoData ? 1.02 : null), null),
-    luminosite: toNumber((isGeneralView ? null : (zoneData.luminosite ?? zoneData.light)) ?? current?.luminosite ?? (useDemoData ? 32400 : null), null),
-    qualiteAir: toNumber((isGeneralView ? null : (zoneData.qualiteAir ?? zoneData.airQuality)) ?? current?.qualiteAir ?? (useDemoData ? 412 : null), null),
-    ppm: toNumber((isGeneralView ? null : (zoneData.ppm ?? zoneData.airQualityPPM)) ?? current?.ppm ?? (useDemoData ? 18 : null), null),
+    temperature: toNumber((isGeneralView ? null : zoneData.temperature) ?? current?.temperature, null),
+    humiditeAir: toNumber((isGeneralView ? null : (zoneData.humiditeAir ?? zoneData.humidity)) ?? current?.humiditeAir, null),
+    humiditeSol: toNumber((isGeneralView ? null : (zoneData.humiditeSol ?? zoneData.soilHumidity)) ?? current?.humiditeSol, null),
+    soilTemperature: toNumber((isGeneralView ? null : zoneData.soilTemperature) ?? current?.soilTemperature, null),
+    soilEC: toNumber((isGeneralView ? null : zoneData.soilEC) ?? current?.soilEC, null),
+    luminosite: toNumber((isGeneralView ? null : (zoneData.luminosite ?? zoneData.light)) ?? current?.luminosite, null),
+    qualiteAir: toNumber((isGeneralView ? null : (zoneData.qualiteAir ?? zoneData.airQuality)) ?? current?.qualiteAir, null),
+    ppm: toNumber((isGeneralView ? null : (zoneData.ppm ?? zoneData.airQualityPPM)) ?? current?.ppm, null),
   };
 
   const summaryCards = [
@@ -196,7 +192,6 @@ export default function Dashboard() {
     },
   ];
 
-  const weather = WEATHER_FORECAST[0];
   const farmName = user?.farmName || 'Ferme AgroMind';
   return (
     <div
@@ -284,25 +279,51 @@ export default function Dashboard() {
           zIndex: 1,
         }}
       >
+        {isAdmin ? (
+          <div>
+            <Label style={{ marginBottom: 10 }}>Supervision technique</Label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 12 }}>
+              {[
+                { label: 'Fermes', value: adminTechKpis?.total_farms ?? 0, color: '#60A5FA' },
+                { label: 'Zones actives', value: adminTechKpis?.total_zones ?? 0, color: '#A78BFA' },
+                { label: 'Nodes en ligne', value: adminTechKpis?.online_nodes ?? 0, color: C.green },
+                { label: 'Nodes hors ligne', value: adminTechKpis?.offline_nodes ?? 0, color: C.danger },
+                { label: 'Pannes techniques', value: adminTechKpis?.technical_issues ?? 0, color: C.warn },
+              ].map((item) => (
+                <Card key={item.label} style={{ padding: '14px 16px' }}>
+                  <div style={{ fontSize: 11, color: C.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 800 }}>
+                    {item.label}
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 28, lineHeight: 1, fontWeight: 900, color: item.color }}>
+                    {item.value}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }}>
           <Card style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontSize: 12, color: C.textMuted, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Meteo</div>
               <div style={{ fontSize: 32, fontWeight: 900, color: C.text, lineHeight: 1 }}>
-                {weather.hi}
+                {formatMetric(metrics.temperature, 1)}
                 <span style={{ fontSize: 16, color: C.textMuted }}>C</span>
               </div>
               <div style={{ fontSize: 12, color: C.textSub, marginTop: 8 }}>
-                {weather.day} · min {weather.lo}C
+                {metrics.humiditeAir != null ? `Humidite air: ${formatMetric(metrics.humiditeAir, 0)}%` : 'Aucune donnee meteo capteur'}
               </div>
             </div>
-            <div style={{ fontSize: 36 }}>{weather.icon}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: metrics.temperature != null ? C.green : C.textMuted }}>
+              {metrics.temperature != null ? 'LIVE' : 'N/A'}
+            </div>
           </Card>
 
           <Card style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
             <div style={{ fontSize: 12, color: C.textMuted, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>Statut Capteurs</div>
             <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>
-              {connected ? `Collecte en cours... (Dernière : ${current?.time})` : 'En attente de connexion ESP32...'}
+              {connected ? `Collecte en cours... (Derniere : ${current?.time})` : 'En attente de connexion ESP32...'}
             </div>
           </Card>
 
@@ -313,10 +334,10 @@ export default function Dashboard() {
                 {isGeneralView ? 'Sante globale ferme' : 'Sante zone selectionnee'}
               </div>
               <div style={{ fontSize: 20, fontWeight: 900, color: !isOnline ? '#9CA3AF' : zoneHealthStatus === 'NORMAL' ? C.green : zoneHealthStatus === 'WARNING' ? C.warn : C.danger }}>
-                {isOnline ? `${zoneHealthStatus} (${zoneHealthScore}/100)` : 'Aucune donnée (N/A)'}
+                {isOnline ? `${zoneHealthStatus} (${zoneHealthScore}/100)` : 'Aucune donnee (N/A)'}
               </div>
               <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
-                {isOnline ? `Global ferme: ${globalHealthStatus} (${globalHealthScore}/100)` : 'Global ferme: Aucune donnée (N/A)'}
+                {isOnline ? `Global ferme: ${globalHealthStatus} (${globalHealthScore}/100)` : 'Global ferme: Aucune donnee (N/A)'}
               </div>
             </div>
           </Card>
@@ -391,7 +412,7 @@ export default function Dashboard() {
           {!liveZones.length ? (
             <Card style={{ padding: 16, marginBottom: 12 }}>
               <div style={{ color: C.textSub }}>
-                Aucune zone configurée. <Link to="/settings" style={{ color: C.accent }}>Aller aux paramètres ferme</Link>
+                Aucune zone configuree. <Link to="/settings" style={{ color: C.accent }}>Aller aux parametres ferme</Link>
               </div>
             </Card>
           ) : null}
@@ -443,6 +464,7 @@ export default function Dashboard() {
     </div>
   );
 }
+
 
 
 

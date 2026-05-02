@@ -1,22 +1,14 @@
-﻿import { useEffect, useMemo, useState, memo } from 'react';
+import { useEffect, useMemo, useState, memo } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { BENTO_STYLE, T } from '../../utils/helpers';
+import { T } from '../../utils/helpers';
 import { API_URL } from '../../config/api';
-import { AI_THRESHOLDS, CULTURES, DEFAULT_THRESHOLDS, CROP_OPTIONS, SF_CSS } from './constants';
-import { InputField, ThresholdInput, ToggleSwitch } from './components';
+import { CULTURES, SF_CSS } from './constants';
+import { InputField } from './components';
 import { SOIL_TYPES } from '../Signup/constants';
 import { getAuthToken } from '../../utils/authToken';
 
 const StaticStyles = memo(() => <style>{SF_CSS}</style>);
-const SENSITIVE_FIELDS = ['total_surface', 'soil_type', 'location'];
-const LOCATIONS = [
-  'Tunis', 'Ariana', 'Ben Arous', 'Manouba',
-  'Nabeul', 'Zaghouan', 'Bizerte', 'B\u00e9ja',
-  'Jendouba', 'Kef', 'Siliana', 'Sousse',
-  'Monastir', 'Mahdia', 'Sfax', 'Kairouan',
-  'Kasserine', 'Sidi Bouzid', 'Gab\u00e8s', 'M\u00e9denine',
-  'Tataouine', 'Gafsa', 'Tozeur', 'Kebili',
-];
+const SENSITIVE_FIELDS = ['total_surface', 'soil_type'];
 
 const num = (value) => {
   const text = String(value ?? '').trim();
@@ -62,9 +54,7 @@ const mapZone = (zone, nodes = []) => ({
 
 export default function SettingsFarmSetup() {
   const { user, updateUser } = useAuth();
-  const [activeTab, setActiveTab] = useState('farm');
-  const [choiceOpen, setChoiceOpen] = useState(false);
-  const [editMode, setEditMode] = useState(null); // null | 'farm' | 'zones'
+  const [editMode, setEditMode] = useState(null); // null | 'all'
   const [farmData, setFarmData] = useState({ farmId: null, farmName: '', location: '', soilType: '', totalSurface: '', zones: [] });
   const [capacity, setCapacity] = useState(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -74,6 +64,7 @@ export default function SettingsFarmSetup() {
 
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthPassword, setReauthPassword] = useState('');
+  const [confirmChecked, setConfirmChecked] = useState(false);
   const [pendingFarmSave, setPendingFarmSave] = useState(false);
   const [reauthAction, setReauthAction] = useState(null); // null | 'farm-save' | 'zone-save' | 'zone-delete'
   const [originalValues, setOriginalValues] = useState(null);
@@ -83,20 +74,10 @@ export default function SettingsFarmSetup() {
   const [verificationResult, setVerificationResult] = useState(null);
   const [zoneDeleteTarget, setZoneDeleteTarget] = useState(null);
 
-  const [alertsEnabled, setAlertsEnabled] = useState(true);
-  const [emailNotif, setEmailNotif] = useState(true);
-  const [smsNotif, setSmsNotif] = useState(false);
-  const [useDemoData, setUseDemoData] = useState(true);
-  const [emailAlert, setEmailAlert] = useState('agriculteur@example.com');
-  const [phoneSms, setPhoneSms] = useState('+216 55 555 555');
-  const [greenhouseName, setGreenhouseName] = useState('Ferme Centrale');
-  const [greenhouseArea, setGreenhouseArea] = useState('1200');
-  const [cropType, setCropType] = useState('Tomates');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
-  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS);
-  const [settingsMsg, setSettingsMsg] = useState('');
 
   const api = async (url, options = {}) => {
     const token = getAuthToken();
@@ -147,8 +128,6 @@ export default function SettingsFarmSetup() {
         zones: zones.map((z, i) => mapZone(z, nodeLists[i])),
       });
       setCapacity(await api(`${API_URL}/api/farms/${farm.id}/capacity`));
-      setGreenhouseName(farm.farm_name ?? 'Ferme Centrale');
-      setGreenhouseArea(farm.total_surface != null ? String(farm.total_surface) : '1200');
       updateUser({ farmId: farm.id, farmName: farm.farm_name ?? '', farm: { id: farm.id, farmName: farm.farm_name ?? '' } });
     } catch (e) {
       setError(e.message);
@@ -161,26 +140,6 @@ export default function SettingsFarmSetup() {
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem('sf_settings');
-    if (!saved) return;
-    try {
-      const data = JSON.parse(saved);
-      if (data.alertsEnabled !== undefined) setAlertsEnabled(data.alertsEnabled);
-      if (data.emailNotif !== undefined) setEmailNotif(data.emailNotif);
-      if (data.smsNotif !== undefined) setSmsNotif(data.smsNotif);
-      if (data.emailAlert) setEmailAlert(data.emailAlert);
-      if (data.phoneSms) setPhoneSms(data.phoneSms);
-      if (data.greenhouseName) setGreenhouseName(data.greenhouseName);
-      if (data.greenhouseArea) setGreenhouseArea(data.greenhouseArea);
-      if (data.cropType) setCropType(data.cropType);
-      if (Array.isArray(data.thresholds) && data.thresholds.length) setThresholds(data.thresholds);
-      if (data.useDemoData !== undefined) setUseDemoData(Boolean(data.useDemoData));
-    } catch {
-      // silent
-    }
-  }, []);
 
   useEffect(() => {
     if (!error) return undefined;
@@ -197,11 +156,6 @@ export default function SettingsFarmSetup() {
   const totalUsed = useMemo(() => capacity?.used_surface ?? 0, [capacity]);
   const totalFarm = useMemo(() => capacity?.total_surface ?? num(farmData.totalSurface) ?? 0, [capacity, farmData.totalSurface]);
   const remaining = useMemo(() => capacity?.remaining_surface ?? Math.max(totalFarm - totalUsed, 0), [capacity, totalFarm, totalUsed]);
-  const locationOptions = useMemo(() => {
-    const current = txt(farmData.location);
-    if (!current) return LOCATIONS;
-    return LOCATIONS.includes(current) ? LOCATIONS : [current, ...LOCATIONS];
-  }, [farmData.location]);
   const soilTypeOptions = useMemo(() => {
     const current = txt(farmData.soilType);
     if (!current) return SOIL_TYPES;
@@ -212,12 +166,12 @@ export default function SettingsFarmSetup() {
     if (!current) return SOIL_TYPES;
     return SOIL_TYPES.includes(current) ? SOIL_TYPES : [current, ...SOIL_TYPES];
   }, [zoneEditor?.soilTypeOverride]);
+  const isEditMode = editMode === 'all';
 
   const setFarmField = (key, val) => setFarmData((s) => ({ ...s, [key]: val }));
 
-  const openFarmEdit = () => {
-    setChoiceOpen(false);
-    setEditMode('farm');
+  const openEditMode = () => {
+    setEditMode('all');
     setError('');
     setOriginalValues({
       farm_name: txt(farmData.farmName),
@@ -227,31 +181,43 @@ export default function SettingsFarmSetup() {
     });
     setSensitiveChanges([]);
   };
-  const openZonesEdit = () => {
-    setChoiceOpen(false);
-    setEditMode('zones');
-    setError('');
-  };
 
   const closeEdit = () => {
     setEditMode(null);
-    setChoiceOpen(false);
     setZoneEditor(null);
     setVerificationResult(null);
     setReauthOpen(false);
+    setConfirmChecked(false);
     setPendingFarmSave(false);
+  };
+
+  const validateFarmDraft = () => {
+    const farmName = txt(farmData.farmName);
+    const surface = num(farmData.totalSurface);
+    const selectedSoilType = txt(farmData.soilType);
+
+    if (!farmName || farmName.length < 2) {
+      setError('Le nom de la ferme est obligatoire (min 2 caracteres).');
+      return false;
+    }
+    if (!selectedSoilType || !soilTypeOptions.includes(selectedSoilType)) {
+      setError('Veuillez choisir un type de sol valide depuis la liste.');
+      return false;
+    }
+    if (surface == null || surface <= 0) {
+      setError('La surface totale doit etre un nombre positif.');
+      return false;
+    }
+    if (surface < totalUsed) {
+      setError(`La surface totale ne peut pas etre inferieure a ${totalUsed} hectare.`);
+      return false;
+    }
+    return true;
   };
 
   const requestFarmSave = () => {
     setError('');
-    const selectedLocation = txt(farmData.location);
-    const selectedSoilType = txt(farmData.soilType);
-    if (!selectedLocation || !locationOptions.includes(selectedLocation)) {
-      setError('Veuillez choisir un emplacement valide depuis la liste.');
-      return;
-    }
-    if (!selectedSoilType || !soilTypeOptions.includes(selectedSoilType)) {
-      setError('Veuillez choisir un type de sol valide depuis la liste.');
+    if (!validateFarmDraft()) {
       return;
     }
     const currentValues = {
@@ -260,57 +226,33 @@ export default function SettingsFarmSetup() {
       soil_type: txt(farmData.soilType) || null,
       location: txt(farmData.location) || null,
     };
-    const baseValues = originalValues
-      ? { ...originalValues, farm_name: txt(farmData.farmName) }
-      : currentValues;
+    const baseValues = originalValues ? { ...originalValues } : currentValues;
 
     const hasAnyChange =
       (baseValues.farm_name || '') !== (currentValues.farm_name || '') ||
       baseValues.total_surface !== currentValues.total_surface ||
-      (baseValues.soil_type || '') !== (currentValues.soil_type || '') ||
-      (baseValues.location || '') !== (currentValues.location || '');
+      (baseValues.soil_type || '') !== (currentValues.soil_type || '');
 
     if (!hasAnyChange) {
       setError('Aucune modification detectee.');
       return;
     }
     const changes = [];
+    if ((baseValues.farm_name || '') !== (currentValues.farm_name || '')) {
+      changes.push(`Nom de la ferme: ${baseValues.farm_name || '-'} -> ${currentValues.farm_name || '-'}`);
+    }
 
     if (SENSITIVE_FIELDS.includes('total_surface') && baseValues.total_surface !== currentValues.total_surface) {
-      changes.push(`Surface totale: ${baseValues.total_surface ?? '-'}m² -> ${currentValues.total_surface ?? '-'}m²`);
+      changes.push(`Surface totale: ${baseValues.total_surface ?? '-'} hectare -> ${currentValues.total_surface ?? '-'} hectare`);
     }
     if (SENSITIVE_FIELDS.includes('soil_type') && (baseValues.soil_type || '') !== (currentValues.soil_type || '')) {
       changes.push(`Type de sol: ${baseValues.soil_type || '-'} -> ${currentValues.soil_type || '-'}`);
-    }
-    if (SENSITIVE_FIELDS.includes('location') && (baseValues.location || '') !== (currentValues.location || '')) {
-      changes.push(`Emplacement: ${baseValues.location || '-'} -> ${currentValues.location || '-'}`);
-    }
-
-    if (changes.length === 0) {
-      setLoadingSave(true);
-      api(`${API_URL}/api/farms/${farmData.farmId}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          farm_name: txt(farmData.farmName),
-          location: txt(farmData.location) || null,
-          soil_type: txt(farmData.soilType) || null,
-          total_surface: num(farmData.totalSurface),
-        }),
-      })
-        .then(async () => {
-          await loadAll();
-          emitConfigChanged();
-          showSuccess('Ferme mise a jour avec succes.');
-          closeEdit();
-        })
-        .catch((e) => setError(e.message))
-        .finally(() => setLoadingSave(false));
-      return;
     }
 
     setSensitiveChanges(changes);
     setPendingFarmSave(true);
     setReauthPassword('');
+    setConfirmChecked(false);
     setReauthAction('farm-save');
     setReauthOpen(true);
   };
@@ -377,8 +319,16 @@ export default function SettingsFarmSetup() {
   };
 
   const confirmReauthAction = async () => {
-    setLoadingSave(true);
     setError('');
+    if (!confirmChecked) {
+      setError('Veuillez cocher la confirmation avant de continuer.');
+      return;
+    }
+    if (!txt(reauthPassword)) {
+      setError('Entrez votre mot de passe pour confirmer.');
+      return;
+    }
+    setLoadingSave(true);
     try {
       const reauth = await api(`${API_URL}/api/auth/reauth`, {
         method: 'POST',
@@ -411,6 +361,7 @@ export default function SettingsFarmSetup() {
       setReauthOpen(false);
       setReauthPassword('');
       setReauthAction(null);
+      setConfirmChecked(false);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -511,6 +462,7 @@ export default function SettingsFarmSetup() {
     }
     setError('');
     setReauthPassword('');
+    setConfirmChecked(false);
     setReauthAction('zone-save');
     setReauthOpen(true);
   };
@@ -519,111 +471,101 @@ export default function SettingsFarmSetup() {
     if (!zoneDeleteTarget) return;
     setError('');
     setReauthPassword('');
+    setConfirmChecked(false);
     setReauthAction('zone-delete');
     setReauthOpen(true);
   };
 
-  const saveSettings = () => {
-    localStorage.setItem('sf_settings', JSON.stringify({ alertsEnabled, emailNotif, smsNotif, emailAlert, phoneSms, greenhouseName, greenhouseArea, cropType, thresholds, useDemoData }));
-    setSettingsMsg('Paramètres enregistrés avec succès.');
-    window.setTimeout(() => setSettingsMsg(''), 2000);
-  };
-
-  const applyAiThresholds = () => {
-    setThresholds(AI_THRESHOLDS);
-    setSettingsMsg('Seuils IA appliques.');
-    window.setTimeout(() => setSettingsMsg(''), 2000);
-  };
-
-  const changePassword = () => {
-    if (!newPassword || !confirmPassword) return setPasswordMessage('Entrez puis confirmez le mot de passe.');
+  const changePassword = async () => {
+    setPasswordMessage('');
+    if (!currentPassword || !newPassword || !confirmPassword) return setPasswordMessage('Remplissez mot de passe actuel, nouveau et confirmation.');
     if (newPassword !== confirmPassword) return setPasswordMessage('Les mots de passe ne correspondent pas.');
     if (newPassword.length < 6) return setPasswordMessage('Le mot de passe doit contenir au moins 6 caracteres.');
-    setPasswordMessage('Mot de passe mis a jour localement.');
-    setNewPassword('');
-    setConfirmPassword('');
-  };
+    if (newPassword === currentPassword) return setPasswordMessage('Le nouveau mot de passe doit etre different de l actuel.');
 
-  const tabStyle = (key) => ({
-    padding: '12px 20px',
-    borderRadius: 10,
-    fontSize: 14,
-    cursor: 'pointer',
-    border: `1px solid ${activeTab === key ? T.accent : 'rgba(255,255,255,0.08)'}`,
-    background: activeTab === key ? 'rgba(201,168,76,0.12)' : 'rgba(255,255,255,0.03)',
-    color: activeTab === key ? T.accent : T.textSub,
-    transition: 'all 0.2s ease',
-    fontWeight: 700,
-    outline: 'none',
-  });
+    setLoadingSave(true);
+    try {
+      await api(`${API_URL}/api/auth/change-password`, {
+        method: 'POST',
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      setPasswordMessage('Mot de passe mis a jour avec succes.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (e) {
+      setPasswordMessage(e.message || 'Echec de mise a jour du mot de passe.');
+    } finally {
+      setLoadingSave(false);
+    }
+  };
 
   return (
     <div style={{ padding: '0 28px', paddingBottom: 60, background: T.bg, minHeight: '100vh', color: T.text }}>
       <StaticStyles />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '32px 0 28px' }}>
         <div>
-          <h1 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: T.accent }}>Configuration et parametres</h1>
+          <h1 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: T.accent }}>Parametres</h1>
           <p style={{ margin: 0, fontSize: 14, color: T.textMuted }}>Ferme, zones, noeuds et preferences de suivi.</p>
         </div>
-        {activeTab === 'farm' ? (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" onClick={() => setChoiceOpen((v) => !v)} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(201,168,76,0.5)', background: 'transparent', color: T.accent, fontWeight: 700, cursor: 'pointer' }}>
-              Choisir modification
+        <div style={{ display: 'flex', gap: 8 }}>
+          {!isEditMode ? (
+            <button type="button" onClick={openEditMode} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(74,222,128,0.6)', background: 'rgba(74,222,128,0.1)', color: '#86EFAC', fontWeight: 700, cursor: 'pointer' }}>
+              Activer edition
             </button>
-            {choiceOpen ? (
-              <>
-                <button type="button" onClick={openFarmEdit} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(74,222,128,0.6)', background: 'rgba(74,222,128,0.1)', color: '#86EFAC', cursor: 'pointer' }}>Modifier la ferme</button>
-                <button type="button" onClick={openZonesEdit} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(74,222,128,0.6)', background: 'rgba(74,222,128,0.1)', color: '#86EFAC', cursor: 'pointer' }}>Gerer les zones</button>
-              </>
-            ) : null}
-            {editMode ? <button type="button" onClick={closeEdit} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(248,113,113,0.6)', background: 'rgba(248,113,113,0.1)', color: '#FCA5A5', cursor: 'pointer' }}>Fermer edition</button> : null}
-          </div>
-        ) : null}
-      </div>
-
-      <div style={{ display: 'flex', gap: 12, marginBottom: 28, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 16 }}>
-        <button onClick={() => setActiveTab('farm')} style={tabStyle('farm')}>Configuration ferme</button>
-        <button onClick={() => setActiveTab('settings')} style={tabStyle('settings')}>Paramètres et sécurité</button>
+          ) : (
+            <button type="button" onClick={closeEdit} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(248,113,113,0.6)', background: 'rgba(248,113,113,0.1)', color: '#FCA5A5', fontWeight: 700, cursor: 'pointer' }}>
+              Terminer edition
+            </button>
+          )}
+        </div>
       </div>
 
       {error ? <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid #F8717130', background: '#F8717110', color: '#FCA5A5' }}>{error}</div> : null}
       {successMsg ? <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid #4ADE8030', background: '#4ADE8015', color: '#86EFAC' }}>{successMsg}</div> : null}
 
-      {activeTab === 'farm' ? (
-        <div>
+      <div>
           {loadingData ? <div style={{ marginBottom: 12, color: T.textSub }}>Chargement...</div> : null}
           <div className="sf-card" style={{ marginBottom: 18 }}>
             <div style={{ fontSize: 13, color: T.textSub, fontWeight: 700 }}>
-              {totalUsed}m² utilises / {totalFarm}m² total - {Math.max(remaining, 0)}m² disponibles
+              {totalUsed} hectare utilises / {totalFarm} hectare total - {Math.max(remaining, 0)} hectare disponibles
             </div>
           </div>
 
           <div className="sf-card" style={{ marginBottom: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: T.text }}>Configuration ferme</h3>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>Identite, sol et surface globale.</p>
+              </div>
+              <span style={{ fontSize: 12, fontWeight: 700, color: isEditMode ? '#FCD34D' : T.textMuted }}>
+                {isEditMode ? 'Edition active' : 'Lecture seule'}
+              </span>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
               <div>
                 <label className="sf-label">Nom de la ferme</label>
-                <input className="sf-input" type="text" value={farmData.farmName} disabled={editMode !== 'farm'} onChange={(e) => setFarmField('farmName', e.target.value)} />
+                <input className="sf-input" type="text" value={farmData.farmName} disabled={!isEditMode} onChange={(e) => setFarmField('farmName', e.target.value)} />
               </div>
               <div>
                 <label className="sf-label">Emplacement</label>
-                <select
-                  className="sf-input sf-select"
-                  value={farmData.location}
-                  disabled={editMode !== 'farm'}
-                  onChange={(e) => setFarmField('location', e.target.value)}
-                >
-                  <option value="">Selectionner un emplacement</option>
-                  {locationOptions.map((location) => (
-                    <option key={location} value={location}>{location}</option>
-                  ))}
-                </select>
+                <input
+                  className="sf-input"
+                  type="text"
+                  value={farmData.location || 'Localisation verrouillee'}
+                  disabled
+                  readOnly
+                />
               </div>
               <div>
                 <label className="sf-label">Type de sol</label>
                 <select
                   className="sf-input sf-select"
                   value={farmData.soilType}
-                  disabled={editMode !== 'farm'}
+                  disabled={!isEditMode}
                   onChange={(e) => setFarmField('soilType', e.target.value)}
                 >
                   <option value="">Selectionner un type de sol</option>
@@ -634,15 +576,15 @@ export default function SettingsFarmSetup() {
               </div>
               <div>
                 <label className="sf-label">Surface totale</label>
-                <input className="sf-input" type="number" value={farmData.totalSurface} disabled={editMode !== 'farm'} onChange={(e) => setFarmField('totalSurface', e.target.value)} />
+                <input className="sf-input" type="number" value={farmData.totalSurface} disabled={!isEditMode} onChange={(e) => setFarmField('totalSurface', e.target.value)} />
               </div>
             </div>
-            {editMode === 'farm' ? (
+            {isEditMode ? (
               <div style={{ marginTop: 10, fontSize: 12, color: '#FCD34D' }}>
-                Minimum actuel: {totalUsed}m²
+                Minimum actuel: {totalUsed} hectare
               </div>
             ) : null}
-            {editMode === 'farm' ? (
+            {isEditMode ? (
               <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
                 <button type="button" onClick={requestFarmSave} style={{ padding: '9px 12px', borderRadius: 8, border: 'none', background: T.accent, color: '#000', cursor: 'pointer', fontWeight: 700 }}>
                   Confirmer et sauvegarder
@@ -651,10 +593,13 @@ export default function SettingsFarmSetup() {
             ) : null}
           </div>
 
-          <div className="sf-card">
+          <div className="sf-card" style={{ marginBottom: 22 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <strong>Zones</strong>
-              {editMode === 'zones' ? (
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: T.text }}>Gestion des zones</h3>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>Cultures, surfaces et affectation des noeuds.</p>
+              </div>
+              {isEditMode ? (
                 <button
                   type="button"
                   disabled={remaining <= 0}
@@ -662,15 +607,15 @@ export default function SettingsFarmSetup() {
                   onClick={openAddZone}
                   style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(201,168,76,0.5)', background: remaining > 0 ? 'transparent' : 'rgba(255,255,255,0.08)', color: T.accent, cursor: remaining > 0 ? 'pointer' : 'not-allowed' }}
                 >
-                  + Ajouter une zone
+                  Ajouter une zone
                 </button>
               ) : null}
             </div>
             {farmData.zones.map((z) => (
               <div key={z.id} className="sf-zone-card" style={{ marginBottom: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><strong>{z.name}</strong> - {z.surface}m² - {z.cultureType}</div>
-                  {editMode === 'zones' ? (
+                  <div><strong>{z.name}</strong> - {z.surface} hectare - {z.cultureType}</div>
+                  {isEditMode ? (
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" onClick={() => openEditZone(z)} className="sf-edit-btn">Modifier</button>
                       <button type="button" onClick={() => setZoneDeleteTarget(z)} className="sf-remove-btn">Supprimer</button>
@@ -699,7 +644,7 @@ export default function SettingsFarmSetup() {
                     <select className="sf-input sf-select" value={zoneEditor.cultureType} onChange={(e) => setZoneEditorField('cultureType', e.target.value)}>
                       {CULTURES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                     </select>
-                    <input className="sf-input" placeholder="Nœuds (optionnel)" value={zoneEditor.nodeIds} onChange={(e) => setZoneEditorField('nodeIds', e.target.value.toUpperCase())} />
+                    <input className="sf-input" placeholder="Noeuds (optionnel)" value={zoneEditor.nodeIds} onChange={(e) => setZoneEditorField('nodeIds', e.target.value.toUpperCase())} />
                     <select
                       className="sf-input sf-select"
                       style={{ gridColumn: '1 / -1' }}
@@ -721,7 +666,7 @@ export default function SettingsFarmSetup() {
                     <input className="sf-input" style={{ marginTop: 8 }} placeholder="Ex: Parcelle physiquement separee au nord" value={zoneEditor.cultureJustification} onChange={(e) => setZoneEditorField('cultureJustification', e.target.value)} />
                   ) : null}
                   <div style={{ marginTop: 8, fontSize: 12, color: T.textSub }}>
-                    Reste apres cette zone: {remainingAfterDraft.toFixed(2)}m²
+                    Reste apres cette zone: {remainingAfterDraft.toFixed(2)} hectare
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                     <button type="button" onClick={validateZoneDraft} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(201,168,76,0.5)', background: 'transparent', color: T.accent, cursor: 'pointer' }}>Verifier</button>
@@ -755,7 +700,7 @@ export default function SettingsFarmSetup() {
                         </div>
                       ) : (
                         <div style={{ fontSize: 12, color: '#86EFAC' }}>
-                          Impact: restant {verificationResult.impact?.remaining_before}m² -> {verificationResult.impact?.remaining_after}m²
+                          Impact: restant {verificationResult.impact?.remaining_before} hectare -> {verificationResult.impact?.remaining_after} hectare
                         </div>
                       )}
                     </div>
@@ -764,67 +709,25 @@ export default function SettingsFarmSetup() {
               </div>
             ) : null}
           </div>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 20 }}>
-          <div style={{ ...BENTO_STYLE, gridColumn: 'span 4' }}>
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20 }}>Identite ferme</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <InputField label="Nom installation" value={greenhouseName} onChange={setGreenhouseName} />
-              <InputField label="Surface cultivee" value={greenhouseArea} onChange={setGreenhouseArea} unit="m2" />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <label style={{ fontSize: 12, color: T.textSub, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Culture principale</label>
-                <select value={cropType} onChange={(event) => setCropType(event.target.value)} style={{ width: '100%', padding: '12px 14px', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(201,168,76,0.15)', borderRadius: 8, color: '#fff', fontSize: 15, outline: 'none', cursor: 'pointer', fontWeight: 600 }}>
-                  {CROP_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
-                </select>
+
+          <div className="sf-card" style={{ marginBottom: 12, border: '1px solid rgba(248,113,113,0.25)' }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: '#F87171', margin: '0 0 8px' }}>Securite du compte</h3>
+              <p style={{ margin: '0 0 18px', fontSize: 13, color: T.textMuted }}>
+                Changez votre mot de passe depuis cette section.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
+                <InputField label="Mot de passe actuel" value={currentPassword} onChange={setCurrentPassword} type="password" placeholder="********" />
+                <InputField label="Nouveau mot de passe" value={newPassword} onChange={setNewPassword} type="password" placeholder="********" />
+                <InputField label="Confirmation" value={confirmPassword} onChange={setConfirmPassword} type="password" placeholder="********" />
               </div>
-            </div>
-          </div>
-          <div style={{ ...BENTO_STYLE, gridColumn: 'span 8', border: '1px solid rgba(201,168,76,0.3)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, gap: 16 }}>
-              <div>
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: T.accent, margin: '0 0 6px' }}>Seuils d alerte</h3>
-                <p style={{ margin: 0, fontSize: 13, color: T.textMuted }}>Definissez les seuils de declenchement.</p>
-              </div>
-              <button onClick={applyAiThresholds} style={{ padding: '8px 14px', background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.4)', borderRadius: 8, color: T.accent, cursor: 'pointer', fontWeight: 800, fontSize: 12 }}>Charger IA</button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }}>
-              {thresholds.map((threshold) => <ThresholdInput key={threshold.key} t={threshold} onUpdate={(key, value) => setThresholds((current) => current.map((item) => (item.key === key ? { ...item, value } : item)))} />)}
-            </div>
-          </div>
-          <div style={{ ...BENTO_STYLE, gridColumn: 'span 7' }}>
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20 }}>Communications</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <ToggleSwitch label="Surveillance active" desc="A couper pendant la maintenance" value={alertsEnabled} onChange={setAlertsEnabled} />
-                <ToggleSwitch label="Email quotidien" desc="Resume des 24h" value={emailNotif} onChange={setEmailNotif} color="#38BDF8" />
-                <ToggleSwitch label="Alerte SMS" desc="Seulement en cas critique" value={smsNotif} onChange={setSmsNotif} color="#F97316" />
-                <ToggleSwitch label="Activer données de démonstration" desc="Afficher valeurs de demo si aucune donnée réelle" value={useDemoData} onChange={setUseDemoData} color="#C9A84C" />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
-                <InputField label="Email principal" value={emailAlert} onChange={setEmailAlert} type="email" />
-                <InputField label="Telephone SMS" value={phoneSms} onChange={setPhoneSms} type="tel" />
-              </div>
-            </div>
-          </div>
-          <div style={{ ...BENTO_STYLE, gridColumn: 'span 5', border: '1px solid rgba(248,113,113,0.2)' }}>
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: '#F87171', marginBottom: 20 }}>Securite</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <InputField label="Nouveau mot de passe" value={newPassword} onChange={setNewPassword} type="password" placeholder="********" />
-              <InputField label="Confirmation" value={confirmPassword} onChange={setConfirmPassword} type="password" placeholder="********" />
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: passwordMessage.toLowerCase().includes('mis a jour') ? '#4ADE80' : '#F87171' }}>{passwordMessage}</span>
-                <button onClick={changePassword} style={{ padding: '10px 16px', background: '#F87171', border: 'none', borderRadius: 8, color: '#000', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Mettre a jour</button>
+                <button onClick={changePassword} disabled={loadingSave} style={{ padding: '10px 16px', background: '#F87171', border: 'none', borderRadius: 8, color: '#000', fontWeight: 800, fontSize: 13, cursor: loadingSave ? 'not-allowed' : 'pointer', opacity: loadingSave ? 0.6 : 1 }}>
+                  {loadingSave ? 'Mise a jour...' : 'Mettre a jour'}
+                </button>
               </div>
-            </div>
           </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 12, marginTop: 10 }}>
-            <button onClick={() => window.location.reload()} style={{ height: 48, padding: '0 24px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, color: T.textSub, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
-            <button onClick={saveSettings} style={{ flex: 1, height: 48, background: T.accent, border: 'none', borderRadius: 12, color: '#000', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>Sauvegarder les parametres</button>
-          </div>
-          {settingsMsg ? <div style={{ gridColumn: '1 / -1', color: '#86EFAC', fontSize: 13 }}>{settingsMsg}</div> : null}
         </div>
-      )}
 
       {reauthOpen ? (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1400 }}>
@@ -843,9 +746,17 @@ export default function SettingsFarmSetup() {
               </div>
             ) : null}
             <input className="sf-input" type="password" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} placeholder="Mot de passe" />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: T.textSub }}>
+              <input
+                type="checkbox"
+                checked={confirmChecked}
+                onChange={(e) => setConfirmChecked(e.target.checked)}
+              />
+              J ai verifie les informations et je confirme cette action.
+            </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-              <button type="button" onClick={() => { setReauthOpen(false); setReauthAction(null); }} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: T.textSub, cursor: 'pointer' }}>Annuler</button>
-              <button type="button" disabled={loadingSave} onClick={confirmReauthAction} style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: T.accent, color: '#000', fontWeight: 700, cursor: 'pointer' }}>Confirmer</button>
+              <button type="button" onClick={() => { setReauthOpen(false); setReauthAction(null); setConfirmChecked(false); }} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: T.textSub, cursor: 'pointer' }}>Annuler</button>
+              <button type="button" disabled={loadingSave || !confirmChecked || !txt(reauthPassword)} onClick={confirmReauthAction} style={{ padding: '8px 12px', borderRadius: 8, border: 'none', background: T.accent, color: '#000', fontWeight: 700, cursor: loadingSave || !confirmChecked || !txt(reauthPassword) ? 'not-allowed' : 'pointer', opacity: loadingSave || !confirmChecked || !txt(reauthPassword) ? 0.5 : 1 }}>Confirmer</button>
             </div>
           </div>
         </div>

@@ -38,5 +38,6 @@ export const BG_LOGOS = [
   { size: 220, top: '40%', left: '35%', rotate: 5 },
 ];
 
-export const REQUIRED_FIELDS = ['fullName', 'email', 'phone', 'password', 'confirmPassword', 'farmName', 'location', 'soilType', 'crops'];
+export const REQUIRED_FIELDS = ['fullName', 'email', 'phone', 'password', 'confirmPassword', 'farmName', 'soilType', 'crops'];
 export const STEP1_FIELDS = ['fullName', 'email', 'phone', 'password', 'confirmPassword'];
+

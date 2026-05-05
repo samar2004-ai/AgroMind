@@ -10,10 +10,50 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    normalized = str(raw).strip().lower()
+    return normalized in {"true", "1", "yes", "y", "on"}
+
+
+def _env_optional(name: str) -> Optional[str]:
+    raw = os.getenv(name)
+    if raw is None:
+        return None
+    value = str(raw).strip()
+    return value or None
+
+
+_smtp_username_raw = _env_optional("SMTP_USERNAME")
+_smtp_password_raw = _env_optional("SMTP_PASSWORD")
+_smtp_host_raw = _env_optional("SMTP_HOST")
+_smtp_from_email_raw = _env_optional("SMTP_FROM_EMAIL")
+
+if _smtp_password_raw:
+    # Users often paste Gmail app passwords with spaces; SMTP expects continuous chars.
+    _smtp_password_raw = _smtp_password_raw.replace(" ", "")
+
+_smtp_host_fallback = "smtp.gmail.com" if (_smtp_username_raw and _smtp_username_raw.lower().endswith("@gmail.com")) else None
+_smtp_from_fallback = _smtp_username_raw
+
+_email_notifications_default_enabled = bool(
+    (_smtp_host_raw or _smtp_host_fallback)
+    and (_smtp_from_email_raw or _smtp_from_fallback)
+    and _smtp_username_raw
+    and _smtp_password_raw
+)
+
+_default_plant_model_path = str((BASE_DIR / "app" / "services" / "models" / "plant_disease_model.h5").resolve())
+_default_plant_labels_path = str((BASE_DIR / "app" / "services" / "models" / "class_labels.json").resolve())
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         case_sensitive=False,
         extra="ignore",
+        env_ignore_empty=True,
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
     )
@@ -42,6 +82,33 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
+
+    notifications_enabled: bool = _env_bool("NOTIFICATIONS_ENABLED", True)
+
+    email_notifications_enabled: bool = _env_bool("EMAIL_NOTIFICATIONS_ENABLED", _email_notifications_default_enabled)
+    smtp_host: Optional[str] = _smtp_host_raw or _smtp_host_fallback
+    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_username: Optional[str] = _smtp_username_raw
+    smtp_password: Optional[str] = _smtp_password_raw
+    smtp_from_email: Optional[str] = _smtp_from_email_raw or _smtp_from_fallback
+    smtp_use_tls: bool = _env_bool("SMTP_USE_TLS", True)
+    smtp_use_ssl: bool = _env_bool("SMTP_USE_SSL", False)
+    smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+
+    sms_notifications_enabled: bool = _env_bool("SMS_NOTIFICATIONS_ENABLED", False)
+    twilio_account_sid: Optional[str] = os.getenv("TWILIO_ACCOUNT_SID")
+    twilio_auth_token: Optional[str] = os.getenv("TWILIO_AUTH_TOKEN")
+    twilio_from_number: Optional[str] = os.getenv("TWILIO_FROM_NUMBER")
+    twilio_sms_timeout_seconds: int = int(os.getenv("TWILIO_SMS_TIMEOUT_SECONDS", "15"))
+
+    admin_email: Optional[str] = os.getenv("ADMIN_EMAIL")
+
+    plant_disease_model_path: str = os.getenv("PLANT_DISEASE_MODEL_PATH", _default_plant_model_path)
+    plant_disease_labels_path: str = os.getenv("PLANT_DISEASE_LABELS_PATH", _default_plant_labels_path)
+    plant_disease_image_size: int = int(os.getenv("PLANT_DISEASE_IMAGE_SIZE", "224"))
+    plant_disease_preprocess: str = os.getenv("PLANT_DISEASE_PREPROCESS", "mobilenet_v2")
+    plant_disease_confidence_min: float = float(os.getenv("PLANT_DISEASE_CONFIDENCE_MIN", "70"))
+    plant_disease_confidence_high: float = float(os.getenv("PLANT_DISEASE_CONFIDENCE_HIGH", "85"))
 
     @field_validator("debug", mode="before")
     @classmethod

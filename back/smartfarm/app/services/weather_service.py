@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/weather_service.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 """
 Weather Service for AgroMind
 Fetches current weather data from Open-Meteo API
@@ -7,6 +12,7 @@ Includes caching (TTL 30 minutes) and error handling
 import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
+from app.config import settings
 
 try:
     import httpx
@@ -21,18 +27,21 @@ CACHE_TTL_MINUTES = 30
 CACHE_TTL_SECONDS = CACHE_TTL_MINUTES * 60
 
 # Weather alert thresholds
-HEAT_ALERT_THRESHOLD = 35.0  # °C - Canicule
-FROST_ALERT_THRESHOLD = 0.0  # °C - Gel
-WIND_ALERT_THRESHOLD = 40.0  # km/h - Tempête
+HEAT_ALERT_THRESHOLD = 35.0  # Â°C - Canicule
+FROST_ALERT_THRESHOLD = 0.0  # Â°C - Gel
+WIND_ALERT_THRESHOLD = 40.0  # km/h - TempÃªte
 
 
+# JURY-FUNC: Orchestre la logique metier pour: weather cache.
 class WeatherCache:
     """Simple cache with TTL for weather data"""
     
+    # JURY-FUNC: Orchestre la logique metier pour: init.
     def __init__(self, ttl_seconds: int = CACHE_TTL_SECONDS):
         self.cache: Dict[str, tuple] = {}
         self.ttl = ttl_seconds
     
+    # JURY-FUNC: Recupere les donnees pour: get.
     def get(self, key: str) -> Optional[Any]:
         """Retrieve cached value if not expired"""
         if key not in self.cache:
@@ -47,11 +56,13 @@ class WeatherCache:
         logger.debug(f"Cache hit for key: {key}")
         return data
     
+    # JURY-FUNC: Met a jour les donnees pour: set.
     def set(self, key: str, value: Any) -> None:
         """Store value with current timestamp"""
         self.cache[key] = (value, datetime.now())
         logger.debug(f"Cache set for key: {key}")
     
+    # JURY-FUNC: Supprime ou nettoie les donnees pour: clear.
     def clear(self) -> None:
         """Clear all cached data"""
         self.cache.clear()
@@ -62,6 +73,7 @@ class WeatherCache:
 weather_cache = WeatherCache(ttl_seconds=CACHE_TTL_SECONDS)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: detect weather alert.
 def _detect_weather_alert(
     temperature: float,
     wind_speed: float,
@@ -81,6 +93,7 @@ def _detect_weather_alert(
     return None
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: parse open meteo response.
 def _parse_open_meteo_response(data: Dict[str, Any]) -> dict:
     """
     Parse Open-Meteo API response and extract required fields
@@ -147,6 +160,10 @@ async def get_weather_context(lat: float, lon: float) -> Optional[dict]:
         28.5
     """
     
+    if not settings.weather_enabled:
+        logger.info("Weather service disabled via WEATHER_ENABLED=false")
+        return None
+
     if httpx is None:
         logger.warning("httpx is not installed; weather context disabled")
         return None
@@ -197,7 +214,7 @@ async def get_weather_context(lat: float, lon: float) -> Optional[dict]:
         return None
     
     except httpx.HTTPError as e:
-        logger.error(f"Weather API HTTP error: {e}")
+        logger.warning(f"Weather API HTTP error: {e}")
         return None
     
     except Exception as e:
@@ -205,6 +222,7 @@ async def get_weather_context(lat: float, lon: float) -> Optional[dict]:
         return None
 
 
+# JURY-FUNC: Recupere les donnees pour: get weather context sync.
 def get_weather_context_sync(lat: float, lon: float) -> Optional[dict]:
     """
     Synchronous wrapper for get_weather_context
@@ -231,11 +249,13 @@ def get_weather_context_sync(lat: float, lon: float) -> Optional[dict]:
         return asyncio.run(get_weather_context(lat, lon))
 
 
+# JURY-FUNC: Supprime ou nettoie les donnees pour: clear weather cache.
 def clear_weather_cache() -> None:
     """Clear the weather cache - useful for testing"""
     weather_cache.clear()
 
 
+# JURY-FUNC: Recupere les donnees pour: get cache stats.
 def get_cache_stats() -> Dict[str, Any]:
     """Get cache statistics - useful for monitoring"""
     return {
@@ -243,3 +263,6 @@ def get_cache_stats() -> Dict[str, Any]:
         "ttl_minutes": CACHE_TTL_MINUTES,
         "locations": list(weather_cache.cache.keys())
     }
+
+
+

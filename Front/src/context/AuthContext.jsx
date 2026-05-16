@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\context\AuthContext.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { API_URL } from '../config/api';
@@ -5,6 +10,7 @@ import { isTokenUsableForApi } from '../utils/authToken';
 
 const AuthContext = createContext(null);
 
+// JURY-FUNC: Recupere les donnees pour: get error message.
 const getErrorMessage = (error) => {
   const detail = error.response?.data?.detail;
   if (!detail) return 'Erreur serveur.';
@@ -16,6 +22,7 @@ const getErrorMessage = (error) => {
   return 'Erreur de communication avec le serveur.';
 };
 
+// JURY-FUNC: Transforme/formate les donnees pour: normalize user.
 const normalizeUser = (rawUser) => {
   if (!rawUser) return null;
 
@@ -39,6 +46,7 @@ const normalizeUser = (rawUser) => {
   };
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: persist session.
 const persistSession = (user, token) => {
   const normalizedUser = normalizeUser(user);
 
@@ -58,6 +66,7 @@ const persistSession = (user, token) => {
   return normalizedUser;
 };
 
+// JURY-FUNC: Supprime ou nettoie les donnees pour: clear session.
 const clearSession = () => {
   localStorage.removeItem('sf_user');
   localStorage.removeItem('sf_token');
@@ -66,6 +75,7 @@ const clearSession = () => {
   delete axios.defaults.headers.common.Authorization;
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: auth provider.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +100,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // JURY-FUNC: Orchestre la logique metier pour: handle auth expired.
     const handleAuthExpired = () => {
       setUser(null);
       clearSession();
@@ -109,14 +120,14 @@ export function AuthProvider({ children }) {
       if (response.data?.status === 'success') {
         const normalizedUser = persistSession(response.data.user, response.data.access_token);
         setUser(normalizedUser);
-        return true;
+        return { success: true };
       }
 
-      return false;
+      return { success: false, message: 'Echec de connexion.' };
     } catch (error) {
       const errorMsg = getErrorMessage(error) || 'Erreur de connexion';
       console.error('Login Error:', errorMsg);
-      return false;
+      return { success: false, message: errorMsg };
     }
   }, []);
 
@@ -214,6 +225,7 @@ export function AuthProvider({ children }) {
         gpsLat: userData.gpsLat ?? null,
         gpsLng: userData.gpsLng ?? null,
         locationSource: userData.locationSource ?? null,
+        locationConfirmed: Boolean(userData.locationConfirmed),
         soilType: userData.soilType,
         cropTypes: Array.isArray(userData?.crops) ? userData.crops : [],
         totalSurface: userData.totalSurface ? Number(userData.totalSurface) : null,
@@ -222,27 +234,36 @@ export function AuthProvider({ children }) {
         zones: zonesPayload,
       });
 
-      const ok = response.status === 200 || response.status === 201 || response.data?.status === 'success';
+      const ok = response.status === 200 || response.status === 201;
       if (!ok) {
         const msg = typeof response.data?.detail === 'string' ? response.data.detail : 'Erreur lors de la cration du compte.';
         return { success: false, message: msg };
       }
 
+      if (response.data?.status === 'pending_review') {
+        return {
+          success: true,
+          pending: true,
+          message: response.data?.message || 'Demande envoyee. En attente de validation admin.',
+        };
+      }
+
+      // Backward compatibility with legacy backend that creates active account immediately
       try {
         const loginRes = await axios.post(`${API_URL}/api/auth/login`, {
           email,
           password: userData.password,
         });
-
         if (loginRes.data?.status === 'success') {
           const normalizedUser = persistSession(loginRes.data.user, loginRes.data.access_token);
           setUser(normalizedUser);
+          return { success: true, pending: false };
         }
       } catch (loginErr) {
-        console.log('Auto-login failed', loginErr);
+        console.log('Auto-login skipped:', loginErr?.response?.data?.detail || loginErr.message);
       }
 
-      return { success: true };
+      return { success: true, pending: false };
     } catch (error) {
       const msg = getErrorMessage(error);
       return { success: false, message: msg };
@@ -280,7 +301,10 @@ export function AuthProvider({ children }) {
   );
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: use auth.
 export function useAuth() {
   return useContext(AuthContext);
 }
+
+
 

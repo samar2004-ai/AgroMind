@@ -1,0 +1,93 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="1020" viewBox="0 0 1720 1020">
+  <rect width="100%" height="100%" fill="#f5f7fb"/>
+  <text x="860" y="34" text-anchor="middle" font-family="Segoe UI, Arial" font-size="22" font-weight="700" fill="#1f2937">Diagramme de Classes Final v3 - AgroMind</text>
+  <text x="860" y="56" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12" fill="#475569">User unique (admin via role) + validations des demandes</text>
+
+  <defs>
+    <style>
+      .card { fill: #ffffff; stroke: #334155; stroke-width: 1.3; }
+      .head { fill: #2563eb; }
+      .name { fill: white; font: 700 13px 'Segoe UI', Arial; }
+      .attr { fill: #0f172a; font: 11px 'Consolas', 'Segoe UI', Arial; }
+      .line { stroke: #64748b; stroke-width: 1.2; }
+      .dash { stroke: #64748b; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .mult { fill: #0f766e; font: 11px 'Segoe UI', Arial; }
+      .note { fill: #92400e; font: 11px 'Segoe UI', Arial; }
+    </style>
+  </defs>
+
+  <!-- Core classes -->
+  <rect class="card" x="30" y="90" width="240" height="130" rx="8"/>
+  <rect class="head" x="30" y="90" width="240" height="30" rx="8"/><rect class="head" x="30" y="114" width="240" height="6"/>
+  <text class="name" x="150" y="110" text-anchor="middle">User</text>
+  <text class="attr" x="40" y="140">id : Integer</text><text class="attr" x="40" y="158">email : String</text><text class="attr" x="40" y="176">role : String</text><text class="attr" x="40" y="194">account_status : String</text>
+
+  <rect class="card" x="310" y="90" width="240" height="130" rx="8"/>
+  <rect class="head" x="310" y="90" width="240" height="30" rx="8"/><rect class="head" x="310" y="114" width="240" height="6"/>
+  <text class="name" x="430" y="110" text-anchor="middle">Farm</text>
+  <text class="attr" x="320" y="140">id : Integer</text><text class="attr" x="320" y="158">user_id : Integer FK</text><text class="attr" x="320" y="176">farm_name : String</text><text class="attr" x="320" y="194">location : String</text>
+
+  <rect class="card" x="590" y="90" width="240" height="130" rx="8"/>
+  <rect class="head" x="590" y="90" width="240" height="30" rx="8"/><rect class="head" x="590" y="114" width="240" height="6"/>
+  <text class="name" x="710" y="110" text-anchor="middle">Zone</text>
+  <text class="attr" x="600" y="140">id : Integer</text><text class="attr" x="600" y="158">farm_id : Integer FK</text><text class="attr" x="600" y="176">name : String</text><text class="attr" x="600" y="194">culture_type : String</text>
+
+  <rect class="card" x="870" y="90" width="240" height="130" rx="8"/>
+  <rect class="head" x="870" y="90" width="240" height="30" rx="8"/><rect class="head" x="870" y="114" width="240" height="6"/>
+  <text class="name" x="990" y="110" text-anchor="middle">Node</text>
+  <text class="attr" x="880" y="140">id : Integer</text><text class="attr" x="880" y="158">zone_id : Integer FK</text><text class="attr" x="880" y="176">node_id : String</text><text class="attr" x="880" y="194">status : String</text>
+
+  <rect class="card" x="1150" y="90" width="270" height="148" rx="8"/>
+  <rect class="head" x="1150" y="90" width="270" height="30" rx="8"/><rect class="head" x="1150" y="114" width="270" height="6"/>
+  <text class="name" x="1285" y="110" text-anchor="middle">Measurement</text>
+  <text class="attr" x="1160" y="140">id : Integer</text><text class="attr" x="1160" y="158">zone_id : Integer FK</text><text class="attr" x="1160" y="176">node_id : String FK</text><text class="attr" x="1160" y="194">temp_air : Float</text><text class="attr" x="1160" y="212">hum_sol : Float</text><text class="attr" x="1160" y="230">timestamp : DateTime</text>
+
+  <!-- Middle -->
+  <rect class="card" x="1150" y="320" width="270" height="148" rx="8"/>
+  <rect class="head" x="1150" y="320" width="270" height="30" rx="8"/><rect class="head" x="1150" y="344" width="270" height="6"/>
+  <text class="name" x="1285" y="340" text-anchor="middle">Alert</text>
+  <text class="attr" x="1160" y="370">id : Integer</text><text class="attr" x="1160" y="388">zone_id : Integer FK</text><text class="attr" x="1160" y="406">measurement_id : Integer FK</text><text class="attr" x="1160" y="424">parameter : String</text><text class="attr" x="1160" y="442">issue : String</text><text class="attr" x="1160" y="460">criticality : String</text>
+
+  <rect class="card" x="860" y="320" width="250" height="148" rx="8"/>
+  <rect class="head" x="860" y="320" width="250" height="30" rx="8"/><rect class="head" x="860" y="344" width="250" height="6"/>
+  <text class="name" x="985" y="340" text-anchor="middle">Prediction</text>
+  <text class="attr" x="870" y="370">id : Integer</text><text class="attr" x="870" y="388">measurement_id : Integer FK</text><text class="attr" x="870" y="406">type : String</text><text class="attr" x="870" y="424">result : String</text><text class="attr" x="870" y="442">confidence : Float</text><text class="attr" x="870" y="460">timestamp : DateTime</text>
+
+  <rect class="card" x="570" y="320" width="250" height="148" rx="8"/>
+  <rect class="head" x="570" y="320" width="250" height="30" rx="8"/><rect class="head" x="570" y="344" width="250" height="6"/>
+  <text class="name" x="695" y="340" text-anchor="middle">DiseaseScan</text>
+  <text class="attr" x="580" y="370">id : Integer</text><text class="attr" x="580" y="388">farmer_id : Integer FK</text><text class="attr" x="580" y="406">zone_id : Integer FK</text><text class="attr" x="580" y="424">predicted_disease : String</text><text class="attr" x="580" y="442">confidence : Float</text><text class="attr" x="580" y="460">created_at : DateTime</text>
+
+  <rect class="card" x="290" y="320" width="250" height="166" rx="8"/>
+  <rect class="head" x="290" y="320" width="250" height="30" rx="8"/><rect class="head" x="290" y="344" width="250" height="6"/>
+  <text class="name" x="415" y="340" text-anchor="middle">ServiceRequest</text>
+  <text class="attr" x="300" y="370">id : Integer</text><text class="attr" x="300" y="388">type : String</text><text class="attr" x="300" y="406">status : String</text><text class="attr" x="300" y="424">farmer_id : Integer FK</text><text class="attr" x="300" y="442">title : String</text><text class="attr" x="300" y="460">priority : String</text><text class="attr" x="300" y="478">created_at : DateTime</text>
+
+  <rect class="card" x="30" y="320" width="230" height="166" rx="8"/>
+  <rect class="head" x="30" y="320" width="230" height="30" rx="8"/><rect class="head" x="30" y="344" width="230" height="6"/>
+  <text class="name" x="145" y="340" text-anchor="middle">RegistrationRequest</text>
+  <text class="attr" x="40" y="370">id : Integer</text><text class="attr" x="40" y="388">status : String</text><text class="attr" x="40" y="406">first_name : String</text><text class="attr" x="40" y="424">last_name : String</text><text class="attr" x="40" y="442">email : String</text><text class="attr" x="40" y="460">reviewed_by_id : Integer FK</text><text class="attr" x="40" y="478">created_at : DateTime</text>
+
+  <!-- Standard relations -->
+  <line class="line" x1="270" y1="147" x2="310" y2="147"/><text class="mult" x="282" y="141">1</text><text class="mult" x="296" y="141">0..*</text>
+  <line class="line" x1="550" y1="147" x2="590" y2="147"/><text class="mult" x="562" y="141">1</text><text class="mult" x="576" y="141">0..*</text>
+  <line class="line" x1="830" y1="147" x2="870" y2="147"/><text class="mult" x="842" y="141">1</text><text class="mult" x="856" y="141">0..*</text>
+  <line class="line" x1="1110" y1="155" x2="1150" y2="155"/><text class="mult" x="1122" y="149">1</text><text class="mult" x="1136" y="149">0..*</text>
+
+  <line class="line" x1="1285" y1="238" x2="1285" y2="320"/><text class="mult" x="1292" y="282">1 / 0..*</text>
+  <line class="line" x1="1250" y1="238" x2="980" y2="320"/><text class="mult" x="1108" y="274">1 / 0..*</text>
+
+  <line class="line" x1="710" y1="220" x2="695" y2="320"/><text class="mult" x="716" y="274">1 / 0..*</text>
+  <line class="line" x1="430" y1="220" x2="415" y2="320"/><text class="mult" x="436" y="274">1 / 0..*</text>
+  <line class="line" x1="145" y1="220" x2="145" y2="320"/><text class="mult" x="152" y="274">1 / 0..*</text>
+  <line class="line" x1="150" y1="220" x2="695" y2="320"/><text class="mult" x="412" y="266">User 1 / DiseaseScan 0..*</text>
+  <line class="line" x1="430" y1="220" x2="660" y2="320"/><text class="mult" x="520" y="262">Farm 1 / DiseaseScan 0..*</text>
+
+  <!-- Admin-as-role relations -->
+  <line class="dash" x1="150" y1="220" x2="145" y2="320"/>
+  <text class="note" x="52" y="302">valide (role='admin')</text>
+  <line class="dash" x1="150" y1="220" x2="415" y2="320"/>
+  <text class="note" x="210" y="286">traite (role='admin')</text>
+
+  <text x="30" y="980" font-family="Segoe UI, Arial" font-size="12" fill="#334155">Note UML: l'admin n'est pas une classe séparée; c'est un User avec role='admin'.</text>
+</svg>

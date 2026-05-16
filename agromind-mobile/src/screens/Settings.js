@@ -1,4 +1,9 @@
-import React, { useEffect, useState } from 'react';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\screens\Settings.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Switch, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,10 +13,11 @@ import { COLORS } from '../utils/constants';
 import api from '../api/api';
 import {
   User, Bell, Map, Shield, ChevronRight, LogOut, Settings as SettingsIcon,
-  X, Save, Activity, Plus, Trash2, Sliders
+  X, Save, Leaf, Eye, EyeOff
 } from 'lucide-react-native';
 import Card from '../components/Card';
 
+// JURY-FUNC: Orchestre la logique metier pour: setting item.
 const SettingItem = ({ icon, label, sub, onPress, showSwitch, value, onValueChange }) => (
   <TouchableOpacity
     onPress={onPress}
@@ -40,7 +46,8 @@ const SettingItem = ({ icon, label, sub, onPress, showSwitch, value, onValueChan
   </TouchableOpacity>
 );
 
-const EditModal = ({ visible, onClose, title, children, onSave, loading }) => (
+// JURY-FUNC: Orchestre la logique metier pour: edit modal.
+const EditModal = ({ visible, onClose, title, children, onSave, loading, hideSave }) => (
   <Modal visible={visible} animationType="slide" transparent>
     <View className="flex-1 justify-end bg-black/60">
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 justify-end">
@@ -56,37 +63,49 @@ const EditModal = ({ visible, onClose, title, children, onSave, loading }) => (
             {children}
           </ScrollView>
 
-          <TouchableOpacity
-            onPress={onSave}
-            disabled={loading}
-            className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6 shadow-lg shadow-smartGold/20"
-          >
-            <Save size={20} color="#050B07" />
-            <Text className="text-smartDark font-black text-base uppercase tracking-widest ml-3">
-              {loading ? 'Enregistrement...' : 'Enregistrer'}
-            </Text>
-          </TouchableOpacity>
+          {!hideSave && (
+            <TouchableOpacity
+              onPress={onSave}
+              disabled={loading}
+              className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6 shadow-lg shadow-smartGold/20"
+            >
+              <Save size={20} color="#050B07" />
+              <Text className="text-smartDark font-black text-base uppercase tracking-widest ml-3">
+                {loading ? 'Enregistrement...' : 'Enregistrer'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </KeyboardAvoidingView>
     </View>
   </Modal>
 );
 
-const Input = ({ label, value, onChange, secureTextEntry, keyboardType, placeholder }) => (
+// JURY-FUNC: Orchestre la logique metier pour: input.
+const Input = ({ label, value, onChange, secureTextEntry, keyboardType, placeholder, editable = true, isPassword = false, onToggleVisibility }) => (
   <View className="mb-4">
     <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">{label}</Text>
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      placeholder={placeholder}
-      placeholderTextColor="#5A8070"
-      secureTextEntry={secureTextEntry}
-      keyboardType={keyboardType}
-      className="bg-smartCard/50 border border-smartCardBorder text-smartText px-4 py-3.5 rounded-2xl text-base font-medium"
-    />
+    <View className={`bg-smartCard/50 border border-smartCardBorder rounded-2xl px-4 py-3.5 flex-row items-center ${!editable ? 'opacity-60' : ''}`}>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor="#5A8070"
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        editable={editable}
+        className="text-smartText text-base font-medium flex-1"
+      />
+      {isPassword ? (
+        <TouchableOpacity onPress={onToggleVisibility} className="ml-2">
+          {secureTextEntry ? <Eye size={18} color={COLORS.textSub} /> : <EyeOff size={18} color={COLORS.textSub} />}
+        </TouchableOpacity>
+      ) : null}
+    </View>
   </View>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: toggle row.
 const ToggleRow = ({ label, desc, value, onChange }) => (
   <View className="flex-row justify-between items-center py-3 border-b border-smartText/5">
     <View className="flex-1 mr-4">
@@ -102,12 +121,27 @@ const ToggleRow = ({ label, desc, value, onChange }) => (
   </View>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: txt.
 const txt = (v) => String(v ?? '').trim();
+// JURY-FUNC: Orchestre la logique metier pour: num.
 const num = (v) => {
   const n = Number(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
 
+const formatCultureLabel = (value) => {
+  const raw = txt(value).toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (!raw) return 'Non definie';
+  return raw.replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+const getNodeCount = (nodeIds) =>
+  String(nodeIds || '')
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean).length;
+
+// JURY-FUNC: Orchestre la logique metier pour: settings.
 export default function Settings() {
   const { user, logout, updateUser } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -133,14 +167,39 @@ export default function Settings() {
     phone: '',
   });
 
-  const [thresholds, setThresholds] = useState([
-    { key: 'temp', label: 'Temp. Air', min: '18', max: '32', unit: 'C' },
-    { key: 'hum_air', label: 'Hum. Air', min: '40', max: '80', unit: '%' },
-    { key: 'hum_sol', label: 'Hum. Sol', min: '20', max: '60', unit: '%' },
-  ]);
-
   const [zones, setZones] = useState([]);
   const [passwords, setPasswords] = useState({ old: '', new: '', confirm: '' });
+  const [hideOldPassword, setHideOldPassword] = useState(true);
+  const [hideNewPassword, setHideNewPassword] = useState(true);
+  const [hideConfirmPassword, setHideConfirmPassword] = useState(true);
+
+  const zoneRows = useMemo(
+    () =>
+      zones.map((zone, idx) => {
+        const name = txt(zone.name) || `Zone ${idx + 1}`;
+        const culture = formatCultureLabel(zone.culture_type);
+        const surfaceLabel = txt(zone.surface) ? `${zone.surface} ha` : '--';
+        const nodesCount = getNodeCount(zone.nodeIds);
+        return {
+          id: zone.id,
+          name,
+          culture,
+          surfaceLabel,
+          nodesCount,
+        };
+      }),
+    [zones]
+  );
+
+  const uniqueCulturesCount = useMemo(
+    () => new Set(zoneRows.map((z) => z.culture).filter((c) => c !== 'Non definie')).size,
+    [zoneRows]
+  );
+
+  const totalNodesInZones = useMemo(
+    () => zoneRows.reduce((sum, zone) => sum + zone.nodesCount, 0),
+    [zoneRows]
+  );
 
   useEffect(() => {
     (async () => {
@@ -148,14 +207,11 @@ export default function Settings() {
         const savedNotifs = await AsyncStorage.getItem('@mobile_notifs');
         if (savedNotifs) setNotifs(JSON.parse(savedNotifs));
       } catch {}
-      try {
-        const savedThresholds = await AsyncStorage.getItem('@mobile_thresholds');
-        if (savedThresholds) setThresholds(JSON.parse(savedThresholds));
-      } catch {}
     })();
   }, []);
 
   useEffect(() => {
+    // JURY-FUNC: Recupere les donnees pour: load farm config.
     const loadFarmConfig = async () => {
       if (!user?.id) return;
       setLoadingConfig(true);
@@ -187,7 +243,7 @@ export default function Settings() {
                 id: zone.id,
                 name: zone.name || '',
                 surface: zone.surface != null ? String(zone.surface) : '',
-                culture_type: zone.culture_type || 'tomate',
+                culture_type: zone.culture_type || '',
                 nodeIds,
               };
             } catch {
@@ -195,7 +251,7 @@ export default function Settings() {
                 id: zone.id,
                 name: zone.name || '',
                 surface: zone.surface != null ? String(zone.surface) : '',
-                culture_type: zone.culture_type || 'tomate',
+                culture_type: zone.culture_type || '',
                 nodeIds: '',
               };
             }
@@ -211,14 +267,7 @@ export default function Settings() {
     loadFarmConfig();
   }, [user?.id]);
 
-  const addZone = () => {
-    setZones([...zones, { id: Date.now(), name: '', surface: '', culture_type: 'tomate', nodeIds: '' }]);
-  };
-
-  const removeZone = (id) => {
-    setZones(zones.filter((z) => z.id !== id));
-  };
-
+  // JURY-FUNC: Orchestre la logique metier pour: handle save.
   const handleSave = async () => {
     setLoading(true);
     try {
@@ -260,7 +309,7 @@ export default function Settings() {
           const payload = {
             farm_id: farmId,
             name: txt(zone.name) || `Zone ${i + 1}`,
-            culture_type: zone.culture_type || 'tomate',
+            culture_type: txt(zone.culture_type) || null,
             surface: num(zone.surface),
             gps_lat: null,
             gps_lng: null,
@@ -297,8 +346,6 @@ export default function Settings() {
         setZones(saved.map((item) => ({ ...item.formZone, id: item.savedZone.id })));
       } else if (activeModal === 'notifs') {
         await AsyncStorage.setItem('@mobile_notifs', JSON.stringify(notifs));
-      } else if (activeModal === 'thresholds') {
-        await AsyncStorage.setItem('@mobile_thresholds', JSON.stringify(thresholds));
       } else if (activeModal === 'password') {
         if (!passwords.new || passwords.new !== passwords.confirm) {
           alert('Mot de passe invalide ou confirmation differente.');
@@ -320,8 +367,7 @@ export default function Settings() {
     <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
       <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
         <View className="mb-8">
-          <Text className="text-smartGold text-[10px] font-black uppercase tracking-[4px] mb-1">Configuration</Text>
-          <Text className="text-smartText text-3xl font-black">Parametres</Text>
+          <Text className="text-smartGold text-[18px] font-black uppercase tracking-[4px] mb-1">Configuration</Text>
         </View>
 
         <View className="bg-smartCard p-6 rounded-[32px] border border-smartCardBorder mb-8 flex-row items-center">
@@ -338,17 +384,17 @@ export default function Settings() {
         </View>
 
         <View className="mb-8">
-          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Installation and Ferme</Text>
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Installation et ferme</Text>
           <Card className="px-5">
             <SettingItem icon={<Map size={20} color={COLORS.info} />} label="Identite Ferme" sub="Nom, Emplacement, Type de sol" onPress={() => setActiveModal('farm')} />
             <SettingItem
-              icon={<Activity size={20} color={COLORS.gold} />}
-              label="Gestion des Zones"
-              sub={loadingConfig ? 'Chargement...' : `${zones.length} zones configurees`}
+              icon={<Leaf size={20} color={COLORS.gold} />}
+              label="Zones et cultures"
+              sub={loadingConfig ? 'Chargement...' : `${zoneRows.length} zone(s), ${uniqueCulturesCount} culture(s), ${totalNodesInZones} noeud(s)`}
               onPress={() => setActiveModal('zones')}
             />
-            <SettingItem icon={<Sliders size={20} color={COLORS.warn} />} label="Seuils d'Alerte" sub="Temperature, Humidite, etc." onPress={() => setActiveModal('thresholds')} />
           </Card>
+
         </View>
 
         <View className="mb-8">
@@ -359,10 +405,10 @@ export default function Settings() {
         </View>
 
         <View className="mb-8">
-          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Securite and App</Text>
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Securite et application</Text>
           <Card className="px-5">
             <SettingItem icon={<Shield size={20} color={COLORS.green} />} label="Mot de passe" sub="Modifier votre acces" onPress={() => setActiveModal('password')} />
-            <SettingItem icon={<SettingsIcon size={20} color={COLORS.textSub} />} label="Theme Sombre" showSwitch value={isDark} onValueChange={toggleTheme} />
+            <SettingItem icon={<SettingsIcon size={20} color={COLORS.textSub} />} label="Mode sombre" showSwitch value={isDark} onValueChange={toggleTheme} />
           </Card>
         </View>
 
@@ -372,107 +418,60 @@ export default function Settings() {
         </TouchableOpacity>
       </ScrollView>
 
-      <EditModal visible={activeModal === 'farm'} onClose={() => setActiveModal(null)} title="Identite Ferme" onSave={handleSave} loading={loading}>
-        <Input label="Nom de la ferme" value={farmData.name} onChange={(v) => setFarmData({ ...farmData, name: v })} />
+      <EditModal visible={activeModal === 'farm'} onClose={() => setActiveModal(null)} title="Identite Ferme" onSave={handleSave} loading={loading} hideSave={true}>
+        <Input label="Nom de la ferme" value={farmData.name} onChange={(v) => setFarmData({ ...farmData, name: v })} editable={false} />
         <View className="mb-4">
-          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Localisation GPS</Text>
-          <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-4 py-3.5">
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Emplacement</Text>
+          <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-4 py-3.5 opacity-60">
             <Text className="text-smartText text-sm font-bold">
-              {Number.isFinite(Number(farmData.gpsLat)) && Number.isFinite(Number(farmData.gpsLng))
-                ? `${Number(farmData.gpsLat).toFixed(6)}, ${Number(farmData.gpsLng).toFixed(6)}`
-                : 'Non definie'}
+              {farmData.locationLabel 
+                ? farmData.locationLabel 
+                : (Number.isFinite(Number(farmData.gpsLat)) && Number.isFinite(Number(farmData.gpsLng))
+                  ? `${Number(farmData.gpsLat).toFixed(4)}, ${Number(farmData.gpsLng).toFixed(4)}`
+                  : 'Non definie')}
             </Text>
-            <Text className="text-smartTextSub text-[10px] mt-1">Verrouillee apres la creation du compte.</Text>
           </View>
         </View>
-        <Input label="Type de sol" value={farmData.soilType} onChange={(v) => setFarmData({ ...farmData, soilType: v })} />
-        <Input label="Surface totale (m2)" value={farmData.surface} onChange={(v) => setFarmData({ ...farmData, surface: v })} keyboardType="numeric" />
+        <Input label="Type de sol" value={farmData.soilType} onChange={(v) => setFarmData({ ...farmData, soilType: v })} editable={false} />
+        <Input label="Surface totale (m2)" value={farmData.surface} onChange={(v) => setFarmData({ ...farmData, surface: v })} keyboardType="numeric" editable={false} />
       </EditModal>
 
-      <EditModal visible={activeModal === 'zones'} onClose={() => setActiveModal(null)} title="Zones and Noeuds" onSave={handleSave} loading={loading}>
-        {zones.map((zone, idx) => (
-          <View key={zone.id} className="bg-smartText/5 p-4 rounded-3xl border border-smartText/10 mb-4">
-            <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-smartGold font-black text-xs uppercase">Zone #{idx + 1}</Text>
-              <TouchableOpacity onPress={() => removeZone(zone.id)}>
-                <Trash2 size={16} color={COLORS.danger} />
-              </TouchableOpacity>
-            </View>
-            <Input
-              label="Nom de zone"
-              value={zone.name}
-              onChange={(v) => {
-                const next = [...zones];
-                next[idx].name = v;
-                setZones(next);
-              }}
-            />
-            <View className="flex-row gap-3">
-              <View className="flex-1">
-                <Input
-                  label="Surface"
-                  value={String(zone.surface ?? '')}
-                  onChange={(v) => {
-                    const next = [...zones];
-                    next[idx].surface = v;
-                    setZones(next);
-                  }}
-                  keyboardType="numeric"
-                />
-              </View>
-              <View className="flex-1">
-                <Input
-                  label="Noeuds (virgule)"
-                  value={zone.nodeIds || ''}
-                  onChange={(v) => {
-                    const next = [...zones];
-                    next[idx].nodeIds = v.toUpperCase();
-                    setZones(next);
-                  }}
-                  placeholder="NODE_01, NODE_02"
-                />
-              </View>
-            </View>
+      <EditModal visible={activeModal === 'zones'} onClose={() => setActiveModal(null)} title="Zones et cultures" onSave={handleSave} loading={loading} hideSave={true}>
+        <View className="bg-smartCard/50 border border-smartCardBorder rounded-3xl p-4 mb-4">
+          <Text className="text-smartText font-black text-sm mb-1">Resume</Text>
+          <Text className="text-smartTextSub text-xs">
+            {zoneRows.length} zone(s) | {uniqueCulturesCount} culture(s) | {totalNodesInZones} noeud(s)
+          </Text>
+        </View>
+        {loadingConfig ? (
+          <View className="bg-smartText/5 border border-smartText/10 rounded-3xl p-4">
+            <Text className="text-smartTextSub text-xs">Chargement des zones...</Text>
           </View>
-        ))}
-        <TouchableOpacity onPress={addZone} className="py-4 border border-dashed border-smartGold/40 rounded-2xl items-center flex-row justify-center mt-2">
-          <Plus size={18} color={COLORS.gold} />
-          <Text className="text-smartGold font-bold text-xs uppercase ml-2">Ajouter une zone</Text>
-        </TouchableOpacity>
-      </EditModal>
-
-      <EditModal visible={activeModal === 'thresholds'} onClose={() => setActiveModal(null)} title="Seuils d'Alerte" onSave={handleSave} loading={loading}>
-        {thresholds.map((t, idx) => (
-          <View key={t.key} className="mb-6">
-            <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">{t.label} ({t.unit})</Text>
-            <View className="flex-row gap-4">
-              <View className="flex-1">
-                <Input
-                  label="MIN"
-                  value={t.min}
-                  onChange={(v) => {
-                    const next = [...thresholds];
-                    next[idx].min = v;
-                    setThresholds(next);
-                  }}
-                  keyboardType="numeric"
-                />
+        ) : zoneRows.length === 0 ? (
+          <View className="bg-smartText/5 border border-smartText/10 rounded-3xl p-4">
+            <Text className="text-smartTextSub text-xs">Aucune zone configuree.</Text>
+          </View>
+        ) : (
+          zoneRows.map((zone, idx) => (
+            <View key={zone.id} className="bg-smartText/5 p-4 rounded-3xl border border-smartText/10 mb-4">
+              <View className="flex-row items-center justify-between mb-2">
+                <Text className="text-smartGold font-black text-[10px] uppercase tracking-[2px]">Zone #{idx + 1}</Text>
+                <Text className="text-smartGold text-[10px] font-black uppercase">{zone.culture}</Text>
               </View>
-              <View className="flex-1">
-                <Input
-                  label="MAX"
-                  value={t.max}
-                  onChange={(v) => {
-                    const next = [...thresholds];
-                    next[idx].max = v;
-                    setThresholds(next);
-                  }}
-                  keyboardType="numeric"
-                />
+              <Text className="text-smartText text-base font-black mb-2">{zone.name}</Text>
+              <View className="flex-row justify-between">
+                <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-3 py-2 flex-1 mr-2">
+                  <Text className="text-smartTextSub text-[9px] uppercase font-black tracking-[1px] mb-1">Surface</Text>
+                  <Text className="text-smartText font-bold text-sm">{zone.surfaceLabel}</Text>
+                </View>
+                <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-3 py-2 flex-1 ml-2">
+                  <Text className="text-smartTextSub text-[9px] uppercase font-black tracking-[1px] mb-1">Noeuds</Text>
+                  <Text className="text-smartText font-bold text-sm">{zone.nodesCount}</Text>
+                </View>
               </View>
             </View>
-          </View>
-        ))}
+          ))
+        )}
       </EditModal>
 
       <EditModal visible={activeModal === 'notifs'} onClose={() => setActiveModal(null)} title="Communications" onSave={handleSave} loading={loading}>
@@ -486,10 +485,33 @@ export default function Settings() {
       </EditModal>
 
       <EditModal visible={activeModal === 'password'} onClose={() => setActiveModal(null)} title="Changer le mot de passe" onSave={handleSave} loading={loading}>
-        <Input label="Ancien mot de passe" secureTextEntry value={passwords.old} onChange={(v) => setPasswords({ ...passwords, old: v })} />
-        <Input label="Nouveau mot de passe" secureTextEntry value={passwords.new} onChange={(v) => setPasswords({ ...passwords, new: v })} />
-        <Input label="Confirmation" secureTextEntry value={passwords.confirm} onChange={(v) => setPasswords({ ...passwords, confirm: v })} />
+        <Input
+          label="Ancien mot de passe"
+          secureTextEntry={hideOldPassword}
+          isPassword
+          onToggleVisibility={() => setHideOldPassword((s) => !s)}
+          value={passwords.old}
+          onChange={(v) => setPasswords({ ...passwords, old: v })}
+        />
+        <Input
+          label="Nouveau mot de passe"
+          secureTextEntry={hideNewPassword}
+          isPassword
+          onToggleVisibility={() => setHideNewPassword((s) => !s)}
+          value={passwords.new}
+          onChange={(v) => setPasswords({ ...passwords, new: v })}
+        />
+        <Input
+          label="Confirmation"
+          secureTextEntry={hideConfirmPassword}
+          isPassword
+          onToggleVisibility={() => setHideConfirmPassword((s) => !s)}
+          value={passwords.confirm}
+          onChange={(v) => setPasswords({ ...passwords, confirm: v })}
+        />
       </EditModal>
     </SafeAreaView>
   );
 }
+
+

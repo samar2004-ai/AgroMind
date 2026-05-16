@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\FarmerMode\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const sensorCards = (current) => [
   {
     icon: '',
@@ -32,4 +37,6 @@ export const sensorCards = (current) => [
     field: 'light_lux',
   },
 ];
+
+
 

@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/config.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 import os
 from pathlib import Path
 from typing import Optional
@@ -10,6 +15,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: env bool.
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
     if raw is None:
@@ -18,6 +24,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return normalized in {"true", "1", "yes", "y", "on"}
 
 
+# JURY-FUNC: Orchestre la logique metier pour: env optional.
 def _env_optional(name: str) -> Optional[str]:
     raw = os.getenv(name)
     if raw is None:
@@ -49,6 +56,7 @@ _default_plant_model_path = str((BASE_DIR / "app" / "services" / "models" / "pla
 _default_plant_labels_path = str((BASE_DIR / "app" / "services" / "models" / "class_labels.json").resolve())
 
 
+# JURY-FUNC: Orchestre la logique metier pour: settings.
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         case_sensitive=False,
@@ -71,6 +79,7 @@ class Settings(BaseSettings):
     mqtt_port: int = int(os.getenv("MQTT_PORT", "1883"))
     mqtt_username: Optional[str] = os.getenv("MQTT_USERNAME")
     mqtt_password: Optional[str] = os.getenv("MQTT_PASSWORD")
+    weather_enabled: bool = _env_bool("WEATHER_ENABLED", True)
 
     server_host: str = os.getenv("SERVER_HOST", "0.0.0.0")
     server_port: int = int(os.getenv("SERVER_PORT", "8000"))
@@ -109,9 +118,30 @@ class Settings(BaseSettings):
     plant_disease_preprocess: str = os.getenv("PLANT_DISEASE_PREPROCESS", "mobilenet_v2")
     plant_disease_confidence_min: float = float(os.getenv("PLANT_DISEASE_CONFIDENCE_MIN", "70"))
     plant_disease_confidence_high: float = float(os.getenv("PLANT_DISEASE_CONFIDENCE_HIGH", "85"))
+    plant_disease_min_probable_margin: float = float(os.getenv("PLANT_DISEASE_MIN_PROBABLE_MARGIN", "12"))
+    plant_disease_leaf_green_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_GREEN_MIN_RATIO", "0.012"))
+    plant_disease_leaf_sat_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_SAT_MIN_RATIO", "0.08"))
+    plant_disease_leaf_component_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_COMPONENT_MIN_RATIO", "0.008"))
+    plant_disease_leaf_center_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_CENTER_MIN_RATIO", "0.007"))
+    plant_disease_leaf_dominant_green_min_ratio: float = float(
+        os.getenv("PLANT_DISEASE_LEAF_DOMINANT_GREEN_MIN_RATIO", "0.01")
+    )
+    plant_disease_leaf_center_dominant_green_min_ratio: float = float(
+        os.getenv("PLANT_DISEASE_LEAF_CENTER_DOMINANT_GREEN_MIN_RATIO", "0.007")
+    )
+    plant_disease_leaf_exg_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_EXG_MIN_RATIO", "0.012"))
+    plant_disease_leaf_center_exg_min_ratio: float = float(os.getenv("PLANT_DISEASE_LEAF_CENTER_EXG_MIN_RATIO", "0.008"))
+    plant_disease_leaf_hard_green_floor: float = float(os.getenv("PLANT_DISEASE_LEAF_HARD_GREEN_FLOOR", "0.004"))
+    plant_disease_leaf_hard_dominant_green_floor: float = float(
+        os.getenv("PLANT_DISEASE_LEAF_HARD_DOMINANT_GREEN_FLOOR", "0.004")
+    )
+    plant_disease_leaf_hard_exg_floor: float = float(os.getenv("PLANT_DISEASE_LEAF_HARD_EXG_FLOOR", "0.006"))
+    plant_disease_debug_log: bool = _env_bool("PLANT_DISEASE_DEBUG_LOG", False)
+    plant_disease_preload_on_startup: bool = _env_bool("PLANT_DISEASE_PRELOAD_ON_STARTUP", True)
 
     @field_validator("debug", mode="before")
     @classmethod
+    # JURY-FUNC: Transforme/formate les donnees pour: parse debug flag.
     def parse_debug_flag(cls, value):
         if isinstance(value, bool):
             return value
@@ -128,6 +158,7 @@ class Settings(BaseSettings):
 
     @field_validator("cors_origins", mode="before")
     @classmethod
+    # JURY-FUNC: Transforme/formate les donnees pour: parse cors origins.
     def parse_cors_origins(cls, value):
         if value is None:
             return []
@@ -139,3 +170,6 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+

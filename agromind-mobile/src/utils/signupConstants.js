@@ -1,3 +1,8 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\utils\signupConstants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const LOCATIONS = ['Tunis', 'Nabeul', 'Sfax', 'Sousse', 'Kairouan', 'Beja', 'Gabes'];
 export const SOIL_TYPES = ['Sableux', 'Limoneux', 'Argileux', 'Sablo-limoneux', 'Calcaire'];
 export const CROPS_LIST = ['Tomate', 'Pomme de terre', 'Poivron', 'Olivier', 'Laitue', 'Piment'];
@@ -18,3 +23,5 @@ export const CROP_THRESHOLDS = {
   Laitue: { tempAirDay: '10-20', tempAirNight: '7-15', humAir: '60-80', humSol: '65-80', tempSol: '10-18', lux: '5000-15000', ecSol: '0.8-1.6', co2: '350-800' },
   Piment: { tempAirDay: '22-32', tempAirNight: '18-22', humAir: '65-80', humSol: '60-75', tempSol: '20-28', lux: '20000-40000', ecSol: '1.5-2.5', co2: '400-1000' },
 };
+
+

@@ -1,6 +1,16 @@
-from datetime import datetime
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/disease_scans.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from datetime import datetime
+import re
+import unicodedata
+import os
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Request
 from sqlalchemy.orm import Session
 
 from app import database, models, schemas
@@ -9,10 +19,16 @@ from app.security import get_current_user
 from app.services.plant_disease_service import PlantDiseaseService
 
 router = APIRouter(prefix="/api/disease-scans", tags=["Disease Scans"])
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DISEASE_SCAN_UPLOAD_DIR = PROJECT_ROOT / "uploads" / "disease_scans"
+DISEASE_SCAN_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # Business thresholds for scan quality
 SCAN_CONFIDENCE_MIN = float(getattr(settings, "plant_disease_confidence_min", 70.0))
 SCAN_CONFIDENCE_HIGH = float(getattr(settings, "plant_disease_confidence_high", 85.0))
+DEMO_RELAXED_SCAN_SAVE = str(os.getenv("DEMO_RELAXED_SCAN_SAVE", "0")).strip().lower() in {"1", "true", "yes", "on"}
+DEMO_SCAN_MIN_CONFIDENCE = float(os.getenv("DEMO_SCAN_MIN_CONFIDENCE", "15"))
+DEMO_DISABLE_ZONE_CROP_GUARD = str(os.getenv("DEMO_DISABLE_ZONE_CROP_GUARD", "0")).strip().lower() in {"1", "true", "yes", "on"}
 UNKNOWN_DISEASE_KEYS = {
     "unknown",
     "inconnu",
@@ -24,12 +40,55 @@ UNKNOWN_DISEASE_KEYS = {
     "hors_domaine",
     "background",
 }
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
+CONTENT_TYPE_TO_EXT = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/bmp": ".bmp",
+    "image/gif": ".gif",
+}
+
+CROP_ALIASES: dict[str, tuple[str, ...]] = {
+    "tomato": ("tomate", "tomato"),
+    "potato": ("pomme de terre", "pommedeterre", "potato"),
+    "grape": ("vigne", "raisin", "grape"),
+    "apple": ("pommier", "pomme", "apple"),
+    "pepper": ("poivron", "piment", "pepper"),
+    "olive": ("olivier", "olive", "zitoun"),
+}
 
 
+# JURY: Helper role: true si l'utilisateur courant est administrateur.
 def _is_admin(user: models.User) -> bool:
     return str(user.role or "").lower() == "admin"
 
 
+# JURY: Determine l'extension image valide via nom fichier ou content-type.
+def _resolve_image_extension(filename: str | None, content_type: str | None) -> str:
+    suffix = Path(str(filename or "")).suffix.lower()
+    if suffix in ALLOWED_IMAGE_EXTENSIONS:
+        return suffix
+    type_key = str(content_type or "").strip().lower()
+    return CONTENT_TYPE_TO_EXT.get(type_key, ".jpg")
+
+
+# JURY: Stocke physiquement l'image du scan avec nom unique et traceable.
+def _store_scan_image(data: bytes, original_name: str | None, content_type: str | None) -> str:
+    extension = _resolve_image_extension(original_name, content_type)
+    stamped_name = f"scan_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid4().hex[:12]}{extension}"
+    target_path = DISEASE_SCAN_UPLOAD_DIR / stamped_name
+    target_path.write_bytes(data)
+    return stamped_name
+
+
+# JURY: Construit l'URL publique de l'image enregistree.
+def _build_scan_image_url(request: Request, image_name: str) -> str:
+    return f"{str(request.base_url).rstrip('/')}/uploads/disease_scans/{image_name}"
+
+
+# JURY: Valide le format `YYYY-MM` des requetes de synthese mensuelle.
 def _validate_month_key(month: str) -> str:
     try:
         datetime.strptime(month, "%Y-%m")
@@ -38,6 +97,7 @@ def _validate_month_key(month: str) -> str:
     return month
 
 
+# JURY: Convertit `YYYY-MM` en bornes datetime [debut, fin) pour filtrage SQL.
 def _month_bounds(month_key: str) -> tuple[datetime, datetime]:
     start = datetime.strptime(month_key, "%Y-%m")
     if start.month == 12:
@@ -47,6 +107,7 @@ def _month_bounds(month_key: str) -> tuple[datetime, datetime]:
     return start, end
 
 
+# JURY: Normalise la confiance en pourcentage [0..100], avec validation stricte.
 def _normalize_confidence(raw: float) -> float:
     value = float(raw)
     if 0 <= value <= 1:
@@ -56,14 +117,215 @@ def _normalize_confidence(raw: float) -> float:
     return round(value, 2)
 
 
+# JURY: Uniformise la cle maladie pour comparaison et regles metier.
 def _normalize_disease_key(name: str) -> str:
     return str(name or "").strip().lower().replace("-", "_").replace(" ", "_")
 
 
+# JURY: Fonction metier `_is_unknown_disease` utilisee dans le workflow API.
 def _is_unknown_disease(name: str) -> bool:
     return _normalize_disease_key(name) in UNKNOWN_DISEASE_KEYS
 
 
+# JURY: Transforme les donnees pour rendre `_normalize_text` stable et reutilisable.
+def _normalize_text(value: str | None) -> str:
+    text = str(value or "").strip().lower()
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    text = re.sub(r"[^a-z0-9\s_]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+# JURY: Detecte la culture cible (tomato/potato/...) a partir de textes libres.
+def _infer_crop_bucket(value: str | None) -> str | None:
+    text = _normalize_text(value)
+    if not text:
+        return None
+
+    normalized_text = text.replace(" ", "")
+    for crop_bucket, aliases in CROP_ALIASES.items():
+        for alias in aliases:
+            alias_norm = _normalize_text(alias)
+            if not alias_norm:
+                continue
+            if alias_norm in text or alias_norm.replace(" ", "") in normalized_text:
+                return crop_bucket
+    return None
+
+
+# JURY: Verifie acces utilisateur et recupere la zone utilisee pour le scan.
+def _resolve_zone_for_predict(
+    db: Session,
+    current_user: models.User,
+    zone_id: int,
+) -> models.Zone:
+    zone = db.query(models.Zone).filter(models.Zone.id == zone_id, models.Zone.is_active == True).first()  # noqa: E712
+    if not zone:
+        raise HTTPException(status_code=404, detail="Zone introuvable.")
+
+    farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
+    if not farm:
+        raise HTTPException(status_code=404, detail="Ferme introuvable.")
+    if not _is_admin(current_user) and int(farm.user_id) != int(current_user.id):
+        raise HTTPException(status_code=403, detail="Acces refuse.")
+    return zone
+
+
+# JURY: Bloque les predictions incoherentes avec la culture reelle de la zone.
+def _apply_zone_crop_guard(prediction: dict, zone: models.Zone) -> dict:
+    expected_crop = _infer_crop_bucket(zone.culture_type)
+    if not expected_crop:
+        return prediction
+
+    predicted_crop = _infer_crop_bucket(
+        str(prediction.get("class_name") or "")
+        + " "
+        + str(prediction.get("disease") or "")
+        + " "
+        + str(prediction.get("disease_key") or "")
+    )
+    if not predicted_crop:
+        return prediction
+
+    if predicted_crop == expected_crop:
+        return prediction
+
+    zone_crop_label = str(zone.culture_type or "la culture de cette zone")
+    return {
+        "status": "success",
+        "class_id": -1,
+        "class_name": None,
+        "disease": "Image non valide (hors culture de la zone)",
+        "disease_key": "unknown_non_leaf",
+        "confidence": 0.0,
+        "description": "--",
+        "treatment": (
+            f"Zone {zone.name}: prends une photo de feuille correspondant a la culture '{zone_crop_label}'."
+        ),
+        "recommended_action": (
+            f"Recadrer une feuille de la culture '{zone_crop_label}' puis relancer le scan."
+        ),
+        "verdict": "non_concluant",
+        "can_save": False,
+        "message": (
+            f"Photo refusee: le resultat detecte ne correspond pas a la culture de la zone ({zone_crop_label})."
+        ),
+        "top3": [],
+    }
+
+
+# JURY: Fonction metier `_extract_candidate_crop` utilisee dans le workflow API.
+def _extract_candidate_crop(candidate: dict) -> str | None:
+    return _infer_crop_bucket(
+        str(candidate.get("class_name") or "")
+        + " "
+        + str(candidate.get("name") or "")
+        + " "
+        + str(candidate.get("disease_key") or "")
+    )
+
+
+# JURY: Traduit confiance + classe en verdict metier (probable/a_verifier/non_concluant).
+def _build_predict_verdict(disease_key: str, confidence: float) -> tuple[str, bool, str]:
+    key = _normalize_disease_key(disease_key)
+    if key in UNKNOWN_DISEASE_KEYS:
+        return (
+            "non_concluant",
+            False,
+            "Image non valide: aucune feuille exploitable detectee.",
+        )
+    if confidence < SCAN_CONFIDENCE_MIN:
+        return (
+            "non_concluant",
+            False,
+            (
+                f"Confiance faible ({round(confidence, 2)}%). "
+                "Resultat non concluant: reprendre la photo plus proche et plus nette."
+            ),
+        )
+    if confidence < SCAN_CONFIDENCE_HIGH:
+        return (
+            "a_verifier",
+            False,
+            (
+                f"Confiance moyenne ({round(confidence, 2)}%). "
+                "Resultat a verifier avant action."
+            ),
+        )
+    return (
+        "probable",
+        True,
+        "Diagnostic probable.",
+    )
+
+
+# JURY: Fonction metier `_apply_zone_crop_preference` utilisee dans le workflow API.
+def _apply_zone_crop_preference(prediction: dict, zone: models.Zone) -> dict:
+    expected_crop = _infer_crop_bucket(zone.culture_type)
+    if not expected_crop:
+        return prediction
+
+    top3 = prediction.get("top3")
+    if not isinstance(top3, list) or not top3:
+        return prediction
+
+    current_crop = _infer_crop_bucket(
+        str(prediction.get("class_name") or "")
+        + " "
+        + str(prediction.get("disease") or "")
+        + " "
+        + str(prediction.get("disease_key") or "")
+    )
+    if current_crop == expected_crop:
+        return prediction
+
+    primary_conf = float(prediction.get("confidence") or 0.0)
+    matching_candidate = None
+    for candidate in top3:
+        if not isinstance(candidate, dict):
+            continue
+        if _extract_candidate_crop(candidate) != expected_crop:
+            continue
+        matching_candidate = candidate
+        break
+
+    if not matching_candidate:
+        return prediction
+
+    match_conf = float(matching_candidate.get("confidence") or 0.0)
+    # Only rerank when the zone-compatible candidate is close enough.
+    if primary_conf > 0 and match_conf < max(20.0, primary_conf - 18.0):
+        return prediction
+
+    patched = dict(prediction)
+    class_id = matching_candidate.get("class_id")
+    if class_id is not None:
+        try:
+            patched["class_id"] = int(class_id)
+        except (TypeError, ValueError):
+            pass
+
+    disease_name = str(matching_candidate.get("name") or prediction.get("disease") or "").strip()
+    if disease_name:
+        patched["disease"] = disease_name
+    patched["class_name"] = matching_candidate.get("class_name") or prediction.get("class_name")
+    patched["disease_key"] = _normalize_disease_key(
+        matching_candidate.get("disease_key") or disease_name or prediction.get("disease_key")
+    )
+    patched["confidence"] = round(match_conf, 2)
+    patched["description"] = matching_candidate.get("description") or prediction.get("description") or "--"
+    patched["treatment"] = matching_candidate.get("treatment") or prediction.get("treatment") or "--"
+    patched["recommended_action"] = patched["treatment"]
+    verdict, can_save, message = _build_predict_verdict(patched["disease_key"], patched["confidence"])
+    patched["verdict"] = verdict
+    patched["can_save"] = can_save
+    patched["message"] = message
+    patched["zone_crop_adjusted"] = True
+    return patched
+
+
+# JURY: Fonction metier `_resolve_zone_and_farm_for_create` utilisee dans le workflow API.
 def _resolve_zone_and_farm_for_create(
     db: Session,
     current_user: models.User,
@@ -87,6 +349,7 @@ def _resolve_zone_and_farm_for_create(
     return zone, farm
 
 
+# JURY: Fonction metier `_resolve_scope_access` utilisee dans le workflow API.
 def _resolve_scope_access(
     db: Session,
     current_user: models.User,
@@ -117,17 +380,17 @@ def _resolve_scope_access(
 
 @router.post("/predict-image")
 async def predict_disease_from_image(
+    request: Request,
     image: UploadFile = File(...),
+    zone_id: int | None = Form(None),
+    db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    _ = current_user
-
     if not image:
         raise HTTPException(status_code=400, detail="Image requise.")
 
     filename = str(image.filename or "").lower()
-    allowed_ext = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif")
-    if filename and not filename.endswith(allowed_ext):
+    if filename and Path(filename).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Format image invalide.")
 
     data = await image.read()
@@ -136,10 +399,28 @@ async def predict_disease_from_image(
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image trop lourde (max 10MB).")
 
-    return PlantDiseaseService.predict_from_bytes(data)
+    try:
+        saved_image_name = _store_scan_image(data, image.filename, image.content_type)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Echec sauvegarde image: {exc}") from exc
+
+    saved_image_url = _build_scan_image_url(request, saved_image_name)
+
+    prediction = PlantDiseaseService.predict_from_bytes(data)
+    if zone_id is not None:
+        zone = _resolve_zone_for_predict(db, current_user, int(zone_id))
+        prediction = _apply_zone_crop_preference(prediction, zone)
+        if not DEMO_DISABLE_ZONE_CROP_GUARD:
+            prediction = _apply_zone_crop_guard(prediction, zone)
+    prediction = dict(prediction or {})
+    prediction["image_url"] = saved_image_url
+    prediction["image_name"] = saved_image_name
+    prediction["uploaded"] = True
+    return prediction
 
 
 @router.post("/", response_model=schemas.DiseaseScanResponse)
+# JURY: Persiste un scan IA (image + prediction + contexte ferme/zone) avec controles metier.
 def create_disease_scan(
     payload: schemas.DiseaseScanCreate,
     db: Session = Depends(database.get_db),
@@ -152,19 +433,20 @@ def create_disease_scan(
         raise HTTPException(status_code=400, detail="predicted_disease is required.")
     confidence_value = _normalize_confidence(payload.confidence)
 
-    # Farmer-side safeguard: low confidence / invalid image should not be saved as final disease.
+    # Farmer-side safeguard: only high-confidence scans are storable.
     if not _is_admin(current_user):
         if _is_unknown_disease(predicted_disease):
             raise HTTPException(
                 status_code=422,
                 detail="Image non valide: aucune feuille exploitable detectee. Reprends une photo nette de la feuille.",
             )
-        if confidence_value < SCAN_CONFIDENCE_MIN:
+        min_required = DEMO_SCAN_MIN_CONFIDENCE if DEMO_RELAXED_SCAN_SAVE else SCAN_CONFIDENCE_HIGH
+        if confidence_value < min_required:
             raise HTTPException(
                 status_code=422,
                 detail=(
                     f"Confiance trop faible ({confidence_value}%). "
-                    f"Minimum requis: {int(SCAN_CONFIDENCE_MIN)}% pour enregistrer le scan."
+                    f"Minimum requis: {int(min_required)}% pour enregistrer le scan."
                 ),
             )
 
@@ -218,7 +500,68 @@ def create_disease_scan(
     )
 
 
+@router.get("/history", response_model=list[schemas.DiseaseScanResponse])
+# JURY: Retourne l'historique des scans maladies (filtrable par ferme/zone).
+def get_scan_history(
+    farm_id: int | None = Query(None),
+    zone_id: int | None = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    query = db.query(models.DiseaseScan)
+
+    if zone_id is not None:
+        zone = db.query(models.Zone).filter(models.Zone.id == zone_id).first()
+        if not zone:
+            raise HTTPException(status_code=404, detail="Zone not found.")
+        farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
+        if not farm:
+            raise HTTPException(status_code=404, detail="Farm not found.")
+        if not _is_admin(current_user) and int(farm.user_id) != int(current_user.id):
+            raise HTTPException(status_code=403, detail="Access denied.")
+        query = query.filter(models.DiseaseScan.zone_id == int(zone_id))
+    elif farm_id is not None:
+        farm = db.query(models.Farm).filter(models.Farm.id == farm_id).first()
+        if not farm:
+            raise HTTPException(status_code=404, detail="Farm not found.")
+        if not _is_admin(current_user) and int(farm.user_id) != int(current_user.id):
+            raise HTTPException(status_code=403, detail="Access denied.")
+        query = query.filter(models.DiseaseScan.farm_id == int(farm_id))
+    elif not _is_admin(current_user):
+        # Farmer default scope: only his/her scans.
+        user_farm_ids = [farm.id for farm in db.query(models.Farm).filter(models.Farm.user_id == current_user.id).all()]
+        if not user_farm_ids:
+            return []
+        query = query.filter(models.DiseaseScan.farm_id.in_(user_farm_ids))
+
+    scans = query.order_by(models.DiseaseScan.created_at.desc()).limit(limit).all()
+    responses: list[schemas.DiseaseScanResponse] = []
+    for scan in scans:
+        responses.append(
+            schemas.DiseaseScanResponse(
+                id=scan.id,
+                farmer_id=scan.farmer_id,
+                farm_id=scan.farm_id,
+                farm_name=scan.farm.farm_name if scan.farm else None,
+                zone_id=scan.zone_id,
+                zone_name=scan.zone.name if scan.zone else None,
+                image_url=scan.image_url,
+                image_name=scan.image_name,
+                predicted_disease=scan.predicted_disease,
+                confidence=scan.confidence,
+                top3_json=scan.top3_json,
+                recommended_action=scan.recommended_action,
+                source=scan.source,
+                confirmed=scan.confirmed,
+                created_at=scan.created_at,
+            )
+        )
+    return responses
+
+
 @router.get("/monthly-summary", response_model=schemas.DiseaseScanMonthlySummaryResponse)
+# JURY: Retourne la synthese mensuelle des scans maladies pour dashboard/rapport.
 def get_monthly_scan_summary(
     month: str = Query(..., description="Format YYYY-MM"),
     farm_id: int | None = Query(None),
@@ -295,3 +638,6 @@ def get_monthly_scan_summary(
         low_confidence_count=low_count,
         top_diseases=top_diseases,
     )
+
+
+

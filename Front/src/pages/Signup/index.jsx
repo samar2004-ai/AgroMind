@@ -1,12 +1,48 @@
-import { useMemo, useState } from 'react';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Signup\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
 import { useAuth } from '../../context/AuthContext';
 import { SHARED_FORM_STYLES } from '../../utils/helpers';
+import { API_URL } from '../../config/api';
 import { CROPS_LIST, SOIL_CROPS, SOIL_TYPES } from './constants';
 import { getPasswordStrength, validateField } from './helpers';
 
+// JURY-FUNC: Orchestre la logique metier pour: field error.
 const FieldError = ({ message }) => (message ? <div style={{ marginTop: 6, color: '#FCA5A5', fontSize: 12 }}>{message}</div> : null);
 
+const SignupLocationPicker = ({ lat, lng, onPick }) => {
+  const mapEvents = useMapEvents({
+    click(event) {
+      const nextLat = Number(event?.latlng?.lat?.toFixed(6));
+      const nextLng = Number(event?.latlng?.lng?.toFixed(6));
+      if (Number.isFinite(nextLat) && Number.isFinite(nextLng)) {
+        onPick(nextLat, nextLng);
+      }
+    },
+  });
+  void mapEvents;
+  return lat != null && lng != null ? <Marker position={[lat, lng]} /> : null;
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: format area.
+function formatArea(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return '--';
+  if (amount < 1) {
+    const squareMeters = Math.round(amount * 10000);
+    return `${squareMeters} metre${squareMeters > 1 ? 's' : ''} carres`;
+  }
+  const rounded = Number(amount.toFixed(2));
+  const display = Number.isInteger(rounded) ? String(rounded) : String(rounded);
+  return `${display} hectare${rounded > 1 ? 's' : ''}`;
+}
+
+// JURY-FUNC: Orchestre la logique metier pour: signup.
 export default function Signup() {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
@@ -26,14 +62,28 @@ export default function Signup() {
     crops: [],
     numZones: 1,
     zones: [{ name: '', culture: '', surface: '' }],
+    locationConfirmed: false,
   });
   const [touched, setTouched] = useState({});
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
   const [soilWarning, setSoilWarning] = useState('');
   const [geoStatus, setGeoStatus] = useState('');
+  const [globalCrops, setGlobalCrops] = useState(CROPS_LIST);
   const { signup, checkPhone, checkEmail } = useAuth();
   const navigate = useNavigate();
+
+  const resolveLocationLabel = async (lat, lng) => {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+      const response = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!response.ok) return '';
+      const data = await response.json();
+      return String(data?.display_name || '').trim();
+    } catch {
+      return '';
+    }
+  };
 
   const errors = useMemo(
     () => {
@@ -73,14 +123,57 @@ export default function Signup() {
   );
 
   const strength = getPasswordStrength(formData.password);
-  const availableCrops = formData.soilType ? SOIL_CROPS[formData.soilType] || [] : CROPS_LIST;
+  const isCropCompatibleWithSoil = (cropName, soilType) => {
+    if (!soilType) return true;
+    const allowedForSoil = SOIL_CROPS[soilType] || [];
+    if (!allowedForSoil.length) return true;
+    const appearsInRules = Object.values(SOIL_CROPS).some((list) => list.includes(cropName));
+    if (!appearsInRules) return true;
+    return allowedForSoil.includes(cropName);
+  };
+  const availableCrops = formData.soilType
+    ? globalCrops.filter((crop) => isCropCompatibleWithSoil(crop, formData.soilType))
+    : globalCrops;
   const isValid = Object.values(errors).every((value) => !value);
 
+  useEffect(() => {
+    let active = true;
+    const loadCultures = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/auth/system-cultures`);
+        const payload = await response.json().catch(() => ({}));
+        const values = Array.isArray(payload?.cultures) ? payload.cultures : [];
+        const mapped = values
+          .map((value) => {
+            const clean = String(value || '').trim();
+            if (!clean) return '';
+            const label = clean.replace(/_/g, ' ');
+            return label.charAt(0).toUpperCase() + label.slice(1);
+          })
+          .filter(Boolean);
+        if (active && mapped.length) {
+          setGlobalCrops(mapped);
+          setFormData((current) => ({
+            ...current,
+            crops: current.crops.filter((crop) => mapped.includes(crop)),
+          }));
+        }
+      } catch {
+        // keep defaults
+      }
+    };
+    loadCultures();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // JURY-FUNC: Met a jour les donnees pour: set field.
   const setField = (name, value) => {
     // Gestion speciale pour le changement de type de sol
     if (name === 'soilType') {
       const newSoilType = value;
-      const validCrops = newSoilType ? (SOIL_CROPS[newSoilType] || []) : CROPS_LIST;
+      const validCrops = newSoilType ? globalCrops.filter((crop) => isCropCompatibleWithSoil(crop, newSoilType)) : globalCrops;
       const removedCrops = formData.crops.filter((crop) => !validCrops.includes(crop));
       if (removedCrops.length > 0) {
         setSoilWarning(
@@ -101,6 +194,7 @@ export default function Signup() {
     setTouched((current) => ({ ...current, [name]: true }));
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: toggle crop.
   const toggleCrop = (crop) => {
     setField(
       'crops',
@@ -108,6 +202,7 @@ export default function Signup() {
     );
   };
 
+  // JURY-FUNC: Met a jour les donnees pour: set zone field.
   const setZoneField = (index, field, value) => {
     setFormData((prev) => {
       const newZones = [...prev.zones];
@@ -116,6 +211,7 @@ export default function Signup() {
     });
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle next.
   const handleNext = async () => {
     setTouched((prev) => ({ ...prev, firstName: true, lastName: true, email: true, phone: true, password: true, confirmPassword: true }));
     
@@ -152,10 +248,15 @@ export default function Signup() {
     }
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle step2 next.
   const handleStep2Next = () => {
     setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
     if (formData.gpsLat == null || formData.gpsLng == null) {
       setApiError('Veuillez detecter et confirmer la position GPS de votre ferme avant de continuer.');
+      return;
+    }
+    if (!formData.locationConfirmed) {
+      setApiError('Veuillez valider l emplacement exact de votre ferme sur la mini-carte.');
       return;
     }
     if (!errors.farmName && !errors.totalSurface && !errors.soilType && !errors.crops) {
@@ -175,6 +276,7 @@ export default function Signup() {
     }
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle submit.
   const handleSubmit = async (event) => {
     event.preventDefault();
     setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
@@ -191,12 +293,14 @@ export default function Signup() {
       return;
     }
 
-    // Check if total surface equals sum of zones
+    // Check if zones surface does not exceed total farm surface
     const sumZones = formData.zones.reduce((sum, z) => sum + parseFloat(z.surface || 0), 0);
     const totalSurface = parseFloat(formData.totalSurface || 0);
 
-    if (Math.abs(sumZones - totalSurface) > 0.01) {
-      setApiError(`La somme des surfaces des zones (${sumZones.toFixed(2)} ha) doit etre egale a la surface totale de la ferme (${totalSurface.toFixed(2)} ha).`);
+    if (sumZones - totalSurface > 0.01) {
+      setApiError(
+        `La somme des surfaces des zones (${formatArea(sumZones)}) ne doit pas depasser la surface totale de la ferme (${formatArea(totalSurface)}).`
+      );
       return;
     }
 
@@ -205,16 +309,27 @@ export default function Signup() {
     const dataToSend = {
       ...formData,
       phone: formData.countryCode + formData.phone.replace(/^\+/, ''),
-      location: null,
+      location: formData.location || null,
       gpsLat: formData.gpsLat ?? null,
       gpsLng: formData.gpsLng ?? null,
-      locationSource: formData.gpsLat != null && formData.gpsLng != null ? 'web_init' : null,
+      locationSource: formData.gpsLat != null && formData.gpsLng != null ? 'web_gps_confirmed' : null,
+      locationConfirmed: Boolean(formData.locationConfirmed),
     };
     const result = await signup(dataToSend);
     setLoading(false);
 
     if (!result.success) {
       setApiError(result.message || 'Inscription impossible.');
+      return;
+    }
+
+    if (result.pending) {
+      navigate('/login', {
+        replace: true,
+        state: {
+          info: result.message || 'Demande envoyee. En attente de validation et installation par l administrateur.',
+        },
+      });
       return;
     }
 
@@ -246,7 +361,7 @@ export default function Signup() {
               )}
               <div>
                 <div style={{ fontSize: 28, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em', lineHeight: 1.1 }}>AgroMind</div>
-                <div style={{ fontSize: 10, color: '#C9A84C', fontWeight: 800, letterSpacing: '0.3em', textTransform: 'uppercase', opacity: 0.8, marginTop: 4 }}>Onboarding</div>
+                <div style={{ fontSize: 10, color: '#C9A84C', fontWeight: 800, letterSpacing: '0.3em', textTransform: 'uppercase', opacity: 0.8, marginTop: 4 }}>Inscription</div>
               </div>
             </div>
 
@@ -305,8 +420,8 @@ export default function Signup() {
               </div>
 
               {[
-                ['email', 'Adresse email', 'email', 'vous@email.com'],
                 ['phone', 'Telephone', 'tel', '12345678'],
+                ['email', 'Adresse email', 'email', 'vous@email.com'],
               ].map(([name, label, type, placeholder]) => (
                 <div key={name}>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
@@ -359,7 +474,7 @@ export default function Signup() {
 
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Mot de passe</label>
-                <input className="lp-input" type="password" value={formData.password} placeholder="Mot de passe securise" onChange={(event) => setField('password', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                <input className="lp-input" type="password" name="password" autoComplete="new-password" value={formData.password} placeholder="Mot de passe securise" onChange={(event) => setField('password', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
                 {formData.password ? (
                   <div style={{ marginTop: 10 }}>
                     <div style={{ height: 6, borderRadius: 6, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
@@ -373,7 +488,7 @@ export default function Signup() {
 
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Confirmation</label>
-                <input className="lp-input" type="password" value={formData.confirmPassword} placeholder="Confirmer le mot de passe" onChange={(event) => setField('confirmPassword', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
+                <input className="lp-input" type="password" name="confirmPassword" autoComplete="new-password" value={formData.confirmPassword} placeholder="Confirmer le mot de passe" onChange={(event) => setField('confirmPassword', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
                 <FieldError message={touched.confirmPassword ? errors.confirmPassword : ''} />
               </div>
 
@@ -387,7 +502,7 @@ export default function Signup() {
             <div style={{ display: 'grid', gap: 12 }}>
               {[
                 ['farmName', 'Nom de la ferme', 'text', 'Ex : Ferme El Baraka'],
-                ['totalSurface', 'Surface Totale (Hectares)', 'number', 'Ex : 5.5']
+                ['totalSurface', 'Surface totale (hectares)', 'number', 'Ex : 5.5']
               ].map(([name, label, type, placeholder]) => (
                 <div key={name}>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
@@ -397,40 +512,6 @@ export default function Signup() {
               ))}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                    Localisation initiale
-                  </label>
-                  <button
-                    type="button"
-                    className="lp-btn-secondary"
-                    onClick={() => {
-                      if (!navigator.geolocation) {
-                        setGeoStatus('Geolocalisation non supportee sur cet appareil.');
-                        return;
-                      }
-                      setGeoStatus('Detection en cours...');
-                      navigator.geolocation.getCurrentPosition(
-                        (pos) => {
-                          const lat = Number(pos.coords.latitude.toFixed(6));
-                          const lng = Number(pos.coords.longitude.toFixed(6));
-                          setFormData((prev) => ({ ...prev, gpsLat: lat, gpsLng: lng }));
-                          setGeoStatus(`Position detectee: ${lat}, ${lng} (precision ~${Math.round(pos.coords.accuracy || 0)}m)`);
-                        },
-                        (err) => {
-                          setGeoStatus(`Echec geolocalisation: ${err.message}`);
-                        },
-                        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-                      );
-                    }}
-                    style={{ width: '100%', justifyContent: 'center' }}
-                  >
-                    Detecter ma position actuelle
-                  </button>
-                  <div style={{ marginTop: 8, fontSize: 12, color: '#A3B8AD' }}>
-                    {geoStatus || 'Veuillez confirmer l emplacement de votre ferme.'}
-                  </div>
-                </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Type de sol</label>
                   <select className="lp-select" value={formData.soilType} onChange={(event) => setField('soilType', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }}>
@@ -468,6 +549,84 @@ export default function Signup() {
                 <FieldError message={touched.crops ? errors.crops : ''} />
               </div>
 
+              <div>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                  Localisation initiale
+                </label>
+                <button
+                  type="button"
+                  className="lp-btn-secondary"
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      setGeoStatus('Geolocalisation non supportee sur cet appareil.');
+                      return;
+                    }
+                    setGeoStatus('Detection en cours...');
+                    navigator.geolocation.getCurrentPosition(
+                      async (pos) => {
+                        const lat = Number(pos.coords.latitude.toFixed(6));
+                        const lng = Number(pos.coords.longitude.toFixed(6));
+                        const locationLabel = await resolveLocationLabel(lat, lng);
+                        setFormData((prev) => ({
+                          ...prev,
+                          gpsLat: lat,
+                          gpsLng: lng,
+                          location: locationLabel || prev.location,
+                          locationConfirmed: false,
+                        }));
+                        setGeoStatus(`Position detectee: ${lat}, ${lng} (precision ~${Math.round(pos.coords.accuracy || 0)}m)`);
+                      },
+                      (err) => {
+                        setGeoStatus(`Echec geolocalisation: ${err.message}`);
+                      },
+                      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                    );
+                  }}
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  Detecter ma position actuelle
+                </button>
+                <div style={{ marginTop: 8, fontSize: 12, color: '#A3B8AD' }}>
+                  {geoStatus || 'Veuillez confirmer l emplacement de votre ferme.'}
+                </div>
+                {formData.gpsLat != null && formData.gpsLng != null ? (
+                  <div style={{ marginTop: 10, border: '1px solid rgba(201, 168, 76, 0.3)', borderRadius: 12, overflow: 'hidden' }}>
+                    <MapContainer center={[formData.gpsLat, formData.gpsLng]} zoom={15} style={{ height: 200, width: '100%' }} scrollWheelZoom>
+                      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="OpenStreetMap" />
+                      <SignupLocationPicker
+                        lat={formData.gpsLat}
+                        lng={formData.gpsLng}
+                        onPick={(lat, lng) => {
+                          setFormData((prev) => ({ ...prev, gpsLat: lat, gpsLng: lng, locationConfirmed: false }));
+                          setGeoStatus(`Position ajustee sur carte: ${lat}, ${lng}`);
+                        }}
+                      />
+                    </MapContainer>
+                    <div style={{ padding: 10, background: 'rgba(0,0,0,0.25)', borderTop: '1px solid rgba(201, 168, 76, 0.2)' }}>
+                      <div style={{ fontSize: 12, color: '#A3B8AD', marginBottom: 8 }}>
+                        Cliquez sur la carte pour ajuster le pin, puis confirmez.
+                      </div>
+                      <button
+                        type="button"
+                        className="lp-btn-secondary"
+                        onClick={() => {
+                          setFormData((prev) => ({ ...prev, locationConfirmed: true }));
+                          setGeoStatus(`Emplacement confirme: ${Number(formData.gpsLat).toFixed(6)}, ${Number(formData.gpsLng).toFixed(6)}`);
+                        }}
+                        style={{ width: '100%', justifyContent: 'center' }}
+                      >
+                        {formData.locationConfirmed ? 'Emplacement confirme' : 'Valider cet emplacement exact'}
+                      </button>
+                    </div>
+                    {formData.location ? (
+                      <div style={{ padding: '8px 10px', borderTop: '1px solid rgba(201, 168, 76, 0.2)', fontSize: 11, color: '#A3B8AD' }}>
+                        Adresse detectee: {formData.location}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
                 <button className="lp-btn-secondary" type="button" onClick={() => setStep(1)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
@@ -497,7 +656,7 @@ export default function Signup() {
                     </div>
                     <div style={{ display: 'grid', gap: 12 }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: 11, color: '#5A8070', marginBottom: 6 }}>Surface du secteur (Hectares)</label>
+                        <label style={{ display: 'block', fontSize: 11, color: '#5A8070', marginBottom: 6 }}>Surface du secteur (hectares)</label>
                         <input 
                           className="lp-input" 
                           type="number"
@@ -533,5 +692,7 @@ export default function Signup() {
   </div>
 );
 }
+
+
 
 

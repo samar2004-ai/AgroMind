@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/mqtt_service.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 import json
 import logging
 import re
@@ -11,6 +16,7 @@ from app.database import SessionLocal
 from app.models import Measurement, Node, Zone
 from app.routers.requests import (
     maybe_auto_complete_extension_on_first_data,
+    maybe_auto_complete_maintenance_on_data,
     maybe_auto_mark_extension_installed_on_node_create,
 )
 from app.services.ai_service import run_ai_analysis
@@ -22,6 +28,7 @@ ZONE_PATTERN = re.compile(r"\d+")
 FUTURE_TIMESTAMP_TOLERANCE_MINUTES = 2
 
 
+# JURY-FUNC: Orchestre la logique metier pour: extract zone id.
 def extract_zone_id(location: str) -> int:
     match = ZONE_PATTERN.search(location)
     if match:
@@ -29,6 +36,7 @@ def extract_zone_id(location: str) -> int:
     return 1
 
 
+# JURY-FUNC: Orchestre la logique metier pour: on connect.
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
         logger.info("Connected to MQTT broker")
@@ -39,6 +47,7 @@ def on_connect(client, userdata, flags, rc):
         logger.error("MQTT connection failed, rc=%s", rc)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: on disconnect.
 def on_disconnect(client, userdata, rc):
     if rc != 0:
         logger.warning("Unexpected MQTT disconnection (rc=%s). Auto-reconnect is active.", rc)
@@ -46,6 +55,7 @@ def on_disconnect(client, userdata, rc):
         logger.info("MQTT client disconnected cleanly")
 
 
+# JURY-FUNC: Orchestre la logique metier pour: on message.
 def on_message(client, userdata, msg):
     try:
         payload = msg.payload.decode("utf-8")
@@ -146,6 +156,11 @@ def on_message(client, userdata, msg):
                 node_public_id=node_id,
                 zone_id=actual_zone_id,
             )
+            maybe_auto_complete_maintenance_on_data(
+                db,
+                node_public_id=node_id,
+                zone_id=actual_zone_id,
+            )
             db.commit()
             logger.debug("Measurement saved for node %s (zone %s)", node_id, actual_zone_id)
 
@@ -163,6 +178,7 @@ def on_message(client, userdata, msg):
         logger.error("Unexpected error in on_message: %s", e)
 
 
+# JURY-FUNC: Recupere les donnees pour: get mqtt client.
 def get_mqtt_client():
     # Keep VERSION1 for paho-mqtt 2.x compatibility with existing callbacks.
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
@@ -178,6 +194,7 @@ def get_mqtt_client():
     return client
 
 
+# JURY-FUNC: Controle le cycle d execution pour: start mqtt client.
 def start_mqtt_client():
     client = get_mqtt_client()
     try:
@@ -195,8 +212,12 @@ def start_mqtt_client():
         return None
 
 
+# JURY-FUNC: Controle le cycle d execution pour: stop mqtt client.
 def stop_mqtt_client(client):
     if client:
         client.loop_stop()
         client.disconnect()
         logger.info("MQTT client stopped")
+
+
+

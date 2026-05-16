@@ -1,3 +1,9 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\screens
+odes.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +19,7 @@ const SENSOR_STATUS = {
   offline: { color: COLORS.textMuted, label: 'Hors ligne', icon: <Activity size={16} color={COLORS.textMuted} /> },
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: nodes.
 export default function Nodes() {
   const { user } = useAuth();
   const [nodes, setNodes] = useState([]);
@@ -25,6 +32,7 @@ export default function Nodes() {
     if (!user?.id) return;
     let mounted = true;
 
+    // JURY-FUNC: Recupere les donnees pour: fetch all data.
     const fetchAllData = async () => {
       try {
         if (mounted) setLoading((prev) => (nodes.length === 0 ? true : prev));
@@ -80,6 +88,7 @@ export default function Nodes() {
   const selectedNode = nodes.find((n) => n.node_id === selected);
   const selectedMetrics = selectedNode ? nodeMetrics[selectedNode.node_id] : null;
 
+  // JURY-FUNC: Recupere les donnees pour: get status.
   const getStatus = (node) => {
     if (!node) return SENSOR_STATUS.offline;
     if (String(node.status || '').toLowerCase() === 'error') return SENSOR_STATUS.error;
@@ -87,6 +96,7 @@ export default function Nodes() {
     return SENSOR_STATUS.offline;
   };
 
+  // JURY-FUNC: Recupere les donnees pour: get zone name.
   const getZoneName = (zoneId) => zonesMap[String(zoneId)] || `Zone ${zoneId}`;
 
   if (loading && nodes.length === 0) {
@@ -190,3 +200,5 @@ export default function Nodes() {
     </SafeAreaView>
   );
 }
+
+

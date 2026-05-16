@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/security.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, status
@@ -14,14 +19,17 @@ PWD_CONTEXT = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 BEARER_SCHEME = HTTPBearer(auto_error=False)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: hash password.
 def hash_password(password: str):
     return PWD_CONTEXT.hash(password)
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: verify password.
 def verify_password(plain_password, hashed_password):
     return PWD_CONTEXT.verify(plain_password, hashed_password)
 
 
+# JURY-FUNC: Cree une nouvelle ressource pour: create access token.
 def create_access_token(data: dict):
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
@@ -34,6 +42,7 @@ def create_access_token(data: dict):
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 
+# JURY-FUNC: Recupere les donnees pour: get current user.
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(BEARER_SCHEME),
     db: Session = Depends(get_db),
@@ -70,6 +79,7 @@ def get_current_user(
     return user
 
 
+# JURY-FUNC: Recupere les donnees pour: get optional user.
 def get_optional_user(
     credentials: HTTPAuthorizationCredentials = Depends(BEARER_SCHEME),
     db: Session = Depends(get_db),
@@ -85,3 +95,6 @@ def get_optional_user(
         return db.query(User).filter(User.id == user_id).first()
     except JWTError:
         return None
+
+
+

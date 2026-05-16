@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\utils\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 // 
 //  ZONES DE LA FERME
 // 
@@ -134,4 +139,6 @@ export const INITIAL_ALERTS = [
   { id: 4, type: "info",    msg: "Zone B  Irrigation automatique dclenche", time: "08:45" },
   { id: 5, type: "success", msg: "Tous les nuds connects",                   time: "08:30" },
 ];
+
+
 

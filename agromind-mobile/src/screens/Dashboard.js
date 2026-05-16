@@ -1,20 +1,25 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\screens\Dashboard.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, Modal, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useLiveData } from '../hooks/useLiveData';
-import { useAIAnalysis, ML_STATUS_STYLE, CRITICALITY_COLORS } from '../hooks/useAIAnalysis';
+import api from '../api/api';
 import { computeHealthScore } from '../utils/sensorHelpers';
 import { COLORS } from '../utils/constants';
-import { cleanBrokenText } from '../utils/textClean';
 import SchematicMap from '../components/SchematicMap';
 import Card from '../components/Card';
 import { LineChart } from 'react-native-gifted-charts';
-import { Droplets, Sun, Wind, Activity, LogOut, Zap } from 'lucide-react-native';
+import { Droplets, Sun, Wind, Activity, LogOut } from 'lucide-react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const { width } = Dimensions.get('window');
 
+// JURY-FUNC: Orchestre la logique metier pour: leaf.
 const Leaf = ({ size, color }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <Path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 3.5 1 9.8a7 7 0 0 1-9 8.2z" />
@@ -22,6 +27,7 @@ const Leaf = ({ size, color }) => (
   </Svg>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: pill.
 const Pill = ({ color = 'green', children }) => {
   const styles = {
     green: 'bg-smartGreenDim border-smartGreenBorder text-smartGreen',
@@ -41,6 +47,7 @@ const Pill = ({ color = 'green', children }) => {
   );
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: score ring.
 const ScoreRing = ({ value, size = 60, stroke = 6 }) => {
   const radius = (size - stroke) / 2;
   const circum = 2 * Math.PI * radius;
@@ -70,27 +77,126 @@ const ScoreRing = ({ value, size = 60, stroke = 6 }) => {
   );
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: dashboard.
 export default function Dashboard() {
   const [selectedZoneId, setSelectedZoneId] = useState(null);
-  const { logout } = useAuth();
-  const { history, current, zones, connected } = useLiveData();
+  const [farmWeather, setFarmWeather] = useState({ temperature: null, humidity: null, condition: '--' });
+  const [nodesModalVisible, setNodesModalVisible] = useState(false);
+  const [nodesLoading, setNodesLoading] = useState(false);
+  const [nodesSummary, setNodesSummary] = useState(null);
+  const [nodesError, setNodesError] = useState('');
+  const { logout, user } = useAuth();
+  const { history, current, zones, connected, error } = useLiveData();
 
-  const health = useMemo(() => computeHealthScore(current, zones), [current, zones]);
+  const hasLiveHealthData = connected && Boolean(current);
   const activeZone = zones.find((z) => String(z.id) === String(selectedZoneId)) || zones[0];
-  const { analysis: aiAnalysis, loading: aiLoading } = useAIAnalysis(activeZone?.id);
-  const zoneData = activeZone?.capteurs ?? {};
+  useEffect(() => {
+    if (!selectedZoneId && zones.length > 0) {
+      setSelectedZoneId(zones[0].id);
+    }
+  }, [selectedZoneId, zones]);
 
-  const metrics = {
-    temperature: zoneData.temperature ?? current?.temperature ?? null,
-    humiditeAir: zoneData.humiditeAir ?? current?.humiditeAir ?? null,
-    humiditeSol: zoneData.humiditeSol ?? current?.humiditeSol ?? null,
-    soilTemperature: zoneData.soilTemperature ?? current?.soilTemperature ?? null,
-    soilEC: zoneData.soilEC ?? current?.soilEC ?? null,
-    luminosite: zoneData.luminosite ?? current?.luminosite ?? null,
-    ppm: zoneData.ppm ?? current?.ppm ?? null,
-    airQuality: zoneData.qualiteAir ?? current?.airQuality ?? null,
+  const zoneData = activeZone?.capteurs ?? {};
+  const onlineZones = (zones || []).filter((z) => String(z?.status || '').toLowerCase() !== 'offline');
+  const aiScores = onlineZones
+    .map((z) => Number(z?.healthScore))
+    .filter((v) => Number.isFinite(v));
+  const globalAiScore = aiScores.length > 0 ? Math.round(aiScores.reduce((a, b) => a + b, 0) / aiScores.length) : null;
+  const globalZoneStatuses = onlineZones.map((z) => String(z?.aiStatus || z?.status || '').toUpperCase());
+  const hasAnyOnlineZone = onlineZones.length > 0;
+  const globalFarmStatus = !connected || !hasAnyOnlineZone
+    ? 'HORS LIGNE'
+    : (globalZoneStatuses.includes('CRITICAL') || globalZoneStatuses.includes('DANGER')
+      ? 'CRITICAL'
+      : (globalZoneStatuses.includes('WARNING')
+        ? 'WARNING'
+        : 'NORMAL'));
+  const fallbackHealth = useMemo(
+    () => (hasLiveHealthData ? computeHealthScore(current, zones) : 0),
+    [hasLiveHealthData, current, zones]
+  );
+  const health = hasLiveHealthData ? (globalAiScore ?? fallbackHealth) : 0;
+  const globalStatusLabel = !hasLiveHealthData ? 'Hors ligne' : globalFarmStatus;
+  // JURY-FUNC: Orchestre la logique metier pour: to user status label.
+  const toUserStatusLabel = (status) => {
+    const s = String(status || '').toUpperCase();
+    if (s === 'NORMAL') return 'Stable';
+    if (s === 'WARNING') return 'Attention';
+    if (s === 'CRITICAL' || s === 'DANGER') return 'Danger';
+    if (s === 'HORS LIGNE' || s === 'OFFLINE') return 'Pas de signal';
+    return 'Stable';
   };
 
+  const metrics = {
+    temperature: connected ? (zoneData.temperature ?? current?.temperature ?? null) : null,
+    humiditeAir: connected ? (zoneData.humiditeAir ?? current?.humiditeAir ?? null) : null,
+    humiditeSol: connected ? (zoneData.humiditeSol ?? current?.humiditeSol ?? null) : null,
+    soilTemperature: connected ? (zoneData.soilTemperature ?? current?.soilTemperature ?? null) : null,
+    soilEC: connected ? (zoneData.soilEC ?? current?.soilEC ?? null) : null,
+    luminosite: connected ? (zoneData.luminosite ?? current?.luminosite ?? null) : null,
+    ppm: connected ? (zoneData.ppm ?? current?.ppm ?? null) : null,
+    airQuality: connected ? (zoneData.qualiteAir ?? current?.airQuality ?? null) : null,
+  };
+
+  // JURY-FUNC: Orchestre la logique metier pour: weather code to text.
+  const weatherCodeToText = (code) => {
+    if (code === 0) return 'Ciel degage';
+    if ([1, 2, 3].includes(code)) return 'Partiellement nuageux';
+    if ([45, 48].includes(code)) return 'Brouillard';
+    if ([51, 53, 55, 56, 57].includes(code)) return 'Bruine';
+    if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'Pluie';
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'Neige';
+    if ([95, 96, 99].includes(code)) return 'Orage';
+    return 'Variable';
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    // JURY-FUNC: Recupere les donnees pour: fetch farm weather.
+    const fetchFarmWeather = async () => {
+      try {
+        let lat = Number(user?.farm?.gps_lat);
+        let lng = Number(user?.farm?.gps_lng);
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          const res = await api.get(`/api/farms/user/${user?.id}`);
+          const farm = Array.isArray(res.data) ? res.data[0] : null;
+          lat = Number(farm?.gps_lat);
+          lng = Number(farm?.gps_lng);
+        }
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          if (!cancelled) setFarmWeather({ temperature: null, humidity: null, condition: 'Position ferme non definie' });
+          return;
+        }
+
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code&timezone=auto`;
+        const response = await fetch(url);
+        const data = await response.json();
+        const currentWeather = data?.current || {};
+
+        if (!cancelled) {
+          setFarmWeather({
+            temperature: Number.isFinite(Number(currentWeather.temperature_2m)) ? Number(currentWeather.temperature_2m) : null,
+            humidity: Number.isFinite(Number(currentWeather.relative_humidity_2m)) ? Number(currentWeather.relative_humidity_2m) : null,
+            condition: weatherCodeToText(Number(currentWeather.weather_code)),
+          });
+        }
+      } catch (e) {
+        if (!cancelled) setFarmWeather({ temperature: null, humidity: null, condition: 'Meteo indisponible' });
+      }
+    };
+
+    fetchFarmWeather();
+    const id = setInterval(fetchFarmWeather, 60 * 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [user?.id, user?.farm?.gps_lat, user?.farm?.gps_lng]);
+
+  // JURY-FUNC: Orchestre la logique metier pour: fmt num.
   const fmtNum = (v, decimals = 0, suffix = '') => {
     if (v === null || v === undefined) return '--';
     const n = Number(v);
@@ -98,6 +204,7 @@ export default function Dashboard() {
     return `${n.toFixed(decimals)}${suffix}`;
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: fmt lum.
   const fmtLum = (v) => {
     if (v === null || v === undefined) return '--';
     const n = Number(v);
@@ -105,7 +212,28 @@ export default function Dashboard() {
     return `${(n / 1000).toFixed(1)}k`;
   };
 
-  const activeHistory = history.filter((h) => (selectedZoneId ? String(h.zoneId) === String(selectedZoneId) : true));
+  const activeHistory = history.filter((h) =>
+    activeZone ? String(h.zoneId) === String(activeZone.id) : false
+  );
+  const hasAirQualityData =
+    [metrics.airQuality, metrics.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0) ||
+    activeHistory.some((h) => (
+      [h?.qualiteAir, h?.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0)
+    ));
+  // JURY-FUNC: Orchestre la logique metier pour: open global nodes modal.
+  const openGlobalNodesModal = async () => {
+    setNodesModalVisible(true);
+    setNodesLoading(true);
+    setNodesError('');
+    try {
+      const res = await api.get('/api/nodes/health-summary', { params: { _ts: Date.now() } });
+      setNodesSummary(res.data || null);
+    } catch (e) {
+      setNodesError(e?.response?.data?.detail || e?.message || 'Impossible de charger l etat des noeuds.');
+    } finally {
+      setNodesLoading(false);
+    }
+  };
 
   const summaryCards = [
     {
@@ -116,7 +244,10 @@ export default function Dashboard() {
         { label: 'Air', value: fmtNum(metrics.temperature, 1, 'C'), color: COLORS.warn },
         { label: 'Hum.', value: fmtNum(metrics.humiditeAir, 0, '%'), color: COLORS.info },
       ],
-      chartData: activeHistory.map((h) => ({ value: h.temperature })),
+      chartData: activeHistory
+        .map((h) => Number(h?.temperature))
+        .filter((v) => Number.isFinite(v))
+        .map((value) => ({ value })),
     },
     {
       title: 'Sol',
@@ -126,26 +257,37 @@ export default function Dashboard() {
         { label: 'Hum.', value: fmtNum(metrics.humiditeSol, 1, '%'), color: COLORS.green },
         { label: 'EC', value: fmtNum(metrics.soilEC, 2, ''), color: COLORS.gold },
       ],
-      chartData: activeHistory.map((h) => ({ value: h.humiditeSol })),
+      chartData: activeHistory
+        .map((h) => Number(h?.humiditeSol))
+        .filter((v) => Number.isFinite(v))
+        .map((value) => ({ value })),
     },
     {
       title: 'Lumiere',
       icon: <Sun size={20} color={COLORS.gold} />,
       color: COLORS.gold,
       metrics: [{ label: 'Int.', value: fmtLum(metrics.luminosite), color: COLORS.gold }],
-      chartData: activeHistory.map((h) => ({ value: h.luminosite / 1000 })),
+      chartData: activeHistory
+        .map((h) => Number(h?.luminosite))
+        .filter((v) => Number.isFinite(v))
+        .map((value) => ({ value: value / 1000 })),
     },
-    {
-      title: 'Qualite',
-      icon: <Activity size={20} color="#6EE7B7" />,
-      color: '#6EE7B7',
-      metrics: [
-        { label: 'CO2', value: fmtNum(metrics.airQuality, 0, ''), color: '#6EE7B7' },
-        { label: 'Gaz', value: fmtNum(metrics.ppm, 0, ''), color: COLORS.green },
-      ],
-      chartData: activeHistory.map((h) => ({ value: h.ppm })),
-    },
-  ];
+    hasAirQualityData
+      ? {
+          title: 'Qualite',
+          icon: <Activity size={20} color="#6EE7B7" />,
+          color: '#6EE7B7',
+          metrics: [
+            { label: 'CO2', value: fmtNum(metrics.airQuality, 0, ''), color: '#6EE7B7' },
+            { label: 'Gaz', value: fmtNum(metrics.ppm, 0, ''), color: COLORS.green },
+          ],
+          chartData: activeHistory
+            .map((h) => Number(h?.ppm))
+            .filter((v) => Number.isFinite(v))
+            .map((value) => ({ value })),
+        }
+      : null,
+  ].filter(Boolean);
 
   return (
     <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
@@ -158,11 +300,11 @@ export default function Dashboard() {
               </View>
               <View>
                 <Text className="text-smartText text-lg font-black uppercase tracking-tight">AgroMind</Text>
-                <Text className="text-smartTextSub text-[10px] font-bold uppercase tracking-widest opacity-60">Dashboard</Text>
+                <Text className="text-smartTextSub text-[10px] font-bold uppercase tracking-widest opacity-60">Tableau de bord</Text>
               </View>
             </View>
             <View className="flex-row items-center gap-3">
-              <Pill color={connected ? 'green' : 'danger'}>{connected ? 'LIVE' : 'OFF'}</Pill>
+              <Pill color={connected ? 'green' : 'danger'}>{connected ? 'En ligne' : 'Hors ligne'}</Pill>
               <TouchableOpacity onPress={logout} className="w-10 h-10 bg-smartText/5 rounded-full items-center justify-center border border-smartText/10">
                 <LogOut size={18} color={COLORS.danger} />
               </TouchableOpacity>
@@ -170,46 +312,59 @@ export default function Dashboard() {
           </View>
 
           <View className="flex-row gap-4 mb-6">
-            <Card className="flex-1 p-5 flex-row items-center justify-between">
-              <View>
+            <Card className="flex-1 p-5 relative overflow-hidden">
+              <View className="pr-16">
                 <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Meteo</Text>
-                <Text className="text-smartText text-2xl font-black">{fmtNum(metrics.temperature, 1, 'C')}</Text>
-                <Text className="text-smartTextSub text-[10px] mt-1">Ensoleille</Text>
+                <Text className="text-smartText text-lg font-black">{fmtNum(farmWeather.temperature, 1, 'C')}</Text>
+                <Text className="text-smartTextSub text-[10px] mt-1">{farmWeather.condition || '--'}</Text>
+                <Text className="text-smartTextMuted text-[9px] mt-1">{`Humidite: ${fmtNum(farmWeather.humidity, 0, '%')}`}</Text>
               </View>
-              <Sun size={32} color={COLORS.gold} />
+              <Wind size={32} color={COLORS.info} />
             </Card>
-            <Card className="flex-1 p-5 flex-row items-center justify-between">
-              <View>
-                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[1px] mb-1">Sante</Text>
-                <Text className={`text-2xl font-black ${health >= 80 ? 'text-smartGreen' : health >= 60 ? 'text-smartWarn' : 'text-smartDanger'}`}>
-                  {health >= 80 ? 'Stable' : 'Alerte'}
-                </Text>
-              </View>
-              <ScoreRing value={health} size={48} stroke={4} />
-            </Card>
+            <TouchableOpacity activeOpacity={0.9} onPress={openGlobalNodesModal} className="flex-1">
+              <Card className="p-5 flex-row items-center justify-between">
+                <View>
+                  <Text className="text-smartTextSub text-[7px] font-black uppercase tracking-[1px] mb-1">Sante</Text>
+                  <Text
+                    className={`${!hasLiveHealthData ? 'text-base' : 'text-lg'} font-black ${!hasLiveHealthData ? 'text-smartTextMuted' : (health >= 80 ? 'text-smartGreen' : health >= 60 ? 'text-smartWarn' : 'text-smartDanger')}`}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.65}
+                  >
+                    {toUserStatusLabel(globalStatusLabel)}
+                  </Text>
+                  <Text className="text-smartTextSub text-[10px] mt-1">
+                    {`${onlineZones.length}/${zones.length} noeuds actifs`}
+                  </Text>
+                </View>
+                <View className="absolute right-3 top-1/2 -translate-y-6">
+                  <ScoreRing value={hasLiveHealthData ? health : 0} size={38} stroke={4} />
+                </View>
+              </Card>
+            </TouchableOpacity>
           </View>
+          {!!error && (
+            <View className="mb-4 px-3 py-2 rounded-xl border border-smartWarnBorder bg-smartWarnDim">
+              <Text className="text-smartWarn text-[10px] font-semibold">{error}</Text>
+            </View>
+          )}
         </View>
 
         <View className="px-6 mb-8">
-          <View className="flex-row justify-between items-center mb-4 px-1">
+          <View className="mb-4 px-1">
             <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px]">Carte de la ferme</Text>
-            <View className="flex-row gap-2">
-              {zones.map((z) => (
-                <TouchableOpacity
-                  key={z.id}
-                  onPress={() => setSelectedZoneId(z.id)}
-                  className={`px-3 py-1 rounded-full border ${selectedZoneId === z.id ? 'bg-smartGold/10 border-smartGold' : 'bg-smartText/5 border-transparent'}`}
-                >
-                  <Text className={`text-[10px] font-bold ${selectedZoneId === z.id ? 'text-smartGold' : 'text-smartTextMuted'}`}>{z.name || `Z${z.id}`}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
           </View>
-          <SchematicMap zones={zones} selectedId={selectedZoneId} onZoneClick={setSelectedZoneId} />
+          <SchematicMap
+            zones={zones}
+            selectedId={selectedZoneId}
+            onZoneClick={setSelectedZoneId}
+          />
         </View>
 
         <View className="px-6 mb-10">
-          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">Capteurs et analyses</Text>
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">
+            {`Capteurs et analyses${activeZone?.name ? ` - ${String(activeZone.name).toUpperCase()}` : ''}`}
+          </Text>
           <View className="flex-row flex-wrap justify-between">
             {summaryCards.map((card, i) => (
               <Card key={i} className="w-[48%] mb-4 p-0">
@@ -252,57 +407,70 @@ export default function Dashboard() {
           </View>
         </View>
 
-        <View className="mx-6 mb-10">
-          <View className="flex-row items-center gap-3 mb-4">
-            <Zap size={18} color={COLORS.gold} />
-            <Text className="text-smartText font-black text-lg">AI Farmer</Text>
-            {aiAnalysis?.ml_analysis && (() => {
-              const st = ML_STATUS_STYLE[aiAnalysis.ml_analysis.status] || ML_STATUS_STYLE.NORMAL;
-              return (
-                <View className={`ml-auto px-3 py-1 rounded-full border ${st.badge}`}>
-                  <Text className={`text-[10px] font-black ${st.text}`}>{st.label}</Text>
-                </View>
-              );
-            })()}
-          </View>
+      </ScrollView>
 
-          {aiLoading && !aiAnalysis && (
-            <View className="bg-smartCard p-4 rounded-3xl border border-smartCardBorder items-center">
-              <Text className="text-smartTextSub text-xs font-bold">Analyse IA en cours...</Text>
+      <Modal
+        visible={nodesModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNodesModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/60 px-5 justify-center">
+          <View className="bg-smartCard border border-smartCardBorder rounded-2xl p-4 max-h-[75%]">
+            <View className="flex-row justify-between items-center mb-3">
+              <Text className="text-smartText text-base font-black uppercase">Etat des noeuds</Text>
+              <TouchableOpacity onPress={() => setNodesModalVisible(false)} className="px-3 py-1 rounded-full border border-smartText/20">
+                <Text className="text-smartTextSub text-xs font-bold">Fermer</Text>
+              </TouchableOpacity>
             </View>
-          )}
 
-          {aiAnalysis?.ml_analysis?.anomaly_detected && (
-            <View className="bg-smartDangerDim border border-smartDangerBorder p-3 rounded-2xl mb-3">
-              <Text className="text-smartDanger text-xs font-bold">Anomalie capteur detectee | verifier le materiel</Text>
-            </View>
-          )}
-
-          {aiAnalysis?.rules_recommendations?.length > 0 ? (
-            aiAnalysis.rules_recommendations.map((rec, i) => {
-              const c = CRITICALITY_COLORS[rec.criticality] || CRITICALITY_COLORS.low;
-              return (
-                <View key={i} className={`p-4 rounded-3xl border mb-3 ${c.bg} ${c.border}`}>
-                  <Text className={`font-black text-[10px] ${c.text}`}>{c.label}</Text>
-                  <Text className={`font-black text-sm mt-1 ${c.text}`}>{cleanBrokenText(rec.action)}</Text>
-                  <Text className="text-smartTextSub text-[10px] mt-1 uppercase font-bold opacity-70">
-                    {cleanBrokenText(rec.parameter)} | {cleanBrokenText(rec.issue)}
+            {nodesLoading ? (
+              <View className="py-8 items-center">
+                <ActivityIndicator size="small" color={COLORS.gold} />
+                <Text className="text-smartTextSub text-xs mt-2">Chargement...</Text>
+              </View>
+            ) : nodesError ? (
+              <Text className="text-smartDanger text-xs">{nodesError}</Text>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View className="mb-3 p-3 rounded-xl bg-smartDark border border-smartText/10">
+                  <Text className="text-smartTextSub text-[11px]">
+                    {`Total: ${nodesSummary?.total_nodes ?? 0} | En ligne: ${nodesSummary?.online_nodes ?? 0} | Hors ligne: ${nodesSummary?.offline_nodes ?? 0}`}
+                  </Text>
+                  <Text className="text-smartTextSub text-[11px] mt-1">
+                    {`Issues techniques: ${nodesSummary?.technical_issues ?? 0}`}
                   </Text>
                 </View>
-              );
-            })
-          ) : aiAnalysis?.status === 'success' ? (
-            <View className="bg-smartGreenDim border border-smartGreenBorder p-4 rounded-3xl items-center">
-              <Text className="text-smartGreen font-black text-sm">Toutes les valeurs sont normales</Text>
-              <Text className="text-smartTextSub text-xs mt-1">Aucune action requise pour cette zone.</Text>
-            </View>
-          ) : aiAnalysis?.status === 'no_data' ? (
-            <View className="bg-smartCard border border-dashed border-smartCardBorder p-4 rounded-3xl items-center">
-              <Text className="text-smartTextSub text-xs font-bold">Aucune donnee capteur pour cette zone</Text>
-            </View>
-          ) : null}
+
+                {(nodesSummary?.items || []).map((node) => {
+                  const statusRaw = String(node?.status || '').toLowerCase();
+                  const isOffline = !node?.is_online;
+                  const isError = statusRaw === 'error' || statusRaw === 'inactive';
+                  const needMaintenance = isOffline || isError;
+                  const stateLabel = isOffline ? 'HORS LIGNE' : (isError ? 'ERREUR' : 'OK');
+                  const stateColor = isOffline ? 'text-smartTextMuted' : (isError ? 'text-smartDanger' : 'text-smartGreen');
+
+                  return (
+                    <View key={node.node_id} className="mb-2 p-3 rounded-xl border border-smartText/10 bg-smartDark">
+                      <View className="flex-row justify-between items-center">
+                        <Text className="text-smartText font-bold text-sm">{node.name || node.node_id}</Text>
+                        <Text className={`text-[11px] font-black ${stateColor}`}>{stateLabel}</Text>
+                      </View>
+                      <Text className="text-smartTextSub text-[11px] mt-1">{`Zone: ${node.zone_name || node.zone_id}`}</Text>
+                      <Text className="text-smartTextSub text-[11px]">{`Derniere vue: ${node.last_seen ? new Date(node.last_seen).toLocaleString('fr-FR') : 'Jamais'}`}</Text>
+                      <Text className={`text-[11px] font-bold mt-1 ${needMaintenance ? 'text-smartWarn' : 'text-smartGreen'}`}>
+                        {needMaintenance ? 'Maintenance recommandee' : 'Aucune maintenance requise'}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
         </View>
-      </ScrollView>
+      </Modal>
     </SafeAreaView>
   );
 }
+
+

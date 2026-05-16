@@ -1,3 +1,8 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\utils\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const THRESHOLDS = {
   temperature: { low: 10, high: 36, critical: 40 },
   humidity:    { low: 30, high: 85, critical: 95 },
@@ -26,3 +31,5 @@ export const COLORS = {
   dangerBorder: 'rgba(248,113,113,0.22)',
   info: '#60A5FA',
 };
+
+

@@ -1,152 +1,96 @@
-import { useEffect, useState } from 'react';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\components\Sidebar.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { T } from '../utils/helpers';
-import { API_URL } from '../config/api';
-import { getAuthToken } from '../utils/authToken';
 import SmartFarmLogo from '../pages/Smartfarmlogo';
 
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'alerts', label: 'Alertes et recos' },
-  { id: 'history', label: 'Historique' },
-  { id: 'requests', label: 'Demandes' },
-  { id: 'reports', label: 'Rapports mensuels' },
-  { id: 'nodes', label: 'Noeuds' },
-  { id: 'settings', label: 'Parametres' },
+  { id: 'dashboard', label: 'Cockpit AgroMind', path: '/dashboard' },
+  { id: 'alerts', label: 'Alertes et recos', path: '/alerts' },
+  { id: 'history', label: 'Historique', path: '/history' },
+  { id: 'registrations', label: 'Inscriptions', path: '/admin/registrations' },
+  { id: 'requests', label: 'Demandes', path: '/requests' },
+  { id: 'reports', label: 'Rapports mensuels', path: '/reports' },
+  { id: 'nodes', label: 'Noeuds', path: '/nodes' },
+  { id: 'settings', label: 'Parametres', path: '/settings' },
 ];
 
+// JURY-FUNC: Orchestre la logique metier pour: sidebar.
 export default function Sidebar() {
   const [open, setOpen] = useState(true);
   const [activeId, setActiveId] = useState('dashboard');
-  const [liveNodes, setLiveNodes] = useState([]);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const SECTION_IDS = new Set(['dashboard', 'alerts', 'history', 'reports', 'nodes']);
   const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
+  const ADMIN_ONLY_NAV_IDS = useMemo(() => new Set(['registrations']), []);
+  const navItems = useMemo(
+    () => (
+      isAdmin
+        ? NAV.filter((item) => !['alerts', 'history', 'reports'].includes(item.id))
+        : NAV.filter((item) => !ADMIN_ONLY_NAV_IDS.has(item.id) && item.id !== 'nodes')
+    ),
+    [ADMIN_ONLY_NAV_IDS, isAdmin]
+  );
   const requestsPath = isAdmin ? '/admin/requests' : '/farmer/requests';
   const requestsLabel = isAdmin ? 'Gestion demandes' : 'Mes demandes';
 
   const farmName = user?.farmName || user?.farm?.farmName || 'Ferme AgroMind';
+  const orgName = isAdmin ? 'Administration AgroMind' : farmName;
+  const orgSubtitle = isAdmin ? 'SUPERVISION SYSTEME' : 'SURVEILLANCE IOT';
   const displayName = user?.fullName || user?.name || user?.email || 'Utilisateur';
 
   useEffect(() => {
-    if (location.pathname !== '/') return undefined;
-
-    const scrollContainer = document.querySelector('main > div');
-    if (!scrollContainer) return undefined;
-
-    const handleScroll = () => {
-      let currentId = 'dashboard';
-      let minDistance = window.innerHeight;
-
-      NAV.forEach((item) => {
-        const element = document.getElementById(item.id);
-        if (!element) return;
-
-        const rect = element.getBoundingClientRect();
-        const distance = Math.abs(rect.top - 100);
-        if (distance < minDistance) {
-          minDistance = distance;
-          currentId = item.id;
-        }
-      });
-
-      setActiveId(currentId);
-    };
-
-    handleScroll();
-    scrollContainer.addEventListener('scroll', handleScroll);
-    return () => scrollContainer.removeEventListener('scroll', handleScroll);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (location.pathname === '/settings') {
+    const pathname = String(location.pathname || '').toLowerCase();
+    if (pathname === '/settings') {
       setActiveId('settings');
       return;
     }
-    if (location.pathname === '/requests' || location.pathname === '/admin/requests' || location.pathname === '/farmer/requests') {
+    if (pathname === '/requests' || pathname === '/admin/requests' || pathname === '/farmer/requests') {
       setActiveId('requests');
       return;
     }
-    if (location.pathname === '/') {
-      setActiveId((current) => (current === 'settings' ? 'dashboard' : current));
+    if (pathname === '/admin/registrations' || pathname === '/registrations') {
+      setActiveId('registrations');
+      return;
+    }
+    if (pathname === '/alerts') {
+      setActiveId('alerts');
+      return;
+    }
+    if (pathname === '/history') {
+      setActiveId('history');
+      return;
+    }
+    if (pathname === '/reports') {
+      setActiveId('reports');
+      return;
+    }
+    if (pathname === '/nodes') {
+      setActiveId('nodes');
+      return;
+    }
+    if (pathname === '/' || pathname === '/dashboard') {
+      setActiveId('dashboard');
+      return;
     }
   }, [location.pathname]);
 
-  // Fetch real nodes from API
-  useEffect(() => {
-    let mounted = true;
-    let inFlight = false;
-    const fetchNodes = async () => {
-      if (inFlight) return;
-      const token = getAuthToken();
-      if (!token) return;
-      inFlight = true;
-      try {
-        const res = await fetch(`${API_URL}/api/nodes/health-summary`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.status === 401) {
-          window.dispatchEvent(new Event('sf-auth-expired'));
-          return;
-        }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!mounted) return;
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setLiveNodes(
-          items.map((n) => ({
-            id: n.node_id || n.name || `Node ${n.id}`,
-            zone: `Zone ${n.zone_id}`,
-            status: n.is_online ? 'online' : 'offline',
-          }))
-        );
-      } catch {
-        // Non-blocking: sidebar still works without nodes
-      } finally {
-        inFlight = false;
-      }
-    };
-    fetchNodes();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchNodes();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    const interval = window.setInterval(fetchNodes, 5000);
-    return () => {
-      mounted = false;
-      document.removeEventListener('visibilitychange', onVisible);
-      window.clearInterval(interval);
-    };
-  }, []);
-
-  // Navigation: redirige vers la page correspondante
+  // JURY-FUNC: Orchestre la logique metier pour: handle nav click.
   const handleNavClick = (id) => {
-    if (id === 'settings') {
-      navigate('/settings');
-      setActiveId(id);
-      return;
-    }
     if (id === 'requests') {
       navigate(requestsPath);
       setActiveId(id);
       return;
     }
-
-    if (!SECTION_IDS.has(id)) return;
-
-    if (location.pathname !== '/') {
-      navigate('/');
-      window.setTimeout(() => {
-        const target = document.getElementById(id);
-        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
-    } else {
-      const target = document.getElementById(id);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    const item = navItems.find((entry) => entry.id === id);
+    if (!item?.path) return;
+    navigate(item.path);
     setActiveId(id);
   };
 
@@ -188,8 +132,8 @@ export default function Sidebar() {
 
         {open ? (
           <div>
-            <div style={{ fontWeight: 800, fontSize: 17, color: T.text }}>{farmName}</div>
-            <div style={{ fontSize: 10, color: T.textMuted, letterSpacing: 2, fontFamily: 'monospace' }}>IOT MONITOR</div>
+            <div style={{ fontWeight: 800, fontSize: 17, color: T.text }}>{orgName}</div>
+            <div style={{ fontSize: 10, color: T.textMuted, letterSpacing: 2, fontFamily: 'monospace' }}>{orgSubtitle}</div>
           </div>
         ) : null}
 
@@ -205,7 +149,7 @@ export default function Sidebar() {
       <nav style={{ flex: 1, padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
         {open ? <div style={{ padding: '6px 12px 8px', fontSize: 10, color: T.textMuted, letterSpacing: 2, fontFamily: 'monospace' }}>NAVIGATION</div> : null}
 
-        {NAV.map((item) => {
+        {navItems.map((item) => {
           const active = activeId === item.id;
 
           return (
@@ -238,37 +182,6 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {open ? (
-        <div style={{ padding: '14px 16px', borderTop: `1px solid ${T.border}`, flexShrink: 0 }}>
-          <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 10, letterSpacing: 2, fontFamily: 'monospace' }}>NOEUDS ESP32</div>
-          {liveNodes.length === 0 ? (
-            <div style={{ fontSize: 11, color: T.textMuted, fontStyle: 'italic' }}>Aucun noeud</div>
-          ) : (
-            liveNodes.map((node) => (
-              <div key={node.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <div
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    flexShrink: 0,
-                    background: node.status === 'online' ? '#4ADE80' : '#EF4444',
-                    boxShadow: node.status === 'online' ? '0 0 7px #4ADE8099' : 'none',
-                  }}
-                />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 12, color: T.text, fontWeight: 600 }}>{node.id}</div>
-                  <div style={{ fontSize: 10, color: T.textMuted }}>{node.zone}</div>
-                </div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: node.status === 'online' ? '#4ADE80' : '#EF4444' }}>
-                  {node.status === 'online' ? 'ON' : 'OFF'}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
-
       <div style={{ padding: '12px 10px', borderTop: `1px solid ${T.border}`, flexShrink: 0 }}>
         <div
           style={{
@@ -282,13 +195,15 @@ export default function Sidebar() {
             flexDirection: 'column',
             justifyContent: 'center',
           }}
-          title={farmName ? `Ferme: ${farmName}` : 'Ferme non renseignee'}
+          title={isAdmin ? 'Administration systeme AgroMind' : (farmName ? `Ferme: ${farmName}` : 'Ferme non renseignee')}
         >
           {open ? (
             <>
               <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>{displayName}</div>
               <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2, textTransform: 'capitalize' }}>{user?.role || 'Utilisateur'}</div>
-              {farmName ? <div style={{ fontSize: 11, color: '#A3F7B8', marginTop: 4, fontWeight: 600 }}>{farmName}</div> : null}
+              {isAdmin ? (
+                <div style={{ fontSize: 11, color: '#A3F7B8', marginTop: 4, fontWeight: 600 }}>Supervision systeme</div>
+              ) : (farmName ? <div style={{ fontSize: 11, color: '#A3F7B8', marginTop: 4, fontWeight: 600 }}>{farmName}</div> : null)}
             </>
           ) : (
             <div style={{ fontSize: 13, color: T.text, fontWeight: 600, textAlign: 'center' }}>AM</div>
@@ -316,13 +231,15 @@ export default function Sidebar() {
             justifyContent: open ? 'flex-start' : 'center',
           }}
         >
-          <span>OUT</span>
+          <span>Sortie</span>
           {open ? <span>Deconnexion</span> : null}
         </button>
       </div>
     </aside>
   );
 }
+
+
 
 
 

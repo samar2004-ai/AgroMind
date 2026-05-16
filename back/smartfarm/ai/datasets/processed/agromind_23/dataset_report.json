@@ -1,0 +1,11 @@
+{
+  "dataset_root": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\datasets\\raw\\PlantVillage",
+  "output_root": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\datasets\\processed\\agromind_23",
+  "mode": "hardlink",
+  "target_classes": 23,
+  "total_train": 24017,
+  "total_val": 6003,
+  "total_images": 30020,
+  "missing_train_classes": [],
+  "missing_val_classes": []
+}

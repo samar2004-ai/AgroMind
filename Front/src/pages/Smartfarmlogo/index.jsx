@@ -1,3 +1,9 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Smartfarmlogo\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+// JURY-FUNC: Orchestre la logique metier pour: smart farm logo.
 const SmartFarmLogo = ({ size = 40, color = '#C9A84C', style = {} }) => (
   <svg
     width={size}
@@ -18,3 +24,5 @@ const SmartFarmLogo = ({ size = 40, color = '#C9A84C', style = {} }) => (
 )
 
 export default SmartFarmLogo
+
+

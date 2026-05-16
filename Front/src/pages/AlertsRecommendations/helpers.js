@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\AlertsRecommendations\helpers.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { cleanBrokenText } from '../../utils/textClean';
 
 const DEFAULT_PARAMS = [
@@ -5,6 +10,7 @@ const DEFAULT_PARAMS = [
   { label: 'Etat', val: 'A verifier', alert: false },
 ];
 
+// JURY-FUNC: Orchestre la logique metier pour: detect priority.
 function detectPriority(type, text) {
   if (type === 'danger') return 'critique';
   if (type === 'warning') return 'attention';
@@ -12,6 +18,7 @@ function detectPriority(type, text) {
   return 'info';
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: detect action.
 function detectAction(text) {
   if (text.includes('sol trop sec') || text.includes('humidite')) {
     return {
@@ -57,6 +64,7 @@ function detectAction(text) {
   };
 }
 
+// JURY-FUNC: Transforme/formate les donnees pour: build recommendation from alert.
 export function buildRecommendationFromAlert(alert) {
   // Backend alert format (from /api/alerts/recent)
   if (alert?.action && alert?.criticality) {
@@ -70,17 +78,41 @@ export function buildRecommendationFromAlert(alert) {
     const parameter = cleanBrokenText(alert.parameter || 'parametre');
     const issue = cleanBrokenText(alert.issue || 'alerte');
 
+    // JURY-FUNC: Orchestre la logique metier pour: param label.
+    const paramLabel = (() => {
+      const p = String(parameter || '').toLowerCase();
+      if (p.includes('temperature') && p.includes('soil')) return 'Temperature du sol';
+      if (p.includes('temperature')) return 'Temperature';
+      if (p.includes('humidity') && p.includes('soil')) return 'Humidite du sol';
+      if (p.includes('humidity')) return 'Humidite de l air';
+      if (p.includes('soil ec') || p.includes('soilec') || p.includes('ec')) return 'Salinite (EC)';
+      if (p.includes('light')) return 'Lumiere';
+      if (p.includes('ppm') || p.includes('airquality')) return 'Qualite de l air';
+      return parameter || 'Parametre';
+    })();
+
+    // JURY-FUNC: Orchestre la logique metier pour: alert sentence.
+    const alertSentence = (() => {
+      const i = String(issue || '').toLowerCase();
+      if (i.includes('too high')) return `${paramLabel} au-dessus du seuil recommande.`;
+      if (i.includes('too low')) return `${paramLabel} en dessous du seuil recommande.`;
+      if (i.includes('poor quality')) return `${paramLabel} hors plage acceptable.`;
+      return `${paramLabel}: ${issue || 'valeur a verifier'}.`;
+    })();
+
     return {
       id: `rec-${alert.id}`,
       priority,
       zone,
       title: action,
       description: `${parameter} - ${issue}`,
-      alertText: issue || 'Alerte detectee',
+      alertText: alertSentence,
       recommendationText: action,
       action,
-      deadline: priority === 'critique' ? 'Maintenant' : priority === 'attention' ? 'Aujourd hui' : 'Cette semaine',
-      confidence: priority === 'critique' ? 94 : priority === 'attention' ? 86 : 78,
+      deadline: alert.urgency || (priority === 'critique' ? 'A faire maintenant' : priority === 'attention' ? "A faire aujourd'hui" : 'Surveiller'),
+      confidence: typeof alert.aiConfidence === 'number' ? Math.round(alert.aiConfidence * 100) : null,
+      valueText: alert.liveValue != null ? String(alert.liveValue) : null,
+      thresholdText: alert.liveThreshold || null,
       model: 'AI Rules Engine',
       timestamp,
       params: [
@@ -104,10 +136,12 @@ export function buildRecommendationFromAlert(alert) {
     title: detail.title,
     description: detail.description,
     action: detail.action,
-    deadline: priority === 'critique' ? 'Maintenant' : priority === 'attention' ? 'Aujourd hui' : 'Cette semaine',
-    confidence: priority === 'critique' ? 92 : priority === 'attention' ? 84 : 75,
+    deadline: priority === 'critique' ? 'A faire maintenant' : priority === 'attention' ? "A faire aujourd'hui" : 'Surveiller',
+    confidence: null,
     model: 'Rule Engine',
     timestamp: alert.time || 'Recent',
     params: detail.params,
   };
 }
+
+

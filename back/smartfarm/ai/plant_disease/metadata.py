@@ -26,6 +26,31 @@ CROP_PREFIXES: dict[str, tuple[str, ...]] = {
 
 
 CLASS_METADATA: dict[str, ClassMeta] = {
+    "Olive___Aculus_olearius": ClassMeta(
+        name_fr="Olivier - Aculus olearius",
+        name_en="Olive - Aculus olearius",
+        description_fr="Symptomes compatibles avec une attaque d'acariens sur feuille d'olivier.",
+        description_en="Symptoms compatible with mite damage on olive leaf.",
+        treatment_fr="Verifier visuellement le revers des feuilles, assainir la parcelle et appliquer un traitement anti-acariens adapte.",
+        treatment_en="Inspect leaf underside, sanitize plot and apply suitable mite-control treatment.",
+    ),
+    "Olive___Peacock_spot": ClassMeta(
+        name_fr="Olivier - Oeil de paon",
+        name_en="Olive - Peacock spot",
+        description_fr="Taches rondes sombres typiques de l'oeil de paon sur feuilles d'olivier.",
+        description_en="Dark circular lesions typical of peacock spot on olive leaves.",
+        treatment_fr="Retirer les feuilles fortement atteintes et appliquer un traitement fongique cuprique selon recommandations locales.",
+        treatment_en="Remove heavily affected leaves and apply copper-based fungicide according to local guidance.",
+    ),
+    "Olive___healthy": ClassMeta(
+        name_fr="Olivier sain",
+        name_en="Olive healthy",
+        description_fr="Feuille d'olivier saine sans symptomes majeurs.",
+        description_en="Healthy olive leaf without major symptoms.",
+        treatment_fr="Continuer la surveillance normale.",
+        treatment_en="Continue regular monitoring.",
+    ),
+
     "Apple___Apple_scab": ClassMeta(
         name_fr="Pommier - Tavelure",
         name_en="Apple - Scab",
@@ -215,4 +240,3 @@ CLASS_METADATA: dict[str, ClassMeta] = {
 
 def normalize_label_name(raw_class_name: str) -> str:
     return raw_class_name.replace("___", " - ").replace("_", " ").strip()
-

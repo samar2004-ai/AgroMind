@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Login\components.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 //  Login Shared Components 
 
 /** Leaf SVG logo  gold, used for background decoration and branding */
@@ -116,4 +121,6 @@ export const LOGIN_CSS = `
     .lp-right { width:100%!important; max-width:100%; padding:40px 28px; }
   }
 `;
+
+
 

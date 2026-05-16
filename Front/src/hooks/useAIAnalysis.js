@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\hooks\useAIAnalysis.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useCallback, useEffect, useState } from 'react';
 import { API_URL } from '../config/api';
 import { getAuthToken } from '../utils/authToken';
@@ -14,12 +19,14 @@ const ML_STATUS_STYLE = {
   CRITICAL: { color: '#F87171', label: 'Critique', icon: '' },
 };
 
+// JURY-FUNC: Recupere les donnees pour: get auth headers.
 const getAuthHeaders = (token) => (token ? { Authorization: `Bearer ${token}` } : {});
 
 /**
  * Fetches AI analysis for a specific zone.
  * Returns { analysis, loading, error, refetch }
  */
+// JURY-FUNC: Orchestre la logique metier pour: use aianalysis.
 export function useAIAnalysis(zoneId) {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -68,6 +75,7 @@ export function useAIAnalysis(zoneId) {
     setError(null);
     fetchAnalysis();
     const interval = setInterval(fetchAnalysis, 30000);
+    // JURY-FUNC: Orchestre la logique metier pour: handle config changed.
     const handleConfigChanged = () => {
       fetchAnalysis();
     };
@@ -80,5 +88,7 @@ export function useAIAnalysis(zoneId) {
 
   return { analysis, loading, error, refetch: fetchAnalysis, ML_STATUS_STYLE, CRITICALITY_ICONS };
 }
+
+
 
 

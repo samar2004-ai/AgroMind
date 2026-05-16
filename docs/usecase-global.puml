@@ -1,53 +1,76 @@
-@startuml
+﻿@startuml
 left to right direction
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-title AgroMind - Diagramme de Cas d'Utilisation Global
+title AgroMind - Diagramme Use Case Global
 
 actor "Agriculteur" as Farmer
-actor "Capteur ESP32" as ESP32
-actor "Broker MQTT" as MQTT
+actor "Administrateur" as Admin
+actor "Noeud IoT (ESP32)" as Node
+actor "Broker MQTT" as Broker
+actor "Service Meteo Externe" as Meteo
 
-rectangle "Système AgroMind" {
-  usecase "S'inscrire / Se connecter" as UC1
-  usecase "Configurer ferme et zones" as UC2
-  usecase "Ajouter / gérer noeuds" as UC3
-  usecase "Consulter dashboard temps réel" as UC4
-  usecase "Voir historique des mesures" as UC5
-  usecase "Recevoir alertes" as UC6
-  usecase "Consulter recommandations IA" as UC7
-  usecase "Générer rapport mensuel" as UC8
-  usecase "Exporter rapport PDF" as UC9
-  usecase "Gérer paramètres utilisateur" as UC10
+rectangle "Systeme AgroMind" {
+  usecase "S inscrire / Se connecter" as UC_AUTH
+  usecase "Consulter dashboard temps reel" as UC_DASHBOARD
+  usecase "Consulter etat global ferme + zones" as UC_HEALTH_VIEW
+  usecase "Consulter historique capteurs" as UC_HISTORY
+  usecase "Consulter alertes et recommandations" as UC_ALERTS_RECO
+  usecase "Scanner feuille (analyse IA)" as UC_SCAN
+  usecase "Enregistrer scan" as UC_SAVE_SCAN
+  usecase "Generer et exporter rapport" as UC_REPORT
+  usecase "Soumettre demande maintenance/modification" as UC_REQUEST
+  usecase "Gerer profil et notifications" as UC_SETTINGS
 
-  usecase "Publier mesures capteurs" as UC11
-  usecase "Ingestion MQTT -> Base de données" as UC12
-  usecase "Analyser mesures IA" as UC13
-  usecase "Déclencher alertes automatiques" as UC14
+  usecase "Valider inscriptions et comptes" as UC_ADMIN_USERS
+  usecase "Traiter demandes agriculteurs" as UC_ADMIN_REQUESTS
+  usecase "Superviser fermes/zones/noeuds" as UC_ADMIN_SUPERVISE
+  usecase "Consulter vue admin globale" as UC_ADMIN_DASHBOARD
+
+  usecase "Publier mesures capteurs" as UC_PUBLISH
+  usecase "Ingestion MQTT et stockage mesures" as UC_INGEST
+  usecase "Analyser donnees (regles + IA)" as UC_ANALYZE
+  usecase "Calculer score etat zone/ferme" as UC_SCORE
+  usecase "Generer alertes/recommandations" as UC_GENERATE_ALERTS
+  usecase "Recuperer contexte meteo" as UC_WEATHER
 }
 
-Farmer --> UC1
-Farmer --> UC2
-Farmer --> UC3
-Farmer --> UC4
-Farmer --> UC5
-Farmer --> UC6
-Farmer --> UC7
-Farmer --> UC8
-Farmer --> UC9
-Farmer --> UC10
+Farmer --> UC_AUTH
+Farmer --> UC_DASHBOARD
+Farmer --> UC_HEALTH_VIEW
+Farmer --> UC_HISTORY
+Farmer --> UC_ALERTS_RECO
+Farmer --> UC_SCAN
+Farmer --> UC_SAVE_SCAN
+Farmer --> UC_REPORT
+Farmer --> UC_REQUEST
+Farmer --> UC_SETTINGS
 
-ESP32 --> UC11
-MQTT --> UC12
+Admin --> UC_ADMIN_USERS
+Admin --> UC_ADMIN_REQUESTS
+Admin --> UC_ADMIN_SUPERVISE
+Admin --> UC_ADMIN_DASHBOARD
 
-UC11 --> UC12
-UC12 --> UC4
-UC12 --> UC5
-UC12 --> UC13
-UC13 --> UC7
-UC13 --> UC14
-UC14 --> UC6
-UC8 --> UC9
+Node --> UC_PUBLISH
+Broker --> UC_INGEST
+Meteo --> UC_WEATHER
+
+UC_PUBLISH --> UC_INGEST
+UC_INGEST --> UC_ANALYZE
+UC_ANALYZE --> UC_SCORE
+UC_ANALYZE --> UC_GENERATE_ALERTS
+UC_WEATHER --> UC_ANALYZE
+
+UC_DASHBOARD .> UC_SCORE : <<include>>
+UC_HEALTH_VIEW .> UC_SCORE : <<include>>
+UC_ALERTS_RECO .> UC_GENERATE_ALERTS : <<include>>
+UC_HISTORY .> UC_INGEST : <<include>>
+UC_SCAN .> UC_ANALYZE : <<include>>
+UC_SAVE_SCAN .> UC_SCAN : <<extend>>
+UC_REPORT .> UC_HISTORY : <<include>>
+UC_REPORT .> UC_SCORE : <<include>>
+UC_ADMIN_DASHBOARD .> UC_SCORE : <<include>>
+UC_ADMIN_DASHBOARD .> UC_GENERATE_ALERTS : <<include>>
 
 @enduml

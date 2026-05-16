@@ -210,53 +210,53 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
     temp = data.get("temperature")
     if temp is not None:
         if temp < thresholds["temperature"]["min"]:
-            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Activer le chauffage", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Reporter l'arrosage jusqu'au lever du jour et surveiller la culture.", "criticality": "high"})
         elif temp > thresholds["temperature"]["max"]:
-            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Activer la ventilation / ombrage", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Arroser tot le matin ou en fin de journee et reduire l'arrosage en pleine chaleur.", "criticality": "high"})
 
     soil_hum = data.get("soilHumidity")
     if soil_hum is not None:
         if soil_hum < thresholds["soilHumidity"]["min"]:
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too low", "action": "Irriguer 12 min puis re-mesurer", "criticality": "high"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Too low", "action": "Augmenter l'arrosage progressivement.", "criticality": "high"})
         elif soil_hum > thresholds["soilHumidity"]["max"]:
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Arreter l'irrigation et drainer", "criticality": "medium"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Suspendre l'arrosage temporairement et laisser le sol secher.", "criticality": "medium"})
 
     hum = data.get("humidity")
     if hum is not None:
         if hum < thresholds["humidity"]["min"]:
-            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Activer la brumisation", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Faire un arrosage leger en deux periodes (matin et fin de journee).", "criticality": "medium"})
         elif hum > thresholds["humidity"]["max"]:
-            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Augmenter la ventilation", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Eviter l'arrosage de nuit.", "criticality": "medium"})
 
     ppm = data.get("ppm")
     ppm_min = thresholds["ppm"].get("min")
     ppm_max = thresholds["ppm"].get("max")
     if ppm is not None:
         if ppm_min is not None and ppm < ppm_min:
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Enrichir en CO2 / reduire la ventilation", "criticality": "medium"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Refaire la mesure et verifier le capteur.", "criticality": "medium"})
         elif ppm_max is not None and ppm > ppm_max:
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Renouveler l'air immediatement", "criticality": "high"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Eloigner les sources de fumee/poussiere puis refaire la mesure.", "criticality": "high"})
 
     light = data.get("light")
     if light is not None:
         if light < thresholds["light"]["min"]:
-            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Activer l'eclairage artificiel", "criticality": "low"})
+            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Verifier l'emplacement de la culture et l'acces a la lumiere.", "criticality": "low"})
         elif light > thresholds["light"]["max"]:
-            recommendations.append({"parameter": "light", "issue": "Too high", "action": "Deployer les filets d'ombrage", "criticality": "medium"})
+            recommendations.append({"parameter": "light", "issue": "Too high", "action": "Mettre un ombrage partiel aux heures de forte chaleur.", "criticality": "medium"})
 
     ec = data.get("soilEC")
     if ec is not None:
         if ec < thresholds["soilEC"]["min"]:
-            recommendations.append({"parameter": "soilEC", "issue": "Too low", "action": "Ajouter fertilisant faible dose", "criticality": "medium"})
+            recommendations.append({"parameter": "soilEC", "issue": "Too low", "action": "Ajouter une fertilisation legere en petites doses.", "criticality": "medium"})
         elif ec > thresholds["soilEC"]["max"]:
-            recommendations.append({"parameter": "soilEC", "issue": "Too high", "action": "Rincer le sol (flushing)", "criticality": "high"})
+            recommendations.append({"parameter": "soilEC", "issue": "Too high", "action": "Reduire la fertilisation et augmenter legerement l'apport en eau.", "criticality": "high"})
 
     soil_temp = data.get("soilTemperature")
     if soil_temp is not None:
         if soil_temp < thresholds["soilTemperature"]["min"]:
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Rechauffer la zone racinaire", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Reporter l'arrosage au moment ou la temperature remonte.", "criticality": "medium"})
         elif soil_temp > thresholds["soilTemperature"]["max"]:
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Refroidir le sol / ombrage", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Faire un arrosage leger matin/soir et ajouter un ombrage partiel.", "criticality": "medium"})
 
     return recommendations
 
@@ -414,7 +414,7 @@ def detect_disease_risk(
             "disease_name": "mildiou",
             "risk_level": level,
             "symptoms": f"Humidite air elevee ({hum_air:.0f}%), temperature moderee ({temp:.1f} C), faible lumiere.",
-            "recommended_action": "Traitement preventif et ventilation de la zone.",
+            "recommended_action": "Traitement preventif et reduire l'humidite autour des plants.",
             "capteurs_impliques": ["hum_air", "temperature", "light"],
         })
 

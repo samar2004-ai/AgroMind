@@ -1,19 +1,34 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Login\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { SHARED_FORM_STYLES } from '../../utils/helpers';
 import { EyeOff, EyeOpen, LeafLogo } from './components';
 import { BG_LOGOS, FEATURES } from './constants';
 
+// JURY-FUNC: Orchestre la logique metier pour: login.
 export default function Login() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
+  useEffect(() => {
+    if (location.state?.info) {
+      setInfo(String(location.state.info));
+    }
+  }, [location.state]);
+
+  // JURY-FUNC: Orchestre la logique metier pour: handle submit.
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -26,18 +41,19 @@ export default function Login() {
     }
 
     setError('');
+    setInfo('');
     setLoading(true);
 
     try {
-      const ok = await login(safeIdentifier, safePassword);
-      if (!ok) {
+      const loginResult = await login(safeIdentifier, safePassword);
+      if (!loginResult?.success) {
         // If demo credentials were used and backend is down, offer demo mode
         if (safeIdentifier === 'demo@smartfarm.local') {
           demoLogin();
           navigate('/');
           return;
         }
-        setError('Email ou mot de passe incorrect.');
+        setError(loginResult?.message || 'Email ou mot de passe incorrect.');
         setLoading(false);
         return;
       }
@@ -186,6 +202,12 @@ export default function Login() {
               </div>
             </div>
 
+            {info && !error ? (
+              <div style={{ marginBottom: 14, color: '#A7F3D0', padding: 12, borderRadius: 12, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
+                {info}
+              </div>
+            ) : null}
+
             {error ? (
               <div style={{ marginBottom: 14, color: '#FCA5A5', padding: 12, borderRadius: 12, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.14)' }}>
                 {error}
@@ -199,6 +221,7 @@ export default function Login() {
                   className="lp-input"
                   type="email"
                   name="identifier"
+                  autoComplete="username"
                   placeholder="vous@email.com"
                   value={identifier}
                   onChange={(event) => setIdentifier(event.target.value)}
@@ -220,6 +243,7 @@ export default function Login() {
                     className="lp-input"
                     type={showPass ? 'text' : 'password'}
                     name="password"
+                    autoComplete="current-password"
                     placeholder="Votre mot de passe"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -256,5 +280,7 @@ export default function Login() {
     </div>
   );
 }
+
+
 
 

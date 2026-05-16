@@ -1,0 +1,392 @@
+{
+  "0": {
+    "class_name": "Apple___Apple_scab",
+    "name": {
+      "fr": "Pommier - Tavelure",
+      "en": "Apple - Scab"
+    },
+    "description": {
+      "fr": "Taches olive-brun sur feuilles et fruits du pommier.",
+      "en": "Olive-brown lesions on apple leaves and fruits."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles tombees. Appliquer un fongicide preventif.",
+      "en": "Remove fallen leaves. Apply preventive fungicide."
+    }
+  },
+  "1": {
+    "class_name": "Apple___Black_rot",
+    "name": {
+      "fr": "Pommier - Pourriture noire",
+      "en": "Apple - Black rot"
+    },
+    "description": {
+      "fr": "Taches noires et necroses sur feuilles/fruits.",
+      "en": "Black lesions and necrosis on leaves/fruits."
+    },
+    "treatment": {
+      "fr": "Tailler les parties infectees et traiter avec un fongicide adapte.",
+      "en": "Prune infected parts and use a suitable fungicide."
+    }
+  },
+  "2": {
+    "class_name": "Apple___Cedar_apple_rust",
+    "name": {
+      "fr": "Pommier - Rouille du cedre",
+      "en": "Apple - Cedar rust"
+    },
+    "description": {
+      "fr": "Taches orange-jaunes sur les feuilles du pommier.",
+      "en": "Orange-yellow spots on apple leaves."
+    },
+    "treatment": {
+      "fr": "Eliminer les sources proches et appliquer un traitement preventif.",
+      "en": "Remove nearby sources and apply preventive treatment."
+    }
+  },
+  "3": {
+    "class_name": "Apple___healthy",
+    "name": {
+      "fr": "Pommier sain",
+      "en": "Apple healthy"
+    },
+    "description": {
+      "fr": "Feuille saine sans symptomes majeurs.",
+      "en": "Healthy leaf with no major symptoms."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  },
+  "4": {
+    "class_name": "Grape___Black_rot",
+    "name": {
+      "fr": "Vigne - Black rot",
+      "en": "Grape - Black rot"
+    },
+    "description": {
+      "fr": "Taches brunes/noires et dessechement des feuilles.",
+      "en": "Brown/black spots and leaf drying."
+    },
+    "treatment": {
+      "fr": "Retirer les parties touchees et appliquer un traitement fongique.",
+      "en": "Remove affected parts and apply fungicide."
+    }
+  },
+  "5": {
+    "class_name": "Grape___Esca_(Black_Measles)",
+    "name": {
+      "fr": "Vigne - Esca",
+      "en": "Grape - Esca"
+    },
+    "description": {
+      "fr": "Symptomes de marbrures et necroses sur la feuille.",
+      "en": "Leaf marbling and necrosis symptoms."
+    },
+    "treatment": {
+      "fr": "Assainir la parcelle et supprimer les ceps tres atteints.",
+      "en": "Sanitize plot and remove severely infected vines."
+    }
+  },
+  "6": {
+    "class_name": "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+    "name": {
+      "fr": "Vigne - Brulure foliaire",
+      "en": "Grape - Leaf blight"
+    },
+    "description": {
+      "fr": "Taches angulaires qui evoluent vers une necrose.",
+      "en": "Angular spots progressing to necrosis."
+    },
+    "treatment": {
+      "fr": "Ameliorer l'aeration et appliquer un fongicide.",
+      "en": "Improve aeration and apply fungicide."
+    }
+  },
+  "7": {
+    "class_name": "Grape___healthy",
+    "name": {
+      "fr": "Vigne saine",
+      "en": "Grape healthy"
+    },
+    "description": {
+      "fr": "Feuille de vigne saine.",
+      "en": "Healthy grape leaf."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  },
+  "8": {
+    "class_name": "Olive___Aculus_olearius",
+    "name": {
+      "fr": "Olivier - Aculus olearius",
+      "en": "Olive - Aculus olearius"
+    },
+    "description": {
+      "fr": "Symptomes compatibles avec une attaque d'acariens sur feuille d'olivier.",
+      "en": "Symptoms compatible with mite damage on olive leaf."
+    },
+    "treatment": {
+      "fr": "Verifier visuellement le revers des feuilles, assainir la parcelle et appliquer un traitement anti-acariens adapte.",
+      "en": "Inspect leaf underside, sanitize plot and apply suitable mite-control treatment."
+    }
+  },
+  "9": {
+    "class_name": "Olive___Peacock_spot",
+    "name": {
+      "fr": "Olivier - Oeil de paon",
+      "en": "Olive - Peacock spot"
+    },
+    "description": {
+      "fr": "Taches rondes sombres typiques de l'oeil de paon sur feuilles d'olivier.",
+      "en": "Dark circular lesions typical of peacock spot on olive leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles fortement atteintes et appliquer un traitement fongique cuprique selon recommandations locales.",
+      "en": "Remove heavily affected leaves and apply copper-based fungicide according to local guidance."
+    }
+  },
+  "10": {
+    "class_name": "Olive___healthy",
+    "name": {
+      "fr": "Olivier sain",
+      "en": "Olive healthy"
+    },
+    "description": {
+      "fr": "Feuille d'olivier saine sans symptomes majeurs.",
+      "en": "Healthy olive leaf without major symptoms."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  },
+  "11": {
+    "class_name": "Pepper,_bell___Bacterial_spot",
+    "name": {
+      "fr": "Poivron - Tache bacterienne",
+      "en": "Pepper - Bacterial spot"
+    },
+    "description": {
+      "fr": "Petites taches foncees sur feuilles de poivron.",
+      "en": "Small dark lesions on pepper leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles atteintes et utiliser un traitement cuivre.",
+      "en": "Remove affected leaves and use copper-based treatment."
+    }
+  },
+  "12": {
+    "class_name": "Pepper,_bell___healthy",
+    "name": {
+      "fr": "Poivron sain",
+      "en": "Pepper healthy"
+    },
+    "description": {
+      "fr": "Feuille de poivron sans symptomes majeurs.",
+      "en": "Healthy pepper leaf without major symptoms."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  },
+  "13": {
+    "class_name": "Potato___Early_blight",
+    "name": {
+      "fr": "Pomme de terre - Mildiou precoce",
+      "en": "Potato - Early blight"
+    },
+    "description": {
+      "fr": "Taches concentriques brunes sur feuilles.",
+      "en": "Brown concentric lesions on leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles atteintes et appliquer un fongicide.",
+      "en": "Remove infected leaves and apply fungicide."
+    }
+  },
+  "14": {
+    "class_name": "Potato___Late_blight",
+    "name": {
+      "fr": "Pomme de terre - Mildiou tardif",
+      "en": "Potato - Late blight"
+    },
+    "description": {
+      "fr": "Taches humides evoluant rapidement.",
+      "en": "Water-soaked lesions that spread quickly."
+    },
+    "treatment": {
+      "fr": "Intervenir rapidement avec un traitement adapte.",
+      "en": "Apply suitable treatment quickly."
+    }
+  },
+  "15": {
+    "class_name": "Potato___healthy",
+    "name": {
+      "fr": "Pomme de terre saine",
+      "en": "Potato healthy"
+    },
+    "description": {
+      "fr": "Feuille saine sans symptomes.",
+      "en": "Healthy leaf without symptoms."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  },
+  "16": {
+    "class_name": "Tomato___Bacterial_spot",
+    "name": {
+      "fr": "Tomate - Tache bacterienne",
+      "en": "Tomato - Bacterial spot"
+    },
+    "description": {
+      "fr": "Petites taches sombres sur feuille de tomate.",
+      "en": "Small dark spots on tomato leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles atteintes et traiter preventivement.",
+      "en": "Remove infected leaves and apply preventive treatment."
+    }
+  },
+  "17": {
+    "class_name": "Tomato___Early_blight",
+    "name": {
+      "fr": "Tomate - Mildiou precoce",
+      "en": "Tomato - Early blight"
+    },
+    "description": {
+      "fr": "Taches cibles sur feuilles plus agees.",
+      "en": "Target-like spots on older leaves."
+    },
+    "treatment": {
+      "fr": "Supprimer les feuilles infectees et traiter avec un fongicide.",
+      "en": "Remove infected leaves and apply fungicide."
+    }
+  },
+  "18": {
+    "class_name": "Tomato___Late_blight",
+    "name": {
+      "fr": "Tomate - Mildiou tardif",
+      "en": "Tomato - Late blight"
+    },
+    "description": {
+      "fr": "Taches foncees humides a progression rapide.",
+      "en": "Dark wet lesions with rapid spread."
+    },
+    "treatment": {
+      "fr": "Traitement rapide et retrait des plants fortement touches.",
+      "en": "Fast treatment and remove highly infected plants."
+    }
+  },
+  "19": {
+    "class_name": "Tomato___Leaf_Mold",
+    "name": {
+      "fr": "Tomate - Moisissure des feuilles",
+      "en": "Tomato - Leaf mold"
+    },
+    "description": {
+      "fr": "Moisissure sur face inferieure et jaunissement.",
+      "en": "Leaf mold with yellowing symptoms."
+    },
+    "treatment": {
+      "fr": "Reduire humidite et ameliorer ventilation.",
+      "en": "Reduce humidity and improve airflow."
+    }
+  },
+  "20": {
+    "class_name": "Tomato___Septoria_leaf_spot",
+    "name": {
+      "fr": "Tomate - Septoriose",
+      "en": "Tomato - Septoria leaf spot"
+    },
+    "description": {
+      "fr": "Nombreuses petites taches brunes circulaires.",
+      "en": "Many small circular brown lesions."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles basses et traiter au besoin.",
+      "en": "Remove lower leaves and apply treatment if needed."
+    }
+  },
+  "21": {
+    "class_name": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "name": {
+      "fr": "Tomate - Acariens",
+      "en": "Tomato - Spider mites"
+    },
+    "description": {
+      "fr": "Points jaunes et affaiblissement de la feuille.",
+      "en": "Yellow stippling and stressed leaf tissue."
+    },
+    "treatment": {
+      "fr": "Ameliorer humidite locale et appliquer traitement anti-acariens.",
+      "en": "Improve local humidity and apply mite control treatment."
+    }
+  },
+  "22": {
+    "class_name": "Tomato___Target_Spot",
+    "name": {
+      "fr": "Tomate - Tache cible",
+      "en": "Tomato - Target spot"
+    },
+    "description": {
+      "fr": "Taches avec anneaux concentriques sur feuilles.",
+      "en": "Lesions with concentric rings on leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles atteintes et traiter rapidement.",
+      "en": "Remove affected leaves and treat quickly."
+    }
+  },
+  "23": {
+    "class_name": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "name": {
+      "fr": "Tomate - Virus enroulement jaune",
+      "en": "Tomato - Yellow leaf curl virus"
+    },
+    "description": {
+      "fr": "Feuilles jaunes, enroulees et croissance reduite.",
+      "en": "Yellow curled leaves and reduced growth."
+    },
+    "treatment": {
+      "fr": "Controler insectes vecteurs et isoler les plants touches.",
+      "en": "Control vector insects and isolate infected plants."
+    }
+  },
+  "24": {
+    "class_name": "Tomato___Tomato_mosaic_virus",
+    "name": {
+      "fr": "Tomate - Virus mosaique",
+      "en": "Tomato - Mosaic virus"
+    },
+    "description": {
+      "fr": "Motifs mosaiques clairs/fonces sur les feuilles.",
+      "en": "Light/dark mosaic patterns on leaves."
+    },
+    "treatment": {
+      "fr": "Retirer les plants atteints et desinfecter les outils.",
+      "en": "Remove infected plants and disinfect tools."
+    }
+  },
+  "25": {
+    "class_name": "Tomato___healthy",
+    "name": {
+      "fr": "Tomate saine",
+      "en": "Tomato healthy"
+    },
+    "description": {
+      "fr": "Feuille de tomate saine.",
+      "en": "Healthy tomato leaf."
+    },
+    "treatment": {
+      "fr": "Continuer la surveillance normale.",
+      "en": "Continue regular monitoring."
+    }
+  }
+}

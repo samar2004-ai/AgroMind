@@ -1,8 +1,10 @@
 import logging
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
 from app.config import settings
@@ -11,13 +13,17 @@ from app.database import Base, engine
 # Import models so SQLAlchemy metadata includes all model classes before create_all
 import app.models  # ensures all models (including Alert) are registered
 
-from app.routers import auth, farms, measurements, nodes, zones, alerts, recommendations, requests
+from app.routers import auth, farms, measurements, nodes, zones, alerts, recommendations, requests, disease_scans
 from app.services.mqtt_service import start_mqtt_client, stop_mqtt_client
 from app.services.node_health_service import start_node_health_monitor, stop_node_health_monitor
+from app.services.plant_disease_service import PlantDiseaseService
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Smart Farm API")
+BASE_DIR = Path(__file__).resolve().parent
+UPLOADS_DIR = BASE_DIR / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,6 +42,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
+
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(farms.router, prefix="/api/farms", tags=["Farms"])
 app.include_router(zones.router, prefix="/api/zones", tags=["Zones"])
@@ -44,6 +52,7 @@ app.include_router(measurements.router, prefix="/api/measurements", tags=["Measu
 app.include_router(alerts.router)
 app.include_router(recommendations.router)
 app.include_router(recommendations.reports_router)
+app.include_router(disease_scans.router)
 app.include_router(requests.router)
 app.include_router(requests.admin_router)
 
@@ -93,6 +102,23 @@ def _ensure_schema_migrations():
             for sql in farm_migrations:
                 conn.execute(text(sql))
 
+    if "users" in tables:
+        user_cols = {c["name"] for c in inspector.get_columns("users")}
+        user_migrations = []
+        if "account_status" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN account_status VARCHAR(50) DEFAULT 'active'")
+        if "approved_at" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN approved_at TIMESTAMP NULL")
+        if "installation_completed_at" not in user_cols:
+            user_migrations.append("ALTER TABLE users ADD COLUMN installation_completed_at TIMESTAMP NULL")
+
+        with engine.begin() as conn:
+            for sql in user_migrations:
+                conn.execute(text(sql))
+            conn.execute(
+                text("UPDATE users SET account_status = 'active' WHERE account_status IS NULL OR account_status = ''")
+            )
+
     # farm_change_logs table is created by SQLAlchemy metadata if missing.
     # Ensure add-only compatibility on existing tables is handled above.
 
@@ -107,6 +133,14 @@ def startup_event():
     except Exception as exc:
         # Keep API process alive so operators can start DB container then retry requests.
         logger.error("Database initialization failed at startup: %s", exc, exc_info=True)
+
+    if settings.plant_disease_preload_on_startup:
+        try:
+            PlantDiseaseService._load_once()
+            logger.info("Plant disease model preloaded at startup")
+        except Exception as exc:
+            logger.warning("Plant disease preload skipped: %s", exc)
+
     mqtt_client_instance = start_mqtt_client()
     node_health_monitor_thread = start_node_health_monitor()
 

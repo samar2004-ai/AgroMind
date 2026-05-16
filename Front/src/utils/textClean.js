@@ -1,3 +1,9 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\utils\textClean.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+// JURY-FUNC: Orchestre la logique metier pour: clean broken text.
 export function cleanBrokenText(value) {
   if (value === null || value === undefined) return '';
 
@@ -5,28 +11,28 @@ export function cleanBrokenText(value) {
 
   // Common mojibake fragments seen in FR/AR mixed content.
   const replacements = [
-    ['Ã©', 'e'],
-    ['Ã¨', 'e'],
-    ['Ãª', 'e'],
-    ['Ã«', 'e'],
-    ['Ã ', 'a'],
-    ['Ã¢', 'a'],
-    ['Ã®', 'i'],
-    ['Ã¯', 'i'],
-    ['Ã´', 'o'],
-    ['Ã¶', 'o'],
-    ['Ã¹', 'u'],
-    ['Ã»', 'u'],
-    ['Ã¼', 'u'],
-    ['Ã§', 'c'],
-    ['â€™', "'"],
-    ['â€˜', "'"],
-    ['â€œ', '"'],
-    ['â€\u009d', '"'],
-    ['â€“', '-'],
-    ['â€”', '-'],
-    ['Â', ''],
-    ['�', ''],
+    ['ÃƒÂ©', 'e'],
+    ['ÃƒÂ¨', 'e'],
+    ['ÃƒÂª', 'e'],
+    ['ÃƒÂ«', 'e'],
+    ['Ãƒ ', 'a'],
+    ['ÃƒÂ¢', 'a'],
+    ['ÃƒÂ®', 'i'],
+    ['ÃƒÂ¯', 'i'],
+    ['ÃƒÂ´', 'o'],
+    ['ÃƒÂ¶', 'o'],
+    ['ÃƒÂ¹', 'u'],
+    ['ÃƒÂ»', 'u'],
+    ['ÃƒÂ¼', 'u'],
+    ['ÃƒÂ§', 'c'],
+    ['Ã¢â‚¬â„¢', "'"],
+    ['Ã¢â‚¬Ëœ', "'"],
+    ['Ã¢â‚¬Å“', '"'],
+    ['Ã¢â‚¬\u009d', '"'],
+    ['Ã¢â‚¬â€œ', '-'],
+    ['Ã¢â‚¬â€', '-'],
+    ['Ã‚', ''],
+    ['ï¿½', ''],
   ];
 
   for (const [bad, good] of replacements) {
@@ -37,3 +43,5 @@ export function cleanBrokenText(value) {
 }
 
 export default cleanBrokenText;
+
+

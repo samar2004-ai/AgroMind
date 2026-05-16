@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/train_models.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 """
 prepare_training_data.py - AgroMind
 Genere un dataset synthetique equilibre (~1000 NORMAL / ~1000 WARNING / ~1000 CRITICAL)
@@ -15,9 +20,9 @@ except ImportError:
     from ai_rules import compute_health_score, evaluate_rules
 
 
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Scenarios - plages calibrees pour equilibre
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 SCENARIOS = {
     # Tout dans les seuils sains -> 0 violations -> NORMAL
@@ -32,10 +37,10 @@ SCENARIOS = {
     },
     # Legerement hors seuils sur 1-2 parametres -> WARNING
     "warning_leger": {
-        "temperature":   (30.5, 33.0),   # juste au-dessus du max tomate (30°)
+        "temperature":   (30.5, 33.0),   # juste au-dessus du max tomate (30Â°)
         "humidity":      (38.0, 45.0),   # juste sous le min
-        "soilHumidity":  (28.0, 35.0),   # léger manque
-        "soilEC":        (2.3,  2.8),    # légèrement élevé
+        "soilHumidity":  (28.0, 35.0),   # lÃ©ger manque
+        "soilEC":        (2.3,  2.8),    # lÃ©gÃ¨rement Ã©levÃ©
         "light":         (70000.0, 82000.0),
         "ppm":           (750.0, 1000.0),
         "target": "WARNING",
@@ -91,14 +96,16 @@ SOILS    = ["argileux", "limoneux", "sableux"]
 TARGET_PER_CLASS = 1000   # lignes voulues par classe finale
 
 
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Helpers
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+# JURY-FUNC: Orchestre la logique metier pour: r.
 def _r(a: float, b: float) -> float:
     return round(random.uniform(a, b), 2)
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: build sample.
 def _build_sample(scenario_cfg: dict) -> dict:
     temp = _r(*scenario_cfg["temperature"])
     return {
@@ -112,10 +119,11 @@ def _build_sample(scenario_cfg: dict) -> dict:
     }
 
 
+# JURY-FUNC: Orchestre la logique metier pour: ml hint.
 def _ml_hint(target_status: str) -> dict:
     """
-    Fournit un hint ML cohérent avec le label cible pour que
-    compute_health_score() ne contredise pas le scénario.
+    Fournit un hint ML cohÃ©rent avec le label cible pour que
+    compute_health_score() ne contredise pas le scÃ©nario.
     """
     if target_status == "NORMAL":
         return {"ml_status": "NORMAL",    "anomaly_detected": False}
@@ -124,10 +132,11 @@ def _ml_hint(target_status: str) -> dict:
     return     {"ml_status": "CRITICAL",  "anomaly_detected": True}
 
 
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Generation par scenario avec verification label
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+# JURY-FUNC: Orchestre la logique metier pour: generate for scenario.
 def _generate_for_scenario(name: str, cfg: dict, count: int) -> list[dict]:
     rows = []
     target = cfg["target"]
@@ -169,10 +178,11 @@ def _generate_for_scenario(name: str, cfg: dict, count: int) -> list[dict]:
     return rows
 
 
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Equilibrage final par classe
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+# JURY-FUNC: Orchestre la logique metier pour: balance.
 def _balance(df: pd.DataFrame, target_per_class: int) -> pd.DataFrame:
     """
     Sur-echantillonne les classes minoritaires par duplication aleatoire
@@ -192,11 +202,11 @@ def _balance(df: pd.DataFrame, target_per_class: int) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True).sample(frac=1, random_state=42)
 
 
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Repartition des lignes par scenario
-# ──────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-# On génère plus que nécessaire puis on équilibre
+# On gÃ©nÃ¨re plus que nÃ©cessaire puis on Ã©quilibre
 SCENARIO_COUNTS = {
     "normal_pur":       700,
     "warning_leger":    600,
@@ -207,6 +217,7 @@ SCENARIO_COUNTS = {
 }
 
 
+# JURY-FUNC: Orchestre la logique metier pour: generate dataset.
 def generate_dataset() -> pd.DataFrame:
     all_rows = []
     for name, cfg in SCENARIOS.items():
@@ -218,7 +229,8 @@ def generate_dataset() -> pd.DataFrame:
 
     df = pd.DataFrame(all_rows)
 
-    print("\nDistribution avant equilibrage:")
+    print("
+Distribution avant equilibrage:")
     print(df["health_status"].value_counts().to_string())
 
     df = _balance(df, TARGET_PER_CLASS)
@@ -226,9 +238,11 @@ def generate_dataset() -> pd.DataFrame:
     return df
 
 
+# JURY-FUNC: Orchestre la logique metier pour: main.
 def main():
     random.seed(42)
-    print("=== AgroMind - Generation dataset synthetique ===\n")
+    print("=== AgroMind - Generation dataset synthetique ===
+")
 
     df = generate_dataset()
 
@@ -238,14 +252,20 @@ def main():
     df.to_csv(output_file, index=False)
 
     stats = df["health_status"].value_counts()
-    print(f"\nDataset sauvegarde: {output_file}")
+    print(f"
+Dataset sauvegarde: {output_file}")
     print(f"Total lignes: {len(df)}")
-    print("\nDistribution finale health_status:")
+    print("
+Distribution finale health_status:")
     print(f"  NORMAL:   {int(stats.get('NORMAL', 0))}")
     print(f"  WARNING:  {int(stats.get('WARNING', 0))}")
     print(f"  CRITICAL: {int(stats.get('CRITICAL', 0))}")
-    print("\n[OK] Pret pour train_models.py")
+    print("
+[OK] Pret pour train_models.py")
 
 
 if __name__ == "__main__":
     main()
+
+
+

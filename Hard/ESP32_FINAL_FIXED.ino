@@ -1,4 +1,4 @@
-#include <WiFi.h>
+﻿#include <WiFi.h>
 #include <PubSubClient.h>
 #include <ModbusMaster.h>
 #include <Wire.h>
@@ -8,18 +8,18 @@
 #include <ctime>
 #include <time.h>
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CONFIGURATION WiFi + MQTT
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 const char* ssid = "TOPNET_80D0";
 const char* password = "7r97fju3ik";
 const char* mqtt_server = "192.168.1.11";
 const int mqtt_port = 1883;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CONFIGURATION RS485 (Modbus)
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 #define DE_PIN 18
 #define RE_PIN 19
@@ -28,9 +28,9 @@ const int mqtt_port = 1883;
 
 ModbusMaster node;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CONFIGURATION CAPTEURS LOCAUX
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 #define DHTPIN    14
 #define DHTTYPE   DHT22
@@ -39,21 +39,22 @@ DHT dht(DHTPIN, DHTTYPE);
 #define MQ135PIN  34
 BH1750 lightMeter;
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CLIENTS WiFi + MQTT
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 WiFiClient espClient;
 PubSubClient client(espClient);
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // VARIABLES GLOBALES
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-String clientID = "";  // Device ID unique
-String baseTopic = "";  // smartfarm/{clientID}
+const char* DEVICE_ID = "ESP32-GreenHouse-01";
+String clientID = DEVICE_ID;  // Device ID unique (stable)
+String baseTopic = "smartfarm/" + String(DEVICE_ID);  // smartfarm/{clientID}
 
-// Données des capteurs
+// DonnÃ©es des capteurs
 float soilHum = 0, soilTemp = 0, ec = 0;
 float airTemp = 0, airHum = 0;
 float airPPM = 0;
@@ -68,9 +69,9 @@ const unsigned long SENSOR_READ_INTERVAL = 2000;      // 2 secondes
 const unsigned long MQTT_PUBLISH_INTERVAL = 10000;    // 10 secondes
 const unsigned long MQTT_RECONNECT_INTERVAL = 5000;   // 5 secondes
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // FONCTIONS RS485
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void preTransmission() {
   digitalWrite(DE_PIN, HIGH);
@@ -82,31 +83,31 @@ void postTransmission() {
   digitalWrite(RE_PIN, LOW);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // FONCTION: Convertir MQ135 en PPM
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 float mq135ToPPM(int raw) {
   float voltage = raw * (3.3f / 4095.0f);
-  if (voltage <= 0) return 400;  // Valeur par défaut
+  if (voltage <= 0) return 400;  // Valeur par dÃ©faut
   
   float ppm = 116.6f * pow((voltage / 3.3f), -2.77f);
   
-  // Limiter les valeurs à une plage raisonnable
+  // Limiter les valeurs Ã  une plage raisonnable
   if (ppm > 5000) ppm = 5000;
   if (ppm < 300) ppm = 400;
   
   return ppm;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // FONCTION: Lire les capteurs
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void readAllSensors() {
-  Serial.println("══════════════════════════════════════");
-  Serial.println("📊 LECTURE DES CAPTEURS");
-  Serial.println("══════════════════════════════════════");
+  Serial.println("â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•");
+  Serial.println("ðŸ“Š LECTURE DES CAPTEURS");
+  Serial.println("â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•");
   
   // 1. RS485 - CAPTEUR SOL
   uint8_t result = node.readHoldingRegisters(0x0000, 3);
@@ -116,17 +117,17 @@ void readAllSensors() {
     soilTemp = node.getResponseBuffer(1) / 10.0;
     ec       = node.getResponseBuffer(2);
     
-    Serial.print("🌱 Sol Humidité: ");
+    Serial.print("ðŸŒ± Sol HumiditÃ©: ");
     Serial.print(soilHum);
     Serial.println(" %");
-    Serial.print("🌡️ Sol Temp: ");
+    Serial.print("ðŸŒ¡ï¸ Sol Temp: ");
     Serial.print(soilTemp);
-    Serial.println(" °C");
-    Serial.print("⚡ Sol EC: ");
+    Serial.println(" Â°C");
+    Serial.print("âš¡ Sol EC: ");
     Serial.println(ec);
     
   } else {
-    Serial.print("⚠️ RS485 Erreur: 0x");
+    Serial.print("âš ï¸ RS485 Erreur: 0x");
     Serial.println(result, HEX);
     soilHum = -1;
     soilTemp = -1;
@@ -138,49 +139,49 @@ void readAllSensors() {
   float t = dht.readTemperature();
   
   if (isnan(t) || isnan(h)) {
-    Serial.println("❌ DHT22 Erreur");
+    Serial.println("âŒ DHT22 Erreur");
     airTemp = -1;
     airHum = -1;
   } else {
     airTemp = t;
     airHum = h;
     
-    Serial.print("🌡️ Air Temp: ");
+    Serial.print("ðŸŒ¡ï¸ Air Temp: ");
     Serial.print(airTemp);
-    Serial.println(" °C");
-    Serial.print("💧 Air Humidité: ");
+    Serial.println(" Â°C");
+    Serial.print("ðŸ’§ Air HumiditÃ©: ");
     Serial.print(airHum);
     Serial.println(" %");
   }
   
-  // 3. MQ135 - QUALITÉ AIR
+  // 3. MQ135 - QUALITÃ‰ AIR
   int raw = analogRead(MQ135PIN);
   airPPM = mq135ToPPM(raw);
   
-  Serial.print("🌫️ Air PPM: ");
+  Serial.print("ðŸŒ«ï¸ Air PPM: ");
   Serial.print(airPPM);
   Serial.println(" ppm");
   
-  // 4. BH1750 - LUMIÈRE
+  // 4. BH1750 - LUMIÃˆRE
   lux = lightMeter.readLightLevel();
   
-  Serial.print("🌞 Lumière: ");
+  Serial.print("ðŸŒž LumiÃ¨re: ");
   Serial.print(lux);
   Serial.println(" lux");
   
-  Serial.println("══════════════════════════════════════\n");
+  Serial.println("â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n");
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// FONCTION: Publier les données JSON (NOUVEAU FORMAT)
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// FONCTION: Publier les donnÃ©es JSON (NOUVEAU FORMAT)
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void publishSensorData() {
   if (!client.connected()) {
     return;
   }
   
-  // Créer JSON
+  // CrÃ©er JSON
   StaticJsonDocument<512> doc;
   
   doc["device"]["id"] = clientID;
@@ -192,7 +193,7 @@ void publishSensorData() {
   
   doc["air"]["temperature"] = airTemp;
   doc["air"]["humidity"] = airHum;
-  doc["air"]["ppm"] = airPPM;
+  doc["air"]["co2_ppm"] = airPPM;
   
   doc["light"]["lux"] = lux;
   
@@ -207,18 +208,18 @@ void publishSensorData() {
   serializeJson(doc, buffer);
   
   String topic = baseTopic + "/sensors";
-  client.publish(topic.c_str(), buffer);
+  bool ok = client.publish(topic.c_str(), buffer);
   
-  Serial.println("✅ Données publiées via MQTT");
+  Serial.println(ok ? "✅ Données publiées via MQTT" : "❌ Publish MQTT FAILED");
   Serial.print("   Topic: ");
   Serial.println(topic);
   Serial.print("   Payload: ");
   Serial.println(buffer);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CALLBACK MQTT
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void callback(char* topic, byte* payload, unsigned int length) {
   String message = "";
@@ -226,7 +227,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
     message += (char)payload[i];
   }
   
-  Serial.print("📨 Message reçu: [");
+  Serial.print("ðŸ“¨ Message reÃ§u: [");
   Serial.print(topic);
   Serial.print("]: ");
   Serial.println(message);
@@ -235,15 +236,15 @@ void callback(char* topic, byte* payload, unsigned int length) {
   String topicCommand = baseTopic + "/command";
   if (String(topic) == topicCommand) {
     if (message == "RESET") {
-      Serial.println("🔄 RESET du système");
+      Serial.println("ðŸ”„ RESET du systÃ¨me");
       ESP.restart();
     }
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // FONCTION: Reconnecter MQTT
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void reconnectMQTT() {
   if (millis() - lastMQTTReconnect < MQTT_RECONNECT_INTERVAL) {
@@ -253,10 +254,10 @@ void reconnectMQTT() {
   lastMQTTReconnect = millis();
   
   if (!client.connected()) {
-    Serial.print("🔗 Tentative MQTT... ");
+    Serial.print("ðŸ”— Tentative MQTT... ");
     
     if (client.connect(clientID.c_str())) {
-      Serial.println("✅ MQTT Connecté!");
+      Serial.println("âœ… MQTT ConnectÃ©!");
       
       // S'abonner aux commandes
       String topicCommand = baseTopic + "/command";
@@ -267,24 +268,24 @@ void reconnectMQTT() {
       client.publish(topicStatus.c_str(), "ONLINE");
       
     } else {
-      Serial.print("❌ Erreur: ");
+      Serial.print("âŒ Erreur: ");
       Serial.println(client.state());
     }
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // SETUP
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void setup() {
   Serial.begin(115200);
   delay(2000);
   
-  Serial.println("\n\n╔════════════════════════════════════════╗");
-  Serial.println("║  🌿 SYSTÈME SERRE - VERSION FINALE     ║");
-  Serial.println("║  WiFi + MQTT + JSON Format             ║");
-  Serial.println("╚════════════════════════════════════════╝\n");
+  Serial.println("\n\nâ•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—");
+  Serial.println("â•‘  ðŸŒ¿ SYSTÃˆME SERRE - VERSION FINALE     â•‘");
+  Serial.println("â•‘  WiFi + MQTT + JSON Format             â•‘");
+  Serial.println("â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n");
   
   // 1. RS485
   Serial.println("Initialisation RS485...");
@@ -298,30 +299,30 @@ void setup() {
   node.preTransmission(preTransmission);
   node.postTransmission(postTransmission);
   
-  Serial.println("✅ RS485 prêt\n");
+  Serial.println("âœ… RS485 prÃªt\n");
   
   // 2. DHT22
   Serial.println("Initialisation DHT22...");
   dht.begin();
-  Serial.println("✅ DHT22 prêt\n");
+  Serial.println("âœ… DHT22 prÃªt\n");
   
   // 3. BH1750
   Serial.println("Initialisation BH1750...");
   Wire.begin(21, 22);
   
   if (lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE)) {
-    Serial.println("✅ BH1750 prêt\n");
+    Serial.println("âœ… BH1750 prÃªt\n");
   } else {
-    Serial.println("❌ BH1750 Erreur!\n");
+    Serial.println("âŒ BH1750 Erreur!\n");
   }
   
   // 4. MQ135
   Serial.println("Initialisation MQ135...");
   pinMode(MQ135PIN, INPUT);
-  Serial.println("✅ MQ135 prêt");
-  Serial.println("⏳ Chauffe MQ135 (5 secondes)...");
+  Serial.println("âœ… MQ135 prÃªt");
+  Serial.println("â³ Chauffe MQ135 (5 secondes)...");
   delay(5000);
-  Serial.println("✅ MQ135 prêt\n");
+  Serial.println("âœ… MQ135 prÃªt\n");
   
   // 5. WiFi
   Serial.println("Connexion WiFi...");
@@ -338,11 +339,11 @@ void setup() {
   }
   
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n✅ WiFi Connecté!");
+    Serial.println("\nâœ… WiFi ConnectÃ©!");
     Serial.print("IP: ");
     Serial.println(WiFi.localIP());
   } else {
-    Serial.println("\n❌ WiFi Échoué!");
+    Serial.println("\nâŒ WiFi Ã‰chouÃ©!");
   }
   Serial.println();
   
@@ -359,11 +360,11 @@ void setup() {
     ntp_attempts++;
   }
   
-  Serial.println("\n⏰ NTP synchronisé!");
+  Serial.println("\nâ° NTP synchronisÃ©!");
   Serial.println();
   
   // 7. MQTT
-  clientID = "ESP32-GREENHOUSE-" + String(random(10000, 99999));
+  clientID = DEVICE_ID;
   baseTopic = "smartfarm/" + clientID;
   
   Serial.print("Device ID: ");
@@ -375,10 +376,13 @@ void setup() {
   Serial.println("Connexion MQTT...");
   client.setServer(mqtt_server, mqtt_port);
   client.setCallback(callback);
+  client.setKeepAlive(60);
+  client.setSocketTimeout(10);
+  client.setBufferSize(512);
   
   for (int i = 0; i < 5; i++) {
     if (client.connect(clientID.c_str())) {
-      Serial.println("✅ MQTT Connecté!");
+      Serial.println("âœ… MQTT ConnectÃ©!");
       
       String topicCommand = baseTopic + "/command";
       client.subscribe(topicCommand.c_str());
@@ -392,20 +396,20 @@ void setup() {
     }
   }
   
-  Serial.println("\n╔════════════════════════════════════════╗");
-  Serial.println("║  ✅ SYSTÈME PRÊT!                      ║");
-  Serial.println("╚════════════════════════════════════════╝\n");
+  Serial.println("\nâ•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—");
+  Serial.println("â•‘  âœ… SYSTÃˆME PRÃŠT!                      â•‘");
+  Serial.println("â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n");
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // LOOP
-// ═══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
 void loop() {
   
   // Maintenir connexions
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("⚠️ WiFi perdu!");
+    Serial.println("âš ï¸ WiFi perdu!");
     WiFi.reconnect();
   }
   
@@ -421,7 +425,7 @@ void loop() {
     readAllSensors();
   }
   
-  // Publier données
+  // Publier donnÃ©es
   if (millis() - lastMQTTPublish > MQTT_PUBLISH_INTERVAL) {
     lastMQTTPublish = millis();
     publishSensorData();
@@ -429,3 +433,5 @@ void loop() {
   
   delay(100);
 }
+
+

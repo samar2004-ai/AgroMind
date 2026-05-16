@@ -1,3 +1,8 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\screens\Login.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +12,7 @@ import { COLORS } from '../utils/constants';
 
 const { width } = Dimensions.get('window');
 
+// JURY-FUNC: Orchestre la logique metier pour: input field.
 const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, onToggle, isPassword }) => (
   <View className="mb-5">
     <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">{label}</Text>
@@ -29,6 +35,7 @@ const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, 
   </View>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: login.
 export default function Login({ onGoToSignup }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +44,7 @@ export default function Login({ onGoToSignup }) {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle login.
   const handleLogin = async () => {
     if (!identifier || !password) {
       setError('Veuillez remplir tous les champs.');
@@ -75,7 +83,7 @@ export default function Login({ onGoToSignup }) {
               <Leaf size={48} color={COLORS.gold} />
             </View>
             <Text className="text-smartGold text-4xl font-black uppercase tracking-tighter">AgroMind</Text>
-            <Text className="text-smartTextSub text-[10px] tracking-[6px] uppercase mt-2 opacity-60">Smart IOT Monitor</Text>
+            <Text className="text-smartTextSub text-[10px] tracking-[6px] uppercase mt-2 opacity-60">Surveillance intelligente</Text>
           </View>
 
           <View className="bg-smartCard/40 p-8 rounded-[48px] border border-smartCardBorder shadow-2xl">
@@ -122,10 +130,12 @@ export default function Login({ onGoToSignup }) {
           </View>
 
           <View className="items-center mt-auto py-6">
-            <Text className="text-smartTextMuted text-[10px] uppercase tracking-[3px] opacity-40">AgroMind v1.0 | Premium Edition</Text>
+            <Text className="text-smartTextMuted text-[10px] uppercase tracking-[3px] opacity-40">AgroMind v1.0 | Edition professionnelle</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+

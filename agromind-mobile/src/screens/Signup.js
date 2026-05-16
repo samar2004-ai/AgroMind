@@ -1,29 +1,44 @@
-import React, { useState } from 'react';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\screens\Signup.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/api';
 import * as Location from 'expo-location';
-import { Leaf, ArrowRight, ArrowLeft, CheckCircle2, LocateFixed } from 'lucide-react-native';
+import { Leaf, ArrowRight, ArrowLeft, CheckCircle2, LocateFixed, Eye, EyeOff } from 'lucide-react-native';
 import { COLORS } from '../utils/constants';
-import { SOIL_TYPES, SOIL_CROPS, CROPS_LIST } from '../utils/signupConstants';
+import { SOIL_TYPES } from '../utils/signupConstants';
 
-const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType }) => (
+// JURY-FUNC: Orchestre la logique metier pour: input field.
+const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, isPassword, onToggleVisibility }) => (
   <View className="mb-4">
     <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">
       {label}
     </Text>
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor="#5A8070"
-      secureTextEntry={secureTextEntry}
-      keyboardType={keyboardType}
-      className="bg-smartCard/50 border border-smartCardBorder text-smartText px-4 py-3 rounded-2xl text-base font-medium"
-    />
+    <View className="bg-smartCard/50 border border-smartCardBorder rounded-2xl px-4 py-3 flex-row items-center">
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#5A8070"
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        className="text-smartText text-base font-medium flex-1"
+      />
+      {isPassword ? (
+        <TouchableOpacity onPress={onToggleVisibility} className="ml-2">
+          {secureTextEntry ? <Eye size={18} color={COLORS.textSub} /> : <EyeOff size={18} color={COLORS.textSub} />}
+        </TouchableOpacity>
+      ) : null}
+    </View>
   </View>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: chip.
 const Chip = ({ label, selected, onPress }) => (
   <TouchableOpacity
     onPress={onPress}
@@ -33,15 +48,32 @@ const Chip = ({ label, selected, onPress }) => (
   </TouchableOpacity>
 );
 
+// JURY-FUNC: Orchestre la logique metier pour: to number.
 const toNumber = (value) => {
   const n = parseFloat(String(value || '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 };
 
+const normalizeCultureValue = (value) =>
+  String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const toCultureLabel = (slug) =>
+  String(slug || '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+// JURY-FUNC: Orchestre la logique metier pour: signup.
 export default function Signup({ onBackToLogin }) {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
-    fullName: '',
+    firstName: '',
+    lastName: '',
     email: '',
     phone: '',
     password: '',
@@ -52,19 +84,64 @@ export default function Signup({ onBackToLogin }) {
     crops: [],
     numZones: 1,
     zones: [{ name: '', culture: '', surface: '' }],
-    gpsLat: null,
     gpsLng: null,
     locationSource: 'mobile_gps',
+    locationName: '',
   });
   const [locating, setLocating] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [hidePassword, setHidePassword] = useState(true);
+  const [hideConfirmPassword, setHideConfirmPassword] = useState(true);
+  const [systemCultures, setSystemCultures] = useState([]);
+  const [loadingCultures, setLoadingCultures] = useState(false);
+  const [culturesError, setCulturesError] = useState('');
   const [error, setError] = useState('');
+  const [successInfo, setSuccessInfo] = useState('');
   const { signup } = useAuth();
 
+  const availableCrops = useMemo(() => {
+    const cleaned = systemCultures
+      .map((item) => normalizeCultureValue(item))
+      .filter(Boolean);
+    return Array.from(new Set(cleaned));
+  }, [systemCultures]);
+
+  useEffect(() => {
+    let mounted = true;
+    // JURY-FUNC: Recupere les donnees pour: load system cultures.
+    const loadSystemCultures = async () => {
+      setLoadingCultures(true);
+      setCulturesError('');
+      try {
+        const res = await api.get('/api/auth/system-cultures');
+        const cultures = Array.isArray(res?.data?.cultures) ? res.data.cultures : [];
+        if (mounted) {
+          setSystemCultures(cultures);
+          if (cultures.length === 0) {
+            setCulturesError("Aucune culture n'est configuree cote admin.");
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          setSystemCultures([]);
+          setCulturesError('Impossible de charger la liste des cultures depuis le backend.');
+        }
+      } finally {
+        if (mounted) setLoadingCultures(false);
+      }
+    };
+    loadSystemCultures();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // JURY-FUNC: Met a jour les donnees pour: set field.
   const setField = (name, value) => {
     setFormData((current) => ({ ...current, [name]: value }));
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: toggle crop.
   const toggleCrop = (crop) => {
     setFormData((prev) => ({
       ...prev,
@@ -74,6 +151,7 @@ export default function Signup({ onBackToLogin }) {
     }));
   };
 
+  // JURY-FUNC: Met a jour les donnees pour: set zone surface.
   const setZoneSurface = (index, value) => {
     setFormData((prev) => {
       const nextZones = [...prev.zones];
@@ -82,6 +160,7 @@ export default function Signup({ onBackToLogin }) {
     });
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle detect location.
   const handleDetectLocation = async () => {
     setError('');
     setLocating(true);
@@ -98,10 +177,22 @@ export default function Signup({ onBackToLogin }) {
         setError('Position GPS non disponible. Reessayez.');
         return;
       }
+      let name = '';
+      try {
+        const reverse = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+        if (reverse && reverse.length > 0) {
+          const r = reverse[0];
+          name = [r.city, r.region, r.country].filter(Boolean).join(', ');
+        }
+      } catch (e) {
+        console.warn('Reverse geocoding failed:', e);
+      }
+
       setFormData((prev) => ({
         ...prev,
         gpsLat: lat,
         gpsLng: lng,
+        locationName: name,
         locationSource: 'mobile_gps',
       }));
     } catch (e) {
@@ -111,8 +202,9 @@ export default function Signup({ onBackToLogin }) {
     }
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle step1 next.
   const handleStep1Next = () => {
-    if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
+    if (!formData.firstName || !formData.lastName || !formData.phone || !formData.email || !formData.password || !formData.confirmPassword) {
       setError("Veuillez remplir tous les champs de l'etape 1.");
       return;
     }
@@ -124,7 +216,12 @@ export default function Signup({ onBackToLogin }) {
     setStep(2);
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle step2 next.
   const handleStep2Next = () => {
+    if (availableCrops.length === 0) {
+      setError("La liste des cultures n'est pas disponible. Verifiez la configuration admin.");
+      return;
+    }
     if (!formData.farmName || !formData.totalSurface || !formData.soilType || formData.crops.length === 0) {
       setError("Veuillez remplir toutes les informations de la ferme.");
       return;
@@ -149,6 +246,7 @@ export default function Signup({ onBackToLogin }) {
     setStep(3);
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: handle submit.
   const handleSubmit = async () => {
     const zonesValid = formData.zones.every((z) => z.name && z.culture && String(z.surface || '').trim() !== '');
     if (!zonesValid) {
@@ -158,19 +256,26 @@ export default function Signup({ onBackToLogin }) {
 
     const totalSurface = toNumber(formData.totalSurface);
     const sumZones = formData.zones.reduce((sum, z) => sum + toNumber(z.surface), 0);
-    if (Math.abs(sumZones - totalSurface) > 0.01) {
+    if (sumZones - totalSurface > 0.01) {
       setError(
-        `Somme des zones (${sumZones.toFixed(2)} ha) differente de la surface totale (${totalSurface.toFixed(2)} ha).`
+        `Somme des zones (${sumZones.toFixed(2)} ha) ne doit pas depasser la surface totale (${totalSurface.toFixed(2)} ha).`
       );
       return;
     }
 
     setError('');
+    setSuccessInfo('');
     setLoading(true);
     try {
       const result = await signup(formData);
       if (!result.success) {
         setError(result.message || "Erreur lors de l'inscription.");
+      } else if (result.pending) {
+        setSuccessInfo(result.message || "Inscription envoyee, en attente de validation de l'administrateur.");
+        setStep(1);
+        if (typeof onBackToLogin === 'function') {
+          setTimeout(() => onBackToLogin(), 900);
+        }
       }
     } catch (err) {
       setError('Erreur de connexion au serveur.');
@@ -178,8 +283,6 @@ export default function Signup({ onBackToLogin }) {
       setLoading(false);
     }
   };
-
-  const availableCrops = formData.soilType ? SOIL_CROPS[formData.soilType] || [] : CROPS_LIST;
 
   return (
     <SafeAreaView className="flex-1 bg-smartDark" style={{ flex: 1 }}>
@@ -214,16 +317,38 @@ export default function Signup({ onBackToLogin }) {
                 <Text className="text-smartDanger text-xs font-bold">{error}</Text>
               </View>
             ) : null}
+            {successInfo ? (
+              <View className="bg-smartGreen/10 border border-smartGreen/40 p-4 rounded-2xl mb-6">
+                <Text className="text-smartGreen text-xs font-bold">{successInfo}</Text>
+              </View>
+            ) : null}
 
             {step === 1 ? (
               <View>
                 <Text className="text-smartText text-2xl font-black mb-1">Bienvenue</Text>
                 <Text className="text-smartTextSub text-xs mb-8">Vos informations utilisateur</Text>
-                <InputField label="Nom Complet" placeholder="Ahmed Ben Salah" value={formData.fullName} onChangeText={(v) => setField('fullName', v)} />
-                <InputField label="Email" placeholder="votre@email.com" value={formData.email} onChangeText={(v) => setField('email', v)} keyboardType="email-address" />
+                <InputField label="Prenom" placeholder="Ahmed" value={formData.firstName} onChangeText={(v) => setField('firstName', v)} />
+                <InputField label="Nom" placeholder="Ben Salah" value={formData.lastName} onChangeText={(v) => setField('lastName', v)} />
                 <InputField label="Telephone" placeholder="+216 ..." value={formData.phone} onChangeText={(v) => setField('phone', v)} keyboardType="phone-pad" />
-                <InputField label="Mot de passe" placeholder="********" value={formData.password} onChangeText={(v) => setField('password', v)} secureTextEntry />
-                <InputField label="Confirmation" placeholder="********" value={formData.confirmPassword} onChangeText={(v) => setField('confirmPassword', v)} secureTextEntry />
+                <InputField label="Email" placeholder="votre@email.com" value={formData.email} onChangeText={(v) => setField('email', v)} keyboardType="email-address" />
+                <InputField
+                  label="Mot de passe"
+                  placeholder="********"
+                  value={formData.password}
+                  onChangeText={(v) => setField('password', v)}
+                  secureTextEntry={hidePassword}
+                  isPassword
+                  onToggleVisibility={() => setHidePassword((s) => !s)}
+                />
+                <InputField
+                  label="Confirmation"
+                  placeholder="********"
+                  value={formData.confirmPassword}
+                  onChangeText={(v) => setField('confirmPassword', v)}
+                  secureTextEntry={hideConfirmPassword}
+                  isPassword
+                  onToggleVisibility={() => setHideConfirmPassword((s) => !s)}
+                />
                 <TouchableOpacity onPress={handleStep1Next} className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6">
                   <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">Suivant</Text>
                   <ArrowRight size={20} color="#050B07" />
@@ -237,6 +362,29 @@ export default function Signup({ onBackToLogin }) {
                 <Text className="text-smartTextSub text-xs mb-8">Configuration generale</Text>
                 <InputField label="Nom de la ferme" placeholder="Ferme El Baraka" value={formData.farmName} onChangeText={(v) => setField('farmName', v)} />
                 <InputField label="Surface (Hectares)" placeholder="5.5" value={formData.totalSurface} onChangeText={(v) => setField('totalSurface', v)} keyboardType="numeric" />
+
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Type de sol</Text>
+                <View className="flex-row flex-wrap mb-4">
+                  {SOIL_TYPES.map((soil) => (
+                    <Chip key={soil} label={soil} selected={formData.soilType === soil} onPress={() => setField('soilType', soil)} />
+                  ))}
+                </View>
+
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Cultures</Text>
+                {culturesError ? (
+                  <View className="bg-smartWarnDim border border-smartWarnBorder rounded-xl p-3 mb-3">
+                    <Text className="text-smartWarn text-xs font-bold">{culturesError}</Text>
+                  </View>
+                ) : null}
+                <View className="flex-row flex-wrap mb-6">
+                  {loadingCultures ? (
+                    <Text className="text-smartTextSub text-xs">Chargement des cultures...</Text>
+                  ) : availableCrops.length === 0 ? (
+                    <Text className="text-smartTextSub text-xs">Aucune culture disponible.</Text>
+                  ) : availableCrops.map((crop) => (
+                    <Chip key={crop} label={toCultureLabel(crop)} selected={formData.crops.includes(crop)} onPress={() => toggleCrop(crop)} />
+                  ))}
+                </View>
 
                 <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Position GPS</Text>
                 <View className="bg-smartText/5 border border-smartText/10 rounded-2xl p-4 mb-4">
@@ -256,23 +404,9 @@ export default function Signup({ onBackToLogin }) {
                   </TouchableOpacity>
                   <Text className="text-smartText text-xs mt-3">
                     {Number.isFinite(formData.gpsLat) && Number.isFinite(formData.gpsLng)
-                      ? `GPS confirme: ${formData.gpsLat.toFixed(6)}, ${formData.gpsLng.toFixed(6)}`
+                      ? (formData.locationName ? `Emplacement: ${formData.locationName}` : `GPS confirme: ${formData.gpsLat.toFixed(6)}, ${formData.gpsLng.toFixed(6)}`)
                       : 'GPS non detecte'}
                   </Text>
-                </View>
-
-                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Type de sol</Text>
-                <View className="flex-row flex-wrap mb-4">
-                  {SOIL_TYPES.map((soil) => (
-                    <Chip key={soil} label={soil} selected={formData.soilType === soil} onPress={() => setField('soilType', soil)} />
-                  ))}
-                </View>
-
-                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3 ml-1">Cultures</Text>
-                <View className="flex-row flex-wrap mb-6">
-                  {availableCrops.map((crop) => (
-                    <Chip key={crop} label={crop} selected={formData.crops.includes(crop)} onPress={() => toggleCrop(crop)} />
-                  ))}
                 </View>
 
                 <View className="flex-row gap-4 mt-2">
@@ -298,7 +432,7 @@ export default function Signup({ onBackToLogin }) {
                   <View key={`${zone.name}-${idx}`} className="mb-4 bg-smartText/5 border border-smartText/10 rounded-2xl p-4">
                     <View className="flex-row justify-between items-center mb-2">
                       <Text className="text-smartGold font-black text-xs uppercase">{zone.name}</Text>
-                      <Text className="text-smartGreen text-[10px] font-bold uppercase">{zone.culture}</Text>
+                      <Text className="text-smartGreen text-[10px] font-bold uppercase">{toCultureLabel(zone.culture)}</Text>
                     </View>
                     <InputField
                       label="Surface zone (Hectares)"
@@ -329,4 +463,6 @@ export default function Signup({ onBackToLogin }) {
     </SafeAreaView>
   );
 }
+
+
 

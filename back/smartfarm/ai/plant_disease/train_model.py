@@ -28,12 +28,12 @@ def _repo_root_from_here() -> Path:
 def parse_args() -> argparse.Namespace:
     root = _repo_root_from_here()
     parser = argparse.ArgumentParser(
-        description="Train AgroMind plant-disease model from PlantVillage dataset."
+        description="Train AgroMind plant-disease model from prepared AgroMind dataset."
     )
     parser.add_argument(
         "--dataset-root",
         type=Path,
-        default=root / "ai" / "datasets" / "raw" / "PlantVillage",
+        default=root / "ai" / "datasets" / "processed" / "agromind_26",
         help="Path containing train/ and val/ directories.",
     )
     parser.add_argument(
@@ -41,6 +41,12 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=root / "app" / "services" / "models" / "plant_disease_model.h5",
         help="Final model path used by backend.",
+    )
+    parser.add_argument(
+        "--checkpoint-model",
+        type=Path,
+        default=root / "app" / "services" / "models" / "plant_disease_best.keras",
+        help="Best validation checkpoint path (Keras format).",
     )
     parser.add_argument(
         "--output-labels",
@@ -51,17 +57,28 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--include-crops",
         type=str,
-        default="tomato,potato,grape,pepper,apple",
+        default="tomato,potato,grape,pepper,apple,olive",
         help="Comma-separated crops to keep (example: tomato,potato,grape,pepper,apple).",
     )
     parser.add_argument("--img-size", type=int, default=224)
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--epochs-head", type=int, default=6)
     parser.add_argument("--epochs-finetune", type=int, default=2)
     parser.add_argument(
+        "--label-smoothing",
+        type=float,
+        default=0.05,
+        help="Label smoothing for sparse categorical loss (0 disables).",
+    )
+    parser.add_argument(
+        "--disable-class-weights",
+        action="store_true",
+        help="Disable automatic inverse-frequency class weights.",
+    )
+    parser.add_argument(
         "--bootstrap-model",
         type=Path,
-        default=root / "app" / "services" / "models" / "plant_disease_model.h5",
+        default=None,
         help="Optional existing model to load weights by name (useful when ImageNet download is blocked).",
     )
     parser.add_argument(
@@ -165,6 +182,38 @@ def build_dataset(
     return ds.prefetch(tf.data.AUTOTUNE)
 
 
+def count_images_per_class(directory: Path, classes: list[str]) -> dict[int, int]:
+    allowed_ext = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+    counts: dict[int, int] = {}
+    for class_idx, class_name in enumerate(classes):
+        class_dir = directory / class_name
+        if not class_dir.exists():
+            counts[class_idx] = 0
+            continue
+        count = 0
+        for item in class_dir.iterdir():
+            if item.is_file() and item.suffix.lower() in allowed_ext:
+                count += 1
+        counts[class_idx] = count
+    return counts
+
+
+def build_class_weights(class_counts: dict[int, int]) -> dict[int, float]:
+    non_zero_counts = [count for count in class_counts.values() if count > 0]
+    if not non_zero_counts:
+        return {}
+    mean_count = float(sum(non_zero_counts)) / float(len(non_zero_counts))
+    class_weights: dict[int, float] = {}
+    for class_idx, count in class_counts.items():
+        if count <= 0:
+            class_weights[class_idx] = 1.0
+            continue
+        # clipped inverse-frequency: prevents extreme weights and keeps stability.
+        raw = mean_count / float(count)
+        class_weights[class_idx] = float(np.clip(raw, 0.5, 3.0))
+    return class_weights
+
+
 def build_model(img_size: int, num_classes: int) -> tuple[tf.keras.Model, tf.keras.Model]:
     try:
         base_model = MobileNetV2(
@@ -190,10 +239,20 @@ def build_model(img_size: int, num_classes: int) -> tuple[tf.keras.Model, tf.ker
     return model, base_model
 
 
-def compile_model(model: tf.keras.Model, learning_rate: float) -> None:
+def compile_model(model: tf.keras.Model, learning_rate: float, label_smoothing: float = 0.0) -> None:
+    smoothing = float(np.clip(label_smoothing, 0.0, 0.2))
+    try:
+        loss_fn = tf.keras.losses.SparseCategoricalCrossentropy(label_smoothing=smoothing)
+    except TypeError:
+        if smoothing > 0:
+            print(
+                "[WARN] TensorFlow version does not support label_smoothing in SparseCategoricalCrossentropy. "
+                "Fallback to no smoothing."
+            )
+        loss_fn = tf.keras.losses.SparseCategoricalCrossentropy()
     model.compile(
         optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate),
-        loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+        loss=loss_fn,
         metrics=[
             tf.keras.metrics.SparseCategoricalAccuracy(name="acc"),
             tf.keras.metrics.SparseTopKCategoricalAccuracy(k=3, name="top3"),
@@ -254,6 +313,12 @@ def main() -> None:
     if missing_crops:
         print(f"[WARN] Cultures sans classes detectees: {', '.join(missing_crops)}")
 
+    train_counts = count_images_per_class(train_dir, class_names)
+    val_counts = count_images_per_class(val_dir, class_names)
+    print("[INFO] Distribution dataset (train | val):")
+    for idx, class_name in enumerate(class_names):
+        print(f"  [{idx:02d}] {class_name}: {train_counts.get(idx, 0)} | {val_counts.get(idx, 0)}")
+
     train_ds = build_dataset(
         directory=train_dir,
         classes=class_names,
@@ -278,22 +343,50 @@ def main() -> None:
         print(f"[INFO] val batches limitees a {args.max_val_batches}")
 
     model, base_model = build_model(args.img_size, len(class_names))
-    bootstrap_model = args.bootstrap_model.resolve()
-    if bootstrap_model.exists():
+    if args.bootstrap_model is not None:
+        bootstrap_model = args.bootstrap_model.resolve()
+    else:
+        bootstrap_model = None
+    if bootstrap_model is not None and bootstrap_model.exists():
         try:
             model.load_weights(str(bootstrap_model), by_name=True, skip_mismatch=True)
             print(f"[INFO] Bootstrap weights charges depuis: {bootstrap_model}")
         except Exception as exc:
             print(f"[WARN] Bootstrap weights ignores ({exc}).")
-    compile_model(model, learning_rate=1e-3)
+    compile_model(model, learning_rate=1e-3, label_smoothing=args.label_smoothing)
 
+    class_weights: dict[int, float] | None = None
+    if not args.disable_class_weights:
+        class_weights = build_class_weights(train_counts)
+        if class_weights:
+            print("[INFO] Class weights actives:")
+            for idx, value in sorted(class_weights.items()):
+                print(f"  class {idx:02d}: {value:.3f}")
+
+    args.checkpoint_model.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = args.checkpoint_model.resolve()
     callbacks = [
+        tf.keras.callbacks.TerminateOnNaN(),
         tf.keras.callbacks.EarlyStopping(
             monitor="val_acc",
-            patience=2,
+            patience=4,
             mode="max",
             restore_best_weights=True,
-        )
+        ),
+        tf.keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss",
+            factor=0.5,
+            patience=2,
+            min_lr=1e-7,
+            verbose=1,
+        ),
+        tf.keras.callbacks.ModelCheckpoint(
+            filepath=str(checkpoint_path),
+            monitor="val_acc",
+            mode="max",
+            save_best_only=True,
+            verbose=1,
+        ),
     ]
 
     print("[INFO] Phase 1: entrainement tete de classification...")
@@ -302,6 +395,7 @@ def main() -> None:
         validation_data=val_ds,
         epochs=max(1, args.epochs_head),
         callbacks=callbacks,
+        class_weight=class_weights,
         verbose=1,
     )
 
@@ -317,14 +411,22 @@ def main() -> None:
             else:
                 layer.trainable = True
 
-        compile_model(model, learning_rate=1e-5)
+        compile_model(model, learning_rate=1e-5, label_smoothing=args.label_smoothing)
         model.fit(
             train_ds,
             validation_data=val_ds,
             epochs=args.epochs_finetune,
             callbacks=callbacks,
+            class_weight=class_weights,
             verbose=1,
         )
+
+    if checkpoint_path.exists():
+        try:
+            model = tf.keras.models.load_model(str(checkpoint_path))
+            print(f"[INFO] Best checkpoint recharge: {checkpoint_path}")
+        except Exception as exc:
+            print(f"[WARN] Impossible de recharger checkpoint ({exc}), continuation avec modele en memoire.")
 
     print("[INFO] Evaluation finale...")
     metrics = model.evaluate(val_ds, verbose=0, return_dict=True)
@@ -339,7 +441,15 @@ def main() -> None:
     args.output_labels.write_text(json.dumps(labels_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"[OK] Modele exporte: {args.output_model.resolve()}")
+    print(f"[OK] Checkpoint best: {checkpoint_path}")
     print(f"[OK] Labels exportes: {args.output_labels.resolve()}")
+    print("[INFO] .env backend recommande:")
+    print(f"  PLANT_DISEASE_MODEL_PATH={args.output_model.resolve()}")
+    print(f"  PLANT_DISEASE_LABELS_PATH={args.output_labels.resolve()}")
+    print(f"  PLANT_DISEASE_IMAGE_SIZE={args.img_size}")
+    print("  PLANT_DISEASE_PREPROCESS=mobilenet_v2")
+    print("  PLANT_DISEASE_CONFIDENCE_MIN=70")
+    print("  PLANT_DISEASE_CONFIDENCE_HIGH=85")
     print("[OK] Training termine.")
 
 

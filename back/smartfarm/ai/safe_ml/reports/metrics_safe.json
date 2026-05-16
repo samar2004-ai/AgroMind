@@ -1,0 +1,59 @@
+{
+  "dataset": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\datasets\\generated\\health_training_data_realistic.csv",
+  "rows_used": 4800,
+  "split": {
+    "train": 3360,
+    "validation": 720,
+    "test": 720
+  },
+  "rf": {
+    "val_accuracy": 0.9986111111111111,
+    "val_f1_macro": 0.9985898051727707,
+    "val_recall_macro": 0.9987654320987654,
+    "test_accuracy": 0.9972222222222222,
+    "test_f1_macro": 0.9970238095238096,
+    "test_recall_macro": 0.9970238095238096,
+    "classification_report_test": {
+      "CRITICAL": {
+        "precision": 0.9958333333333333,
+        "recall": 0.9958333333333333,
+        "f1-score": 0.9958333333333333,
+        "support": 240.0
+      },
+      "NORMAL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 270.0
+      },
+      "WARNING": {
+        "precision": 0.9952380952380953,
+        "recall": 0.9952380952380953,
+        "f1-score": 0.9952380952380953,
+        "support": 210.0
+      },
+      "accuracy": 0.9972222222222222,
+      "macro avg": {
+        "precision": 0.9970238095238096,
+        "recall": 0.9970238095238096,
+        "f1-score": 0.9970238095238096,
+        "support": 720.0
+      },
+      "weighted avg": {
+        "precision": 0.9972222222222222,
+        "recall": 0.9972222222222222,
+        "f1-score": 0.9972222222222222,
+        "support": 720.0
+      }
+    }
+  },
+  "isolation_forest": {
+    "contamination": 0.03,
+    "predicted_anomaly_rate_test": 0.0125
+  },
+  "artifacts": {
+    "rf": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\safe_ml\\models\\health_rf_safe.pkl",
+    "iso": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\safe_ml\\models\\health_iso_safe.pkl",
+    "imputer": "C:\\Users\\samar\\OneDrive\\Desktop\\AgroMind\\back\\smartfarm\\ai\\safe_ml\\models\\health_imputer_safe.pkl"
+  }
+}

@@ -1,5 +1,11 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\hooks\useNotifications.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useState, useRef, useCallback } from "react";
 
+// JURY-FUNC: Orchestre la logique metier pour: use notifications.
 export function useNotifications() {
   const [permission, setPermission] = useState(
     typeof Notification !== "undefined" ? Notification.permission : "default"
@@ -50,3 +56,5 @@ export function useNotifications() {
 
   return { permission, toasts, requestPermission, notify };
 }
+
+

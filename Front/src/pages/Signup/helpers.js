@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Signup\helpers.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const RE_PHONE = /^[0-9]+$/;
 
@@ -48,5 +53,7 @@ export const validateField = (name, value, formData) => {
       return '';
   }
 };
+
+
 
 

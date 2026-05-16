@@ -1,3 +1,8 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\context\AuthContext.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -5,6 +10,7 @@ import api, { API_URL, setUnauthorizedHandler } from '../api/api';
 
 const AuthContext = createContext(null);
 
+// JURY-FUNC: Transforme/formate les donnees pour: normalize user.
 const normalizeUser = (rawUser) => {
   if (!rawUser) return null;
   const farm = rawUser.farm ?? null;
@@ -23,6 +29,7 @@ const normalizeUser = (rawUser) => {
   };
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: persist session.
 const persistSession = async (user, token) => {
   const normalizedUser = normalizeUser(user);
 
@@ -41,6 +48,7 @@ const persistSession = async (user, token) => {
   return normalizedUser;
 };
 
+// JURY-FUNC: Supprime ou nettoie les donnees pour: clear session.
 const clearSession = async () => {
   await AsyncStorage.removeItem('sf_user');
   await AsyncStorage.removeItem('user_id');
@@ -48,6 +56,7 @@ const clearSession = async () => {
   await SecureStore.deleteItemAsync('access_token');
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: auth provider.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +70,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // JURY-FUNC: Orchestre la logique metier pour: restore session.
     const restoreSession = async () => {
       try {
         const savedUser = await AsyncStorage.getItem('sf_user');
@@ -118,10 +128,12 @@ export function AuthProvider({ children }) {
 
   const signup = useCallback(async (userData) => {
     try {
+      const firstNameRaw = String(userData.firstName || '').trim();
+      const lastNameRaw = String(userData.lastName || '').trim();
       const fullName = String(userData.fullName || userData.name || '').trim();
       const nameParts = fullName.split(/\s+/).filter(Boolean);
-      const firstName = nameParts[0] || 'User';
-      const lastName = nameParts.slice(1).join(' ') || 'Farmer';
+      const firstName = firstNameRaw || nameParts[0] || 'Utilisateur';
+      const lastName = lastNameRaw || nameParts.slice(1).join(' ') || 'Agriculteur';
 
       const zonesPayload = Array.isArray(userData?.zones)
         ? userData.zones
@@ -145,20 +157,30 @@ export function AuthProvider({ children }) {
         totalSurface: userData.totalSurface ? Number(userData.totalSurface) : null,
         gpsLat: userData.gpsLat,
         gpsLng: userData.gpsLng,
+        location: userData.locationName,
         locationSource: userData.locationSource || 'mobile_gps',
+        locationConfirmed: Number.isFinite(Number(userData.gpsLat)) && Number.isFinite(Number(userData.gpsLng)),
         thresholds: userData.thresholds,
         numZones: zonesPayload.length || 1,
         zones: zonesPayload,
       });
 
-      if (response.status === 200 || response.status === 201 || response.data?.status === 'success') {
-         // Auto-login after signup
-         await login(userData.email, userData.password);
-         return { success: true };
+      if (response.data?.status === 'pending_review') {
+        return {
+          success: true,
+          pending: true,
+          message: response.data?.message || 'Demande envoyee. En attente de validation admin.',
+        };
       }
-      return { success: false, message: response.data?.detail || 'Account creation error' };
+
+      if (response.status === 200 || response.status === 201 || response.data?.status === 'success') {
+        // Legacy/active-immediately flow
+        await login(userData.email, userData.password);
+        return { success: true, pending: false };
+      }
+      return { success: false, message: response.data?.detail || 'Erreur de creation du compte' };
     } catch (error) {
-      return { success: false, message: error.response?.data?.detail || 'Server error' };
+      return { success: false, message: error.response?.data?.detail || 'Erreur serveur' };
     }
   }, [login]);
 
@@ -191,6 +213,9 @@ export function AuthProvider({ children }) {
   );
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: use auth.
 export function useAuth() {
   return useContext(AuthContext);
 }
+
+

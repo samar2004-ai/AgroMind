@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Login\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const BG_LOGOS = [
   { size: 500, top: '-100px', left: '-100px', rotate: -20 },
   { size: 380, top: '-50px', right: '-80px', rotate: 30 },
@@ -11,3 +16,5 @@ export const FEATURES = [
   { text: 'Pilotage distant des noeuds IoT', delay: '.95s' },
   { text: 'Alertes automatiques en temps reel', delay: '1.05s' },
 ];
+
+

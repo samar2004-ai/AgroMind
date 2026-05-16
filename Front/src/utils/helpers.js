@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\utils\helpers.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const T = {
   bg:         '#040b06',
   sidebar:    '#0a170f',
@@ -140,3 +145,5 @@ export const SHARED_FORM_STYLES = `
     -moz-appearance: textfield;
   }
 `;
+
+

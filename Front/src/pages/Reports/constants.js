@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Reports\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const MONTHS = ['Jan', 'Fev', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aou', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // Intentionally empty: use only real data.
@@ -14,3 +19,5 @@ export const STATUT_STYLE = {
 
 // Intentionally empty: recommendations should come from real analysis.
 export const MONTHLY_RECOMMENDATIONS = [];
+
+

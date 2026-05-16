@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Dashboard\components.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { COLORS } from './constants'
 
 // Card wrapper component
@@ -70,7 +75,7 @@ export const ScoreRing = ({ value, size = 48, stroke = 5 }) => {
         display: "flex", flexDirection: "column",
         alignItems: "center", justifyContent: "center",
       }}>
-        <span style={{ fontSize: size * 0.27, fontWeight: 900, color: col, lineHeight: 1 }}>{hasValue ? Math.round(safeValue) : "N/A"}</span>
+        <span style={{ fontSize: size * 0.27, fontWeight: 900, color: col, lineHeight: 1 }}>{hasValue ? Math.round(safeValue) : "--"}</span>
         <span style={{ fontSize: 8, color: COLORS.textMuted }}>{hasValue ? "/100" : ""}</span>
       </div>
     </div>
@@ -96,3 +101,5 @@ export const GoldLogo = ({ size = 40 }) => (
     <path d="M36 92 Q50 88 64 92" stroke={COLORS.gold} strokeWidth="2.5" strokeLinecap="round" opacity="0.5" />
   </svg>
 )
+
+

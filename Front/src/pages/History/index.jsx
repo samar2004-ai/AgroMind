@@ -1,9 +1,15 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\History\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { airLabel, statusColor } from '../../utils/helpers';
 
+// JURY-FUNC: Orchestre la logique metier pour: history.
 export default function History() {
   const { history } = useLiveData();
   const { user } = useAuth();
@@ -28,6 +34,7 @@ export default function History() {
   const hasHistory = Array.isArray(history) && history.length > 0;
   const visibleCount = curves.filter((curve) => visibleCurves[curve.key]).length;
 
+  // JURY-FUNC: Orchestre la logique metier pour: show all curves.
   const showAllCurves = () =>
     setVisibleCurves({
       temperature: true,
@@ -38,6 +45,7 @@ export default function History() {
       soilEC: true,
     });
 
+  // JURY-FUNC: Orchestre la logique metier pour: hide all curves.
   const hideAllCurves = () =>
     setVisibleCurves({
       temperature: false,
@@ -160,3 +168,5 @@ export default function History() {
     </div>
   );
 }
+
+

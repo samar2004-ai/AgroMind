@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\SettingsFarmSetup\components.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 //  SettingsFarmSetup Sub-Components 
 import { T } from '../../utils/helpers';
 
@@ -17,11 +22,13 @@ export const LeafLogo = ({ size = 40, color = '#C9A84C', opacity = 1, style = {}
 );
 
 /** Generic labelled text / number input */
-export const InputField = ({ label, value, onChange, type = 'text', placeholder, unit }) => (
+export const InputField = ({ label, value, onChange, type = 'text', placeholder, unit, name, autoComplete }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
     <label style={{ fontSize: 12, color: T.textSub, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</label>
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
       <input
+        name={name}
+        autoComplete={autoComplete}
         value={value}
         onChange={e => onChange(e.target.value)}
         type={type}
@@ -82,4 +89,6 @@ export const ToggleSwitch = ({ label, desc, value, onChange, color = '#C9A84C' }
     </button>
   </div>
 );
+
+
 

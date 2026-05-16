@@ -1,10 +1,25 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\hooks\useLiveData.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { computeZoneStatus } from '../utils/sensorHelpers';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config/api';
 import { getAuthToken } from '../utils/authToken';
 
+// JURY-FUNC: Transforme/formate les donnees pour: normalize air metric.
+const normalizeAirMetric = (value) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  // 0 or negative usually means "not provided" in backend fallbacks.
+  return parsed > 0 ? parsed : null;
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: format data.
 const formatData = (raw) => {
+  // JURY-FUNC: Recupere les donnees pour: get field.
   const getField = (field, ...aliases) => {
     if (raw[field] !== undefined && raw[field] !== null) {
       const parsed = parseFloat(raw[field]);
@@ -36,18 +51,22 @@ const formatData = (raw) => {
     soilTemperature: getField('soilTemperature', 'soil_temperature', 'temp_sol', 'soilTemp'),
     soilEC: getField('soilEC', 'ec_sol', 'ecSol'),
     luminosite: getField('light', 'light_lux', 'luminosite'),
-    qualiteAir: getField('airQuality', 'air_quality', 'qualiteAir'),
-    ppm: getField('airQualityPPM', 'air_quality_ppm', 'ppm'),
+    qualiteAir: normalizeAirMetric(getField('airQuality', 'air_quality', 'qualiteAir')),
+    ppm: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'ppm')),
     nodeId: raw.node_id ?? raw.nodeId ?? null,
     zoneId: raw.zone_id ?? raw.zoneId ?? null,
     uptime: raw.uptime ?? 0,
   };
 };
 
+// JURY-FUNC: Recupere les donnees pour: get auth headers.
 const getAuthHeaders = (token) => (token ? { Authorization: `Bearer ${token}` } : {});
 
 const AI_REFRESH_MS = 15000;
+const ALERT_TRIGGER_CONSECUTIVE = 2;
+const ALERT_CLEAR_CONSECUTIVE = 4;
 
+// JURY-FUNC: Orchestre la logique metier pour: ai color.
 const aiColor = (status) => {
   const normalized = String(status || '').toUpperCase();
   if (normalized === 'CRITICAL') return '#EF4444';
@@ -55,8 +74,10 @@ const aiColor = (status) => {
   return '#22C55E';
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: use live data.
 export function useLiveData(onNewAlert) {
   const { user } = useAuth();
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
   const farmId = user?.farmId ?? user?.farm?.id ?? null;
   const [history, setHistory] = useState([]);
   const [current, setCurrent] = useState(null);
@@ -70,6 +91,7 @@ export function useLiveData(onNewAlert) {
   const lastAiFetchRef = useRef(0);
   const activeAlertKeysRef = useRef(new Set());
   const lastNotifiedAtRef = useRef(new Map());
+  const alertStateRef = useRef(new Map());
 
   useEffect(() => {
     zonesRef.current = zones;
@@ -241,7 +263,10 @@ export function useLiveData(onNewAlert) {
       );
 
       const zoneIds = [...new Set(allData.map((item) => item.zoneId).filter((item) => item !== null && item !== undefined))];
-      const shouldRefreshAi = zoneIds.length > 0 && Date.now() - lastAiFetchRef.current >= AI_REFRESH_MS;
+      const shouldRefreshAi =
+        !isAdmin &&
+        zoneIds.length > 0 &&
+        Date.now() - lastAiFetchRef.current >= AI_REFRESH_MS;
       const aiToken = token;
 
       if (shouldRefreshAi && aiToken) {
@@ -296,15 +321,45 @@ export function useLiveData(onNewAlert) {
         }
       }
 
-      // --- 3. Smart Alert Context (Node-Specific Checks, active-only with auto-resolve) ---
+      // --- 3. Smart Alert Context (farmer only).
+      // Admin must not receive farmer agronomic alerts from this local detector.
+      if (isAdmin) {
+        activeAlertKeysRef.current = new Set();
+        setAlerts([]);
+        return;
+      }
+
+      // Node-Specific Checks, active-only with auto-resolve.
       const activeAlertsMap = new Map();
       const nowMs = Date.now();
       const time = new Date(nowMs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const seenKeysThisCycle = new Set();
 
-      const pushActiveAlert = (type, msg, data, rule) => {
+      // JURY-FUNC: Orchestre la logique metier pour: evaluate alert.
+      const evaluateAlert = (type, msg, data, rule, conditionMet) => {
         const zoneInfo = zonesRef.current.find((z) => String(z.id) === String(data.zoneId));
         const zoneName = zoneInfo?.name || `Zone ${data.zoneId}`;
         const key = `${data.zoneId}|${data.nodeId}|${rule}`;
+        seenKeysThisCycle.add(key);
+
+        const currentState = alertStateRef.current.get(key) || { active: false, hit: 0, clear: 0 };
+        if (conditionMet) {
+          currentState.hit += 1;
+          currentState.clear = 0;
+          if (!currentState.active && currentState.hit >= ALERT_TRIGGER_CONSECUTIVE) {
+            currentState.active = true;
+          }
+        } else {
+          currentState.hit = 0;
+          currentState.clear += 1;
+          if (currentState.active && currentState.clear >= ALERT_CLEAR_CONSECUTIVE) {
+            currentState.active = false;
+          }
+        }
+
+        alertStateRef.current.set(key, currentState);
+        if (!currentState.active) return;
+
         activeAlertsMap.set(key, {
           id: key,
           key,
@@ -320,17 +375,32 @@ export function useLiveData(onNewAlert) {
 
       allData.forEach((data) => {
         // Find zone name
-        if (data.humiditeSol != null && data.humiditeSol < 30) {
-          pushActiveAlert('danger', `Zone ${data.zoneId} - Sol trop sec (${data.humiditeSol.toFixed(0)}%)`, data, 'soil_dry');
-        }
-        if (data.temperature != null && data.temperature > 38) {
-          pushActiveAlert('danger', `Zone ${data.zoneId} - Temp. critique (${data.temperature.toFixed(1)}C)`, data, 'temp_high');
-        }
-        if (data.ppm != null && data.ppm > 800) {
-          pushActiveAlert('warning', `Zone ${data.zoneId} - Qualite air degradee (${data.ppm.toFixed(0)} ppm)`, data, 'air_poor');
-        }
-        if (data.luminosite != null && data.luminosite < 100) {
-          pushActiveAlert('warning', `Zone ${data.zoneId} - Luminosite basse (${data.luminosite.toFixed(0)} lux)`, data, 'light_low');
+        const soilDry = data.humiditeSol != null && data.humiditeSol < 30;
+        evaluateAlert('danger', `Zone ${data.zoneId} - Sol trop sec (${(data.humiditeSol ?? 0).toFixed(0)}%)`, data, 'soil_dry', soilDry);
+
+        const tempHigh = data.temperature != null && data.temperature > 38;
+        evaluateAlert('danger', `Zone ${data.zoneId} - Temp. critique (${(data.temperature ?? 0).toFixed(1)}C)`, data, 'temp_high', tempHigh);
+
+        const airPoor = data.ppm != null && data.ppm > 800;
+        evaluateAlert('warning', `Zone ${data.zoneId} - Qualite air degradee (${(data.ppm ?? 0).toFixed(0)} ppm)`, data, 'air_poor', airPoor);
+
+        const lightLow = data.luminosite != null && data.luminosite < 100;
+        evaluateAlert('warning', `Zone ${data.zoneId} - Luminosite basse (${(data.luminosite ?? 0).toFixed(0)} lux)`, data, 'light_low', lightLow);
+      });
+
+      // Drop states not seen recently (e.g., deleted nodes), keep memory bounded.
+      const existingKeys = Array.from(alertStateRef.current.keys());
+      existingKeys.forEach((key) => {
+        if (!seenKeysThisCycle.has(key)) {
+          const s = alertStateRef.current.get(key);
+          if (!s) return;
+          s.clear += 1;
+          s.hit = 0;
+          if (s.clear >= ALERT_CLEAR_CONSECUTIVE) {
+            alertStateRef.current.delete(key);
+          } else {
+            alertStateRef.current.set(key, s);
+          }
         }
       });
 
@@ -370,7 +440,7 @@ export function useLiveData(onNewAlert) {
         setError(err.message);
       }
     }
-  }, [onNewAlert]);
+  }, [isAdmin, onNewAlert]);
 
   useEffect(() => {
     fetchLatest();
@@ -379,6 +449,7 @@ export function useLiveData(onNewAlert) {
       fetchLatest();
     }, 3000);
 
+    // JURY-FUNC: Orchestre la logique metier pour: handle config changed.
     const handleConfigChanged = () => {
       loadUserZones();
       fetchLatest();
@@ -390,7 +461,9 @@ export function useLiveData(onNewAlert) {
     };
   }, [fetchLatest, loadUserZones]);
 
+  // JURY-FUNC: Recupere les donnees pour: get zone by id.
   const getZoneById = (id) => zones.find((zone) => zone.id === id) || null;
+  // JURY-FUNC: Supprime ou nettoie les donnees pour: clear alerts.
   const clearAlerts = () => {
     activeAlertKeysRef.current = new Set();
     setAlerts([]);
@@ -410,4 +483,6 @@ export function useLiveData(onNewAlert) {
     clearAlerts,
   };
 }
+
+
 

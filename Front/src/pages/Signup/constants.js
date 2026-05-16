@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Signup\constants.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 export const LOCATIONS = ['Tunis', 'Nabeul', 'Sfax', 'Sousse', 'Kairouan', 'Beja', 'Gabes'];
 export const SOIL_TYPES = ['Sableux', 'Limoneux', 'Argileux', 'Sablo-limoneux', 'Calcaire'];
 export const CROPS_LIST = ['Tomate', 'Pomme de terre', 'Poivron', 'Olivier', 'Laitue', 'Piment'];
@@ -40,4 +45,6 @@ export const BG_LOGOS = [
 
 export const REQUIRED_FIELDS = ['fullName', 'email', 'phone', 'password', 'confirmPassword', 'farmName', 'soilType', 'crops'];
 export const STEP1_FIELDS = ['fullName', 'email', 'phone', 'password', 'confirmPassword'];
+
+
 

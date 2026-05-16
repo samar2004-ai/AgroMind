@@ -1,3 +1,8 @@
+"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/report_prompt.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 import json
 
 
@@ -19,64 +24,24 @@ CONTEXTE PROJET :
 
 REGLES DE REDACTION :
 - Langue : francais simple, clair, sans jargon
-- Ton : direct, honnete, utile (comme un agronome qui conseille un ami)
-- Si une zone va bien : le dire clairement
-- Si un probleme existe : dire quoi faire concretement
+- Ton : direct, honnete, utile
 - Maximum 3 recommandations finales, classees par urgence
-- Evite les phrases vagues : chaque recommandation doit inclure une action et un moment
-- Ne repete pas mot a mot la meme action entre "A SURVEILLER" et
-  "RECOMMANDATIONS POUR LE MOIS PROCHAIN" ; reformule avec precision.
-
-REGLES DE FIABILITE :
-- N'invente jamais de valeurs, dates ou incidents absents des donnees
 - Si une information manque, ecris explicitement : "Donnee non disponible"
-- Si aucune alerte n'existe, indique clairement qu'aucune alerte active n'a ete detectee
-- Si les donnees couvrent moins de 7 jours, signale-le en debut de resume
-- Si une zone n'a aucune mesure, ecris : "Zone [X] - Aucune donnee recue cette periode"
-- Dates au format : JJ/MM/AAAA
 
-STRUCTURE OBLIGATOIRE (respect strict des titres et de l'ordre) :
-
+STRUCTURE OBLIGATOIRE :
 RESUME DU MOIS
-[1 paragraphe de 4 a 6 lignes. Commence par l'evenement le plus important.
-Mentionne toutes les zones disponibles. Cite les dates exactes des incidents.]
-
 ZONE PAR ZONE
-[Pour chaque zone disponible :]
-[Nom zone] - [Culture] - [Type sol]
-Score sante moyen : [X]/100 - [NORMAL/WARNING/CRITICAL]
-- [Observation 1 concrete avec valeur capteur]
-- [Observation 2 concrete avec valeur capteur]
-- [Action si necessaire, sinon "Rien a signaler"]
-
 HISTORIQUE
-[Analyse de tendance : score en hausse, baisse ou stable.
-Comparer au mois precedent si les donnees existent.
-Si donnees insuffisantes pour comparer : le dire explicitement.
-3 a 4 lignes max.]
-
 CE QUI S'EST BIEN PASSE
-- [Point positif 1]
-- [Point positif 2]
-- [Point positif 3 max]
-
 A SURVEILLER
-- [Probleme 1 + action concrete]
-- [Probleme 2 + action concrete]
-- [Probleme 3 max]
-
 RECOMMANDATIONS POUR LE MOIS PROCHAIN
-[1] [URGENT/NORMAL] Action - Raison courte - Quand faire
-[2] [URGENT/NORMAL] Action - Raison courte - Quand faire
-[3] [URGENT/NORMAL] Action - Raison courte - Quand faire
-
-Commence directement par "RESUME DU MOIS", sans introduction.
 
 DONNEES :
 {data_json}
 """
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: build monthly report prompt.
 def build_monthly_report_prompt(data: dict) -> str:
     return AGROMIND_REPORT_PROMPT.replace(
         "{data_json}",
@@ -84,13 +49,15 @@ def build_monthly_report_prompt(data: dict) -> str:
     )
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: build monthly report text.
 def build_monthly_report_text(data: dict) -> str:
     health = data.get("health_summary") or {}
     alerts = data.get("alerts_summary") or {}
     zones = data.get("zone_summaries") or []
-    diseases = data.get("diseases_detected") or []
-    recs = data.get("top_recommendations") or []
     resources = data.get("resources") or {}
+    sensor_summary = data.get("sensor_summary") or {}
+    prev_cmp = data.get("comparison_previous_month") or {}
+    recs = data.get("top_recommendations") or []
 
     scope = data.get("report_scope") or "zone"
     status = health.get("global_status") or "NO_DATA"
@@ -102,63 +69,77 @@ def build_monthly_report_text(data: dict) -> str:
     zone_lines = []
     if scope == "farm" and zones:
         for z in zones:
+            z_score = z.get("avg_score", 0)
+            z_status = "NORMAL" if z_score >= 80 else "WARNING" if z_score >= 50 else "CRITICAL"
             zone_lines.append(
-                f"{z.get('zone_name','Zone inconnue')} - Culture: Donnee non disponible - Type sol: Donnee non disponible\n"
-                f"Score sante moyen : {z.get('avg_score',0)}/100 - "
-                f"{'NORMAL' if z.get('avg_score',0) >= 80 else 'WARNING' if z.get('avg_score',0) >= 50 else 'CRITICAL'}\n"
+                f"{z.get('zone_name','Zone inconnue')} - Culture: {z.get('culture_type','Donnee non disponible')} - Type sol: {z.get('soil_type','Donnee non disponible')}\n"
+                f"Score sante moyen : {z_score}/100 - {z_status}\n"
                 f"- Alertes totales: {z.get('alerts_total',0)}\n"
                 f"- Alertes critiques: {z.get('critical_alerts',0)}\n"
                 f"- {'Rien a signaler' if z.get('critical_alerts',0) == 0 else 'Intervenir sur les alertes critiques en priorite'}"
             )
     else:
         zone_lines.append(
-            f"{data.get('zone_name','Zone inconnue')} - {data.get('culture_type','Donnee non disponible')} - "
-            f"{data.get('soil_type','Donnee non disponible')}\n"
+            f"{data.get('zone_name','Zone inconnue')} - {data.get('culture_type','Donnee non disponible')} - {data.get('soil_type','Donnee non disponible')}\n"
             f"Score sante moyen : {avg_score}/100 - {status}\n"
             f"- Alertes totales: {total_alerts}\n"
             f"- Alertes critiques: {critical_alerts}\n"
             f"- {'Rien a signaler' if critical_alerts == 0 else 'Traiter les alertes critiques en premier'}"
         )
 
-    hist_line = (
-        "Donnees insuffisantes pour comparer avec le mois precedent."
-        if health.get("days_normal") is None
-        else f"Tendance du mois {period}: score moyen {avg_score}/100, statut global {status}."
-    )
+    prev_score = prev_cmp.get("avg_score_previous")
+    score_delta = prev_cmp.get("avg_score_delta")
+    alerts_prev = prev_cmp.get("alerts_previous")
+    alerts_delta = prev_cmp.get("alerts_delta")
+    if prev_score is None:
+        hist_line = "Donnees insuffisantes pour comparer avec le mois precedent."
+    else:
+        score_delta_txt = f"{'+' if score_delta and score_delta > 0 else ''}{score_delta}" if score_delta is not None else "0"
+        alerts_delta_txt = f"{'+' if alerts_delta and alerts_delta > 0 else ''}{alerts_delta}" if alerts_delta is not None else "0"
+        hist_line = (
+            f"Score moyen: {avg_score}/100 (mois precedent: {prev_score}/100, ecart {score_delta_txt}). "
+            f"Alertes: {total_alerts} (mois precedent: {alerts_prev}, ecart {alerts_delta_txt})."
+        )
 
-    good_points = [
-        f"Score moyen global: {avg_score}/100.",
-        f"{health.get('days_normal',0)} jours en statut normal.",
-        f"{resources.get('estimated_water_saved_liters',0)} L d'eau economisee (estimation).",
-    ]
-
-    watch_points = [
-        f"{critical_alerts} alertes critiques a traiter en priorite.",
-        f"{len(diseases)} risques maladies detectes." if diseases else "Aucune maladie detectee sur la periode.",
-        f"{resources.get('ec_alerts',0)} alertes EC (fertilisation) a verifier.",
+    air_temp = (sensor_summary.get("temperature_air_c") or {}).get("avg")
+    soil_hum = (sensor_summary.get("humidity_soil_pct") or {}).get("avg")
+    soil_ec = (sensor_summary.get("ec_soil_ms_cm") or {}).get("avg")
+    sensor_obs = [
+        f"Temperature air moyenne: {air_temp} C" if air_temp is not None else "Temperature air: Donnee non disponible",
+        f"Humidite sol moyenne: {soil_hum} %" if soil_hum is not None else "Humidite sol: Donnee non disponible",
+        f"EC sol moyenne: {soil_ec} mS/cm" if soil_ec is not None else "EC sol: Donnee non disponible",
     ]
 
     if not recs:
-        recs = [{"priority": 1, "action": "Continuer la surveillance reguliere de la ferme"}]
+        recs = [{"priority": 1, "action": "Continuer la surveillance reguliere de la zone"}]
 
     rec_lines = []
     for i, r in enumerate(recs[:3], start=1):
         urgency = "URGENT" if i == 1 and critical_alerts > 0 else "NORMAL"
-        rec_lines.append(f"[{i}] [{urgency}] {r.get('action','Action non disponible')} - Raison: priorite agronomique - Quand: cette semaine")
+        when = "maintenant" if urgency == "URGENT" else ("aujourd'hui" if i == 2 else "cette semaine")
+        rec_lines.append(f"[{i}] [{urgency}] {r.get('action','Action non disponible')} - Raison: priorite agronomique - Quand: {when}")
 
     return (
         "RESUME DU MOIS\n"
-        f"Sur {period}, le point principal est un statut global {status} avec un score moyen de {avg_score}/100. "
-        f"Le systeme a enregistre {total_alerts} alertes dont {critical_alerts} critiques. "
-        f"{'Toutes les zones sont stables.' if critical_alerts == 0 else 'Des interventions sont necessaires sur certaines zones.'}\n\n"
+        f"Sur {period}, le statut global est {status} avec un score moyen de {avg_score}/100. "
+        f"Le systeme a enregistre {total_alerts} alertes dont {critical_alerts} critiques.\n\n"
         "ZONE PAR ZONE\n"
         f"{chr(10).join(zone_lines)}\n\n"
         "HISTORIQUE\n"
         f"{hist_line}\n\n"
         "CE QUI S'EST BIEN PASSE\n"
-        f"- {good_points[0]}\n- {good_points[1]}\n- {good_points[2]}\n\n"
+        f"- Score moyen global: {avg_score}/100.\n"
+        f"- {health.get('days_normal',0)} jours en statut normal.\n"
+        f"- {resources.get('estimated_water_saved_liters',0)} L d'eau economisee (estimation).\n\n"
         "A SURVEILLER\n"
-        f"- {watch_points[0]}\n- {watch_points[1]}\n- {watch_points[2]}\n\n"
+        f"- {critical_alerts} alertes critiques a traiter en priorite.\n"
+        f"- {resources.get('ec_alerts',0)} alertes EC (fertilisation) a verifier.\n"
+        "- Confirmer la stabilite des mesures sur toute la periode.\n\n"
+        "INDICATEURS CAPTEURS\n"
+        f"- {sensor_obs[0]}\n"
+        f"- {sensor_obs[1]}\n"
+        f"- {sensor_obs[2]}\n\n"
         "RECOMMANDATIONS POUR LE MOIS PROCHAIN\n"
         f"{chr(10).join(rec_lines)}"
     )
+

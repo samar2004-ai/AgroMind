@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/farms.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, desc
 from sqlalchemy.orm import Session
@@ -15,6 +20,7 @@ from app.services.farm_rules import (
 router = APIRouter(tags=["Farms"])
 
 
+# JURY-FUNC: Recupere les donnees pour: get farm or 404.
 def _get_farm_or_404(db: Session, farm_id: int) -> models.Farm:
     farm = db.query(models.Farm).filter(models.Farm.id == farm_id).first()
     if not farm:
@@ -22,24 +28,29 @@ def _get_farm_or_404(db: Session, farm_id: int) -> models.Farm:
     return farm
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: ensure farm access.
 def _ensure_farm_access(current_user: models.User, farm: models.Farm):
+    if (current_user.role or "").lower() == "admin":
+        return
     if farm.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces refuse.")
 
 
 @router.get("/user/{user_id}")
+# JURY-FUNC: Recupere les donnees pour: get user farms.
 def get_user_farms(
     user_id: int,
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    if user_id != current_user.id:
+    if user_id != current_user.id and (current_user.role or "").lower() != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces refuse.")
     farms = db.query(models.Farm).filter(models.Farm.user_id == user_id).all()
     return [schemas.FarmResponse.from_orm(farm) for farm in farms]
 
 
 @router.get("/{farm_id}")
+# JURY-FUNC: Recupere les donnees pour: get farm.
 def get_farm(
     farm_id: int,
     db: Session = Depends(database.get_db),
@@ -51,6 +62,7 @@ def get_farm(
 
 
 @router.get("/{farm_id}/capacity")
+# JURY-FUNC: Recupere les donnees pour: get farm capacity.
 def get_farm_capacity(
     farm_id: int,
     db: Session = Depends(database.get_db),
@@ -75,6 +87,7 @@ def get_farm_capacity(
 
 
 @router.post("/{farm_id}/zones/validate-change")
+# JURY-FUNC: Valide les preconditions/regles pour: validate zone change.
 def validate_zone_change(
     farm_id: int,
     request: schemas.ZoneValidateChangeRequest,
@@ -98,8 +111,6 @@ def validate_zone_change(
         surface = payload.get("surface")
         try:
             surface = require_positive_surface(surface, "Surface zone")
-            if surface > remaining_before + 1e-9:
-                errors.append("Surface insuffisante pour ajouter cette zone.")
             remaining_after = remaining_before - surface
         except HTTPException as exc:
             errors.append(exc.detail)
@@ -115,8 +126,6 @@ def validate_zone_change(
                     new_surface = require_positive_surface(payload.get("surface", zone.surface), "Surface zone")
                     used_without = get_used_surface(db, farm_id, exclude_zone_id=zone.id)
                     remaining_after = total - (used_without + new_surface)
-                    if used_without + new_surface > total + 1e-9:
-                        errors.append("Surface insuffisante apres modification.")
                     affected.append(zone.name or f"Zone {zone.id}")
                 except HTTPException as exc:
                     errors.append(exc.detail)
@@ -145,6 +154,7 @@ def validate_zone_change(
 
 
 @router.get("/{farm_id}/audit-logs")
+# JURY-FUNC: Recupere les donnees pour: get farm audit logs.
 def get_farm_audit_logs(
     farm_id: int,
     db: Session = Depends(database.get_db),
@@ -176,6 +186,7 @@ def get_farm_audit_logs(
 
 
 @router.post("")
+# JURY-FUNC: Cree une nouvelle ressource pour: create farm.
 def create_farm(
     farm_data: schemas.FarmCreate,
     user_id: int | None = None,
@@ -210,6 +221,7 @@ def create_farm(
 
 
 @router.put("/{farm_id}")
+# JURY-FUNC: Met a jour les donnees pour: update farm.
 def update_farm(
     farm_id: int,
     farm_data: schemas.FarmCreate,
@@ -263,6 +275,7 @@ def update_farm(
 
 
 @router.delete("/{farm_id}")
+# JURY-FUNC: Supprime ou nettoie les donnees pour: delete farm.
 def delete_farm(
     farm_id: int,
     db: Session = Depends(database.get_db),
@@ -277,3 +290,6 @@ def delete_farm(
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Erreur lors de la suppression de la ferme: {str(e)}")
+
+
+

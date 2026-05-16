@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Signup\components.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 // Reusable components for Signup page
 
 // LeafLogo SVG component used for decorative background logos
@@ -23,3 +28,5 @@ export const LeafLogo = ({ size = 24, color = '#C9A84C', opacity = 1, style }) =
       stroke={color} strokeWidth="2.5" strokeLinecap="round" opacity="0.45" />
   </svg>
 )
+
+

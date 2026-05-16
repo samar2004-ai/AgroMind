@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\SettingsFarmSetup\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useEffect, useMemo, useState, memo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { T } from '../../utils/helpers';
@@ -6,18 +11,22 @@ import { CULTURES, SF_CSS } from './constants';
 import { InputField } from './components';
 import { SOIL_TYPES } from '../Signup/constants';
 import { getAuthToken } from '../../utils/authToken';
+import AdminSettingsPanel from './AdminSettingsPanel';
 
 const StaticStyles = memo(() => <style>{SF_CSS}</style>);
-const SENSITIVE_FIELDS = ['total_surface', 'soil_type'];
 
+// JURY-FUNC: Orchestre la logique metier pour: num.
 const num = (value) => {
   const text = String(value ?? '').trim();
   if (!text) return null;
   const parsed = Number(text.replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : null;
 };
+// JURY-FUNC: Orchestre la logique metier pour: txt.
 const txt = (value) => String(value ?? '').trim();
+// JURY-FUNC: Orchestre la logique metier pour: headers.
 const headers = (token) => ({ 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) });
+// JURY-FUNC: Orchestre la logique metier pour: index to letters.
 const indexToLetters = (index) => {
   let n = index + 1;
   let result = '';
@@ -29,6 +38,7 @@ const indexToLetters = (index) => {
   return result;
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: zone name to index.
 const zoneNameToIndex = (name) => {
   const raw = txt(name);
   if (!raw) return null;
@@ -42,6 +52,7 @@ const zoneNameToIndex = (name) => {
   return index - 1;
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: map zone.
 const mapZone = (zone, nodes = []) => ({
   id: zone.id,
   name: zone.name ?? '',
@@ -52,7 +63,8 @@ const mapZone = (zone, nodes = []) => ({
   soilTypeOverride: zone.soil_type_override ?? '',
 });
 
-export default function SettingsFarmSetup() {
+// JURY-FUNC: Orchestre la logique metier pour: farmer settings panel.
+function FarmerSettingsPanel() {
   const { user, updateUser } = useAuth();
   const [editMode, setEditMode] = useState(null); // null | 'all'
   const [farmData, setFarmData] = useState({ farmId: null, farmName: '', location: '', soilType: '', totalSurface: '', zones: [] });
@@ -67,8 +79,7 @@ export default function SettingsFarmSetup() {
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [pendingFarmSave, setPendingFarmSave] = useState(false);
   const [reauthAction, setReauthAction] = useState(null); // null | 'farm-save' | 'zone-save' | 'zone-delete'
-  const [originalValues, setOriginalValues] = useState(null);
-  const [sensitiveChanges, setSensitiveChanges] = useState([]);
+  const [sensitiveChanges] = useState([]);
 
   const [zoneEditor, setZoneEditor] = useState(null); // {mode:'add'|'edit', zoneId, ...}
   const [verificationResult, setVerificationResult] = useState(null);
@@ -78,7 +89,9 @@ export default function SettingsFarmSetup() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
+  const [cultureOptions, setCultureOptions] = useState(CULTURES);
 
+  // JURY-FUNC: Orchestre la logique metier pour: api.
   const api = async (url, options = {}) => {
     const token = getAuthToken();
     const merged = {
@@ -91,15 +104,18 @@ export default function SettingsFarmSetup() {
     return body;
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: show success.
   const showSuccess = (message) => {
     setSuccessMsg(message);
     window.setTimeout(() => setSuccessMsg(''), 2000);
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: emit config changed.
   const emitConfigChanged = () => {
     window.dispatchEvent(new CustomEvent('farm-config-changed'));
   };
 
+  // JURY-FUNC: Recupere les donnees pour: load all.
   const loadAll = async () => {
     if (!user?.id) return;
     setLoadingData(true);
@@ -142,6 +158,31 @@ export default function SettingsFarmSetup() {
   }, [user?.id]);
 
   useEffect(() => {
+    let active = true;
+    const loadCultures = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/auth/system-cultures`);
+        const payload = await response.json().catch(() => ({}));
+        const values = Array.isArray(payload?.cultures) ? payload.cultures : [];
+        const mapped = values.map((value) => {
+          const clean = String(value || '').trim();
+          const label = clean ? clean.replace(/_/g, ' ') : '';
+          return { value: clean, label: label ? label.charAt(0).toUpperCase() + label.slice(1) : clean };
+        }).filter((item) => item.value);
+        if (active && mapped.length) {
+          setCultureOptions(mapped);
+        }
+      } catch {
+        // fallback to static constants
+      }
+    };
+    loadCultures();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!error) return undefined;
     const timer = window.setTimeout(() => setError(''), 3000);
     return () => window.clearTimeout(timer);
@@ -156,6 +197,8 @@ export default function SettingsFarmSetup() {
   const totalUsed = useMemo(() => capacity?.used_surface ?? 0, [capacity]);
   const totalFarm = useMemo(() => capacity?.total_surface ?? num(farmData.totalSurface) ?? 0, [capacity, farmData.totalSurface]);
   const remaining = useMemo(() => capacity?.remaining_surface ?? Math.max(totalFarm - totalUsed, 0), [capacity, totalFarm, totalUsed]);
+  const surfaceGap = useMemo(() => Number((totalFarm - totalUsed).toFixed(2)), [totalFarm, totalUsed]);
+  const hasSurfaceOverflow = surfaceGap < 0;
   const soilTypeOptions = useMemo(() => {
     const current = txt(farmData.soilType);
     if (!current) return SOIL_TYPES;
@@ -168,20 +211,10 @@ export default function SettingsFarmSetup() {
   }, [zoneEditor?.soilTypeOverride]);
   const isEditMode = editMode === 'all';
 
+  // JURY-FUNC: Met a jour les donnees pour: set farm field.
   const setFarmField = (key, val) => setFarmData((s) => ({ ...s, [key]: val }));
 
-  const openEditMode = () => {
-    setEditMode('all');
-    setError('');
-    setOriginalValues({
-      farm_name: txt(farmData.farmName),
-      total_surface: num(farmData.totalSurface),
-      soil_type: txt(farmData.soilType) || null,
-      location: txt(farmData.location) || null,
-    });
-    setSensitiveChanges([]);
-  };
-
+  // JURY-FUNC: Orchestre la logique metier pour: close edit.
   const closeEdit = () => {
     setEditMode(null);
     setZoneEditor(null);
@@ -191,72 +224,7 @@ export default function SettingsFarmSetup() {
     setPendingFarmSave(false);
   };
 
-  const validateFarmDraft = () => {
-    const farmName = txt(farmData.farmName);
-    const surface = num(farmData.totalSurface);
-    const selectedSoilType = txt(farmData.soilType);
-
-    if (!farmName || farmName.length < 2) {
-      setError('Le nom de la ferme est obligatoire (min 2 caracteres).');
-      return false;
-    }
-    if (!selectedSoilType || !soilTypeOptions.includes(selectedSoilType)) {
-      setError('Veuillez choisir un type de sol valide depuis la liste.');
-      return false;
-    }
-    if (surface == null || surface <= 0) {
-      setError('La surface totale doit etre un nombre positif.');
-      return false;
-    }
-    if (surface < totalUsed) {
-      setError(`La surface totale ne peut pas etre inferieure a ${totalUsed} hectare.`);
-      return false;
-    }
-    return true;
-  };
-
-  const requestFarmSave = () => {
-    setError('');
-    if (!validateFarmDraft()) {
-      return;
-    }
-    const currentValues = {
-      farm_name: txt(farmData.farmName),
-      total_surface: num(farmData.totalSurface),
-      soil_type: txt(farmData.soilType) || null,
-      location: txt(farmData.location) || null,
-    };
-    const baseValues = originalValues ? { ...originalValues } : currentValues;
-
-    const hasAnyChange =
-      (baseValues.farm_name || '') !== (currentValues.farm_name || '') ||
-      baseValues.total_surface !== currentValues.total_surface ||
-      (baseValues.soil_type || '') !== (currentValues.soil_type || '');
-
-    if (!hasAnyChange) {
-      setError('Aucune modification detectee.');
-      return;
-    }
-    const changes = [];
-    if ((baseValues.farm_name || '') !== (currentValues.farm_name || '')) {
-      changes.push(`Nom de la ferme: ${baseValues.farm_name || '-'} -> ${currentValues.farm_name || '-'}`);
-    }
-
-    if (SENSITIVE_FIELDS.includes('total_surface') && baseValues.total_surface !== currentValues.total_surface) {
-      changes.push(`Surface totale: ${baseValues.total_surface ?? '-'} hectare -> ${currentValues.total_surface ?? '-'} hectare`);
-    }
-    if (SENSITIVE_FIELDS.includes('soil_type') && (baseValues.soil_type || '') !== (currentValues.soil_type || '')) {
-      changes.push(`Type de sol: ${baseValues.soil_type || '-'} -> ${currentValues.soil_type || '-'}`);
-    }
-
-    setSensitiveChanges(changes);
-    setPendingFarmSave(true);
-    setReauthPassword('');
-    setConfirmChecked(false);
-    setReauthAction('farm-save');
-    setReauthOpen(true);
-  };
-
+  // JURY-FUNC: Orchestre la logique metier pour: perform zone save.
   const performZoneSave = async () => {
     if (!zoneEditor || !verificationResult?.valid) return;
     const selectedZoneSoilType = txt(zoneEditor.soilTypeOverride);
@@ -308,6 +276,7 @@ export default function SettingsFarmSetup() {
     showSuccess('Zone enregistree avec succes.');
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: perform zone delete.
   const performZoneDelete = async () => {
     if (!zoneDeleteTarget) return;
     await api(`${API_URL}/api/zones/${zoneDeleteTarget.id}`, { method: 'DELETE' });
@@ -318,6 +287,7 @@ export default function SettingsFarmSetup() {
     showSuccess('Zone supprimee avec succes.');
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: confirm reauth action.
   const confirmReauthAction = async () => {
     setError('');
     if (!confirmChecked) {
@@ -369,6 +339,7 @@ export default function SettingsFarmSetup() {
     }
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: open add zone.
   const openAddZone = () => {
     const maxIndex = farmData.zones.reduce((max, z) => {
       const idx = zoneNameToIndex(z.name);
@@ -382,13 +353,14 @@ export default function SettingsFarmSetup() {
       zoneId: null,
       name: defaultZoneName,
       surface: '',
-      cultureType: CULTURES[0]?.value || 'tomate',
+      cultureType: cultureOptions[0]?.value || 'tomate',
       nodeIds: '',
       cultureJustification: '',
       soilTypeOverride: '',
       reason: '',
     });
   };
+  // JURY-FUNC: Orchestre la logique metier pour: open edit zone.
   const openEditZone = (zone) => {
     setVerificationResult(null);
     setZoneEditor({
@@ -396,7 +368,7 @@ export default function SettingsFarmSetup() {
       zoneId: zone.id,
       name: zone.name || '',
       surface: zone.surface || '',
-      cultureType: zone.cultureType || CULTURES[0]?.value || 'tomate',
+      cultureType: zone.cultureType || cultureOptions[0]?.value || 'tomate',
       nodeIds: zone.nodeIds || '',
       cultureJustification: zone.cultureJustification || '',
       soilTypeOverride: zone.soilTypeOverride || '',
@@ -404,6 +376,7 @@ export default function SettingsFarmSetup() {
     });
   };
 
+  // JURY-FUNC: Met a jour les donnees pour: set zone editor field.
   const setZoneEditorField = (key, value) => {
     setVerificationResult(null);
     setZoneEditor((s) => ({ ...s, [key]: value }));
@@ -423,6 +396,7 @@ export default function SettingsFarmSetup() {
     return remaining + oldSurface - draftSurface;
   }, [zoneEditor, remaining, farmData.zones]);
 
+  // JURY-FUNC: Valide les preconditions/regles pour: validate zone draft.
   const validateZoneDraft = async () => {
     if (!zoneEditor) return;
     const selectedZoneSoilType = txt(zoneEditor.soilTypeOverride);
@@ -455,6 +429,7 @@ export default function SettingsFarmSetup() {
     }
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: save zone draft.
   const saveZoneDraft = async () => {
     if (!zoneEditor) return;
     if (!verificationResult?.valid) {
@@ -467,6 +442,7 @@ export default function SettingsFarmSetup() {
     setReauthOpen(true);
   };
 
+  // JURY-FUNC: Supprime ou nettoie les donnees pour: delete zone.
   const deleteZone = async () => {
     if (!zoneDeleteTarget) return;
     setError('');
@@ -476,6 +452,7 @@ export default function SettingsFarmSetup() {
     setReauthOpen(true);
   };
 
+  // JURY-FUNC: Orchestre la logique metier pour: change password.
   const changePassword = async () => {
     setPasswordMessage('');
     if (!currentPassword || !newPassword || !confirmPassword) return setPasswordMessage('Remplissez mot de passe actuel, nouveau et confirmation.');
@@ -504,35 +481,68 @@ export default function SettingsFarmSetup() {
   };
 
   return (
-    <div style={{ padding: '0 28px', paddingBottom: 60, background: T.bg, minHeight: '100vh', color: T.text }}>
+    <div style={{ padding: '0 22px', paddingBottom: 60, background: T.bg, minHeight: '100vh', color: T.text }}>
       <StaticStyles />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '32px 0 28px' }}>
-        <div>
-          <h1 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: T.accent }}>Parametres</h1>
-          <p style={{ margin: 0, fontSize: 14, color: T.textMuted }}>Ferme, zones, noeuds et preferences de suivi.</p>
+      <div style={{ maxWidth: 1360, margin: '0 auto', width: '100%' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            margin: '28px 0 18px',
+            border: `1px solid ${T.border}`,
+            background: 'linear-gradient(180deg, rgba(9,22,15,0.92), rgba(5,12,9,0.95))',
+            borderRadius: 16,
+            padding: '14px 16px',
+          }}
+        >
+          <div>
+            <h1 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 900, color: T.accent }}>Parametres ferme</h1>
+            <p style={{ margin: 0, fontSize: 13, color: T.textMuted }}>Consultation de la ferme, des zones et de la securite du compte.</p>
+          </div>
+          <div
+            style={{
+              border: '1px solid rgba(245,158,11,0.35)',
+              background: 'rgba(245,158,11,0.12)',
+              color: '#fbbf24',
+              borderRadius: 999,
+              padding: '5px 11px',
+              fontSize: 12,
+              fontWeight: 800,
+            }}
+          >
+            Mode consultation
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {!isEditMode ? (
-            <button type="button" onClick={openEditMode} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(74,222,128,0.6)', background: 'rgba(74,222,128,0.1)', color: '#86EFAC', fontWeight: 700, cursor: 'pointer' }}>
-              Activer edition
-            </button>
-          ) : (
-            <button type="button" onClick={closeEdit} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(248,113,113,0.6)', background: 'rgba(248,113,113,0.1)', color: '#FCA5A5', fontWeight: 700, cursor: 'pointer' }}>
-              Terminer edition
-            </button>
-          )}
-        </div>
-      </div>
 
       {error ? <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid #F8717130', background: '#F8717110', color: '#FCA5A5' }}>{error}</div> : null}
       {successMsg ? <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid #4ADE8030', background: '#4ADE8015', color: '#86EFAC' }}>{successMsg}</div> : null}
+      <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 10, border: '1px solid rgba(201,168,76,0.35)', background: 'rgba(201,168,76,0.08)', color: '#FCD34D', fontSize: 13 }}>
+        Pour modifier la ferme ou les zones, creez une demande depuis la page <strong>Gestion des demandes</strong>.
+      </div>
 
       <div>
           {loadingData ? <div style={{ marginBottom: 12, color: T.textSub }}>Chargement...</div> : null}
-          <div className="sf-card" style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 13, color: T.textSub, fontWeight: 700 }}>
-              {totalUsed} hectare utilises / {totalFarm} hectare total - {Math.max(remaining, 0)} hectare disponibles
+          <div
+            className="sf-card"
+            style={{
+              marginBottom: 18,
+              border: hasSurfaceOverflow ? '1px solid rgba(248,113,113,0.45)' : undefined,
+              background: hasSurfaceOverflow ? 'rgba(127,29,29,0.12)' : undefined,
+            }}
+          >
+            <div style={{ fontSize: 13, color: hasSurfaceOverflow ? '#FCA5A5' : T.textSub, fontWeight: 700 }}>
+              {hasSurfaceOverflow
+                ? `${totalUsed} hectare utilises / ${totalFarm} hectare total - Depassement: ${Math.abs(surfaceGap)} hectare`
+                : `${totalUsed} hectare utilises / ${totalFarm} hectare total - ${Math.max(remaining, 0)} hectare disponibles`}
             </div>
+            {hasSurfaceOverflow ? (
+              <div style={{ marginTop: 6, fontSize: 12, color: '#FCA5A5' }}>
+                La surface utilisee depasse la surface totale. Verifiez les zones avant toute nouvelle modification.
+              </div>
+            ) : null}
           </div>
 
           <div className="sf-card" style={{ marginBottom: 18 }}>
@@ -542,13 +552,13 @@ export default function SettingsFarmSetup() {
                 <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>Identite, sol et surface globale.</p>
               </div>
               <span style={{ fontSize: 12, fontWeight: 700, color: isEditMode ? '#FCD34D' : T.textMuted }}>
-                {isEditMode ? 'Edition active' : 'Lecture seule'}
+                Lecture seule
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
               <div>
                 <label className="sf-label">Nom de la ferme</label>
-                <input className="sf-input" type="text" value={farmData.farmName} disabled={!isEditMode} onChange={(e) => setFarmField('farmName', e.target.value)} />
+                <input className="sf-input" type="text" value={farmData.farmName} disabled onChange={(e) => setFarmField('farmName', e.target.value)} />
               </div>
               <div>
                 <label className="sf-label">Emplacement</label>
@@ -565,7 +575,7 @@ export default function SettingsFarmSetup() {
                 <select
                   className="sf-input sf-select"
                   value={farmData.soilType}
-                  disabled={!isEditMode}
+                  disabled
                   onChange={(e) => setFarmField('soilType', e.target.value)}
                 >
                   <option value="">Selectionner un type de sol</option>
@@ -576,21 +586,9 @@ export default function SettingsFarmSetup() {
               </div>
               <div>
                 <label className="sf-label">Surface totale</label>
-                <input className="sf-input" type="number" value={farmData.totalSurface} disabled={!isEditMode} onChange={(e) => setFarmField('totalSurface', e.target.value)} />
+                <input className="sf-input" type="number" value={farmData.totalSurface} disabled onChange={(e) => setFarmField('totalSurface', e.target.value)} />
               </div>
             </div>
-            {isEditMode ? (
-              <div style={{ marginTop: 10, fontSize: 12, color: '#FCD34D' }}>
-                Minimum actuel: {totalUsed} hectare
-              </div>
-            ) : null}
-            {isEditMode ? (
-              <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-                <button type="button" onClick={requestFarmSave} style={{ padding: '9px 12px', borderRadius: 8, border: 'none', background: T.accent, color: '#000', cursor: 'pointer', fontWeight: 700 }}>
-                  Confirmer et sauvegarder
-                </button>
-              </div>
-            ) : null}
           </div>
 
           <div className="sf-card" style={{ marginBottom: 22 }}>
@@ -611,10 +609,23 @@ export default function SettingsFarmSetup() {
                 </button>
               ) : null}
             </div>
+            <div style={{ marginBottom: 10, fontSize: 12, color: T.textMuted }}>
+              Modification des zones disponible uniquement via demandes.
+            </div>
             {farmData.zones.map((z) => (
               <div key={z.id} className="sf-zone-card" style={{ marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><strong>{z.name}</strong> - {z.surface} hectare - {z.cultureType}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <div style={{ fontWeight: 800, color: T.text }}>{z.name}</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 999, border: `1px solid ${T.border}`, color: T.textSub, background: 'rgba(255,255,255,0.03)' }}>
+                        Surface: {z.surface} ha
+                      </span>
+                      <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 999, border: '1px solid rgba(201,168,76,0.3)', color: T.accent, background: 'rgba(201,168,76,0.1)' }}>
+                        Culture: {z.cultureType}
+                      </span>
+                    </div>
+                  </div>
                   {isEditMode ? (
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button type="button" onClick={() => openEditZone(z)} className="sf-edit-btn">Modifier</button>
@@ -642,7 +653,7 @@ export default function SettingsFarmSetup() {
                     <input className="sf-input" placeholder="Nom zone" value={zoneEditor.name} onChange={(e) => setZoneEditorField('name', e.target.value)} />
                     <input className="sf-input" type="number" placeholder="Surface" value={zoneEditor.surface} onChange={(e) => setZoneEditorField('surface', e.target.value)} />
                     <select className="sf-input sf-select" value={zoneEditor.cultureType} onChange={(e) => setZoneEditorField('cultureType', e.target.value)}>
-                      {CULTURES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      {cultureOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                     </select>
                     <input className="sf-input" placeholder="Noeuds (optionnel)" value={zoneEditor.nodeIds} onChange={(e) => setZoneEditorField('nodeIds', e.target.value.toUpperCase())} />
                     <select
@@ -715,10 +726,10 @@ export default function SettingsFarmSetup() {
               <p style={{ margin: '0 0 18px', fontSize: 13, color: T.textMuted }}>
                 Changez votre mot de passe depuis cette section.
               </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
-                <InputField label="Mot de passe actuel" value={currentPassword} onChange={setCurrentPassword} type="password" placeholder="********" />
-                <InputField label="Nouveau mot de passe" value={newPassword} onChange={setNewPassword} type="password" placeholder="********" />
-                <InputField label="Confirmation" value={confirmPassword} onChange={setConfirmPassword} type="password" placeholder="********" />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                <InputField label="Mot de passe actuel" value={currentPassword} onChange={setCurrentPassword} type="password" name="currentPassword" autoComplete="current-password" placeholder="********" />
+                <InputField label="Nouveau mot de passe" value={newPassword} onChange={setNewPassword} type="password" name="newPassword" autoComplete="new-password" placeholder="********" />
+                <InputField label="Confirmation" value={confirmPassword} onChange={setConfirmPassword} type="password" name="confirmPassword" autoComplete="new-password" placeholder="********" />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: passwordMessage.toLowerCase().includes('mis a jour') ? '#4ADE80' : '#F87171' }}>{passwordMessage}</span>
@@ -728,6 +739,7 @@ export default function SettingsFarmSetup() {
               </div>
           </div>
         </div>
+      </div>
 
       {reauthOpen ? (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1400 }}>
@@ -745,7 +757,7 @@ export default function SettingsFarmSetup() {
                 ))}
               </div>
             ) : null}
-            <input className="sf-input" type="password" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} placeholder="Mot de passe" />
+            <input className="sf-input" type="password" name="reauthPassword" autoComplete="current-password" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} placeholder="Mot de passe" />
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: T.textSub }}>
               <input
                 type="checkbox"
@@ -779,6 +791,15 @@ export default function SettingsFarmSetup() {
     </div>
   );
 }
+
+// JURY-FUNC: Orchestre la logique metier pour: settings farm setup.
+export default function SettingsFarmSetup() {
+  const { user } = useAuth();
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin';
+  return isAdmin ? <AdminSettingsPanel /> : <FarmerSettingsPanel />;
+}
+
+
 
 
 

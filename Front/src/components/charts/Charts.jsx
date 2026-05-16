@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\components\charts\Charts.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   ComposedChart,
@@ -11,6 +16,7 @@ import AlertRow from "../ui/AlertRow";
 const TS = { background: "#0e1a0b", border: "1px solid #1e293b", borderRadius: 8, fontSize: 11 };
 
 //  Wrapper carte graphique 
+// JURY-FUNC: Orchestre la logique metier pour: chart card.
 function ChartCard({ title, subtitle, height = 170, children }) {
   return (
     <div style={{ background: "#0e1a0b", border: "1px solid #0f2040", borderRadius: 14, padding: "14px 14px 8px" }}>
@@ -28,6 +34,7 @@ function ChartCard({ title, subtitle, height = 170, children }) {
 // 
 //  GRAPHIQUE TEMPRATURE + HUMIDIT AIR
 // 
+// JURY-FUNC: Orchestre la logique metier pour: temp hum chart.
 export function TempHumChart({ history }) {
   return (
     <ChartCard title=" Temprature & Humidit Air" subtitle="Dernires 40 mesures">
@@ -46,6 +53,7 @@ export function TempHumChart({ history }) {
 // 
 //  GRAPHIQUE HUMIDIT SOL
 // 
+// JURY-FUNC: Orchestre la logique metier pour: soil chart.
 export function SoilChart({ history }) {
   return (
     <ChartCard title=" Humidit du Sol" subtitle="Seuil critique : 30%">
@@ -70,6 +78,7 @@ export function SoilChart({ history }) {
 // 
 //  GRAPHIQUE QUALIT AIR
 // 
+// JURY-FUNC: Orchestre la logique metier pour: air chart.
 export function AirChart({ history }) {
   const last15 = history.slice(-15);
   const latest  = history[history.length - 1];
@@ -106,6 +115,7 @@ const SENSORS = [
   { key: "soilEC",         label: "EC Sol",      unit: "mS/cm", source: "Sol",    color: "#2dd4bf", yAxis: "yEc"   },
 ];
 
+// JURY-FUNC: Orchestre la logique metier pour: multi tooltip.
 function MultiTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
@@ -131,8 +141,10 @@ function MultiTooltip({ active, payload, label }) {
   );
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: multi axis chart.
 export function MultiAxisChart({ history }) {
   const [hidden, setHidden] = useState(new Set());
+  // JURY-FUNC: Orchestre la logique metier pour: toggle.
   const toggle = (key) =>
     setHidden((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
@@ -240,6 +252,7 @@ export function MultiAxisChart({ history }) {
 // 
 //  PANEL ALERTES
 // 
+// JURY-FUNC: Orchestre la logique metier pour: alerts panel.
 export function AlertsPanel({ alerts, onClear }) {
   return (
     <div style={{
@@ -278,6 +291,7 @@ export function AlertsPanel({ alerts, onClear }) {
 // 
 //  MINI SPARKLINE (COURBE SANS AXES)
 // 
+// JURY-FUNC: Orchestre la logique metier pour: mini sparkline.
 export function MiniSparkline({ data, dataKey, color, height = 30 }) {
   if (!data || data.length === 0) return <div style={{ height, width: "100%" }} />;
   const gradientId = `grad-${dataKey}-${Math.random().toString(36).substr(2, 5)}`;
@@ -308,6 +322,7 @@ export function MiniSparkline({ data, dataKey, color, height = 30 }) {
 // 
 //  VRAIE COURBE DTAILLE (AVEC AXES ET GRILLES)
 // 
+// JURY-FUNC: Orchestre la logique metier pour: real time curve.
 export function RealTimeCurve({ data, dataKey, color, height = "100%" }) {
   if (!data || data.length === 0) return <div style={{ height, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.2)" }}>En attente de donnes...</div>;
   const gradientId = `grad-real-${dataKey}-${Math.random().toString(36).substr(2, 5)}`;
@@ -345,8 +360,18 @@ export function RealTimeCurve({ data, dataKey, color, height = "100%" }) {
 // 
 //  COURBE MIXTE (PLUSIEURS LIGNES SUR LE MME AXE)
 // 
+// JURY-FUNC: Orchestre la logique metier pour: multi line curve.
 export function MultiLineCurve({ data, lines, height = "100%" }) {
   if (!data || data.length === 0) return <div style={{ height, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.2)" }}>En attente de donnes...</div>;
+  const hasRightAxis = lines.some((line) => line.yAxis === 'right');
+
+  // JURY-FUNC: Transforme/formate les donnees pour: format tick.
+  const formatTick = (val) => {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '--';
+    if (Math.abs(num) >= 1000) return Math.round(num).toString();
+    return Number(num.toFixed(1)).toString();
+  };
   
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -364,12 +389,21 @@ export function MultiLineCurve({ data, lines, height = "100%" }) {
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
         <XAxis dataKey="time" stroke="rgba(255,255,255,0.3)" fontSize={10} tickMargin={8} minTickGap={30} />
-        
-        <YAxis stroke="rgba(255,255,255,0.3)" fontSize={10} tickFormatter={(val) => Math.round(val)} domain={['auto', 'auto']} />
+        <YAxis yAxisId="left" stroke="rgba(255,255,255,0.3)" fontSize={10} tickFormatter={formatTick} domain={['auto', 'auto']} />
+        {hasRightAxis ? (
+          <YAxis yAxisId="right" orientation="right" stroke="rgba(255,255,255,0.3)" fontSize={10} tickFormatter={formatTick} domain={['auto', 'auto']} />
+        ) : null}
         
         <Tooltip
           contentStyle={{ backgroundColor: "rgba(10,20,13,0.95)", borderColor: "rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 13, color: "#fff", boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}
           labelStyle={{ color: "rgba(255,255,255,0.6)", marginBottom: 4 }}
+          formatter={(value, name, props) => {
+            const line = lines.find((l) => l.dataKey === props?.dataKey);
+            const num = Number(value);
+            if (!Number.isFinite(num)) return ['--', name];
+            const digits = Math.abs(num) >= 100 ? 0 : 1;
+            return [`${num.toFixed(digits)} ${line?.unit || ''}`.trim(), line?.label || name];
+          }}
         />
         
         {lines.map((line, idx) => {
@@ -377,6 +411,7 @@ export function MultiLineCurve({ data, lines, height = "100%" }) {
           return (
             <Area
               key={idx}
+              yAxisId={line.yAxis === 'right' ? 'right' : 'left'}
               type="monotone"
               dataKey={line.dataKey}
               name={line.label || line.dataKey}
@@ -391,4 +426,6 @@ export function MultiLineCurve({ data, lines, height = "100%" }) {
     </ResponsiveContainer>
   );
 }
+
+
 

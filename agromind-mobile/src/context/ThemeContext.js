@@ -1,21 +1,41 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\context\ThemeContext.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { useColorScheme } from 'nativewind';
 import { COLORS } from '../utils/constants';
 
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-  const [isDark, setIsDark] = useState(true);
+  const { colorScheme, setColorScheme } = useColorScheme();
+  const [isDark, setIsDark] = useState(colorScheme === 'dark' || true); // Default to true if undefined
+
+  useEffect(() => {
+    if (colorScheme) {
+      setIsDark(colorScheme === 'dark');
+    }
+  }, [colorScheme]);
+
+  // JURY-FUNC: Orchestre la logique metier pour: toggle theme.
+  const toggleTheme = () => {
+    const nextTheme = isDark ? 'light' : 'dark';
+    setIsDark(!isDark);
+    setColorScheme(nextTheme);
+  };
 
   const theme = useMemo(() => ({
     isDark,
-    toggleTheme: () => setIsDark(!isDark),
+    toggleTheme,
     colors: isDark ? {
       bg: '#050B07',
-      card: '#0A140D',
+      card: 'rgba(8,18,10,0.78)',
       cardBorder: 'rgba(74,222,128,0.08)',
-      text: '#FFFFFF',
-      textSub: '#A0B4AB',
-      textMuted: '#5A8070',
+      text: '#F3F6E9',
+      textSub: '#B1C5A5',
+      textMuted: '#7A9E7A',
       gold: '#C9A84C',
       danger: '#F87171',
       green: '#4ADE80',
@@ -40,3 +60,5 @@ export const ThemeProvider = ({ children }) => {
 };
 
 export const useTheme = () => useContext(ThemeContext);
+
+

@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Reports\components.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { T } from '../../utils/helpers';
 
 export const CustomTooltip = ({ active, payload, label }) => {
@@ -40,3 +45,5 @@ export const ChartCard = ({ title, children }) => (
     {children}
   </div>
 );
+
+

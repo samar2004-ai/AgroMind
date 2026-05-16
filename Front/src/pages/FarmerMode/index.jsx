@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\FarmerMode\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { healthColor, healthLabel, sColor, airLabel } from '../../utils/sensorHelpers';
 import { sensorCards } from './constants';
 
@@ -13,6 +18,7 @@ const STATUS_LABEL = {
   danger: 'Critique',
 };
 
+// JURY-FUNC: Orchestre la logique metier pour: farmer mode.
 export default function FarmerMode({ zones, current, health, onExit }) {
   const accent = healthColor(health);
   const cards = sensorCards(current).map((card) => ({
@@ -72,4 +78,6 @@ export default function FarmerMode({ zones, current, health, onExit }) {
     </div>
   );
 }
+
+
 

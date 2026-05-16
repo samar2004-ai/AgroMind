@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/recommendations.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from datetime import datetime
 import sys
 from pathlib import Path
@@ -17,6 +22,7 @@ if str(ai_root) not in sys.path:
 from ai.inference.ai_models import ml_engine
 from ai.inference.ai_rules import compute_health_score, evaluate_rules
 from app.services.report_prompt import build_monthly_report_prompt, build_monthly_report_text
+from app.services.ai_service import build_crop_features
 
 router = APIRouter(prefix="/api/recommendations", tags=["Recommendations"])
 reports_router = APIRouter(prefix="/api/reports", tags=["Reports"])
@@ -29,7 +35,23 @@ DISEASE_ALERT_PARAMETERS = {
     "coup_de_chaleur",
 }
 
+# Must match disease-scan business thresholds for consistent monthly reporting.
+SCAN_CONFIDENCE_MIN = 70.0
+SCAN_CONFIDENCE_HIGH = 85.0
 
+
+# JURY: Extrait la source des features crop depuis advice (format source=...; ...).
+def _extract_crop_source(advice: str | None) -> str | None:
+    if not advice:
+        return None
+    marker = "source="
+    if marker not in advice:
+        return None
+    raw = advice.split(marker, 1)[1]
+    return raw.split(";", 1)[0].strip() or None
+
+
+# JURY: Extrait un marqueur structure dans les conseils IA (ex: water_saved_liters=...).
 def _extract_resource_marker(advice: str, key: str) -> str | None:
     token = f"{key}="
     if token not in advice:
@@ -38,6 +60,7 @@ def _extract_resource_marker(advice: str, key: str) -> str | None:
     return raw.split(";", 1)[0].strip()
 
 
+# JURY: Construit une cle incidente stable pour compter correctement les incidents mensuels.
 def _incident_signature(alert: models.Alert) -> tuple[int, str, str]:
     """
     Stable incident key for monthly reports.
@@ -51,20 +74,22 @@ def _incident_signature(alert: models.Alert) -> tuple[int, str, str]:
     return (alert.zone_id, parameter, issue_key)
 
 
+# JURY: Produit la prochaine action irrigation interpretable a partir du contexte du mois.
 def _build_irrigation_next_action(resources: dict, health_summary: dict) -> str:
     avoided = int(resources.get("irrigation_avoided_rain") or 0)
     irrigation_alerts = int(resources.get("irrigation_alerts") or 0)
     status = str(health_summary.get("global_status") or "").upper()
 
+    if irrigation_alerts >= 3 or status == "CRITICAL":
+        return "Priorite immediate: faire un arrosage court tot le matin (6h-8h), puis verifier l'humidite du sol 30 min apres."
     if avoided >= 2:
         return "Reporter l'arrosage lors des episodes de pluie prevue et privilegier un controle humidite sol le matin."
-    if irrigation_alerts >= 3 or status == "CRITICAL":
-        return "Programmer un arrosage court tot le matin (6h-8h), puis verifier l'humidite du sol 30 min apres."
     if irrigation_alerts > 0 or status == "WARNING":
         return "Maintenir un arrosage modere en debut de journee et eviter l'arrosage en plein apres-midi."
     return "Aucun ajustement urgent: conserver le planning actuel avec verification humidite sol 1 fois par jour."
 
 
+# JURY: Calcule un score d'efficacite irrigation (0-100) base sur alertes et statut global.
 def _compute_irrigation_efficiency_score(resources: dict, health_summary: dict) -> int:
     avoided = int(resources.get("irrigation_avoided_rain") or 0)
     irrigation_alerts = int(resources.get("irrigation_alerts") or 0)
@@ -81,6 +106,231 @@ def _compute_irrigation_efficiency_score(resources: dict, health_summary: dict) 
         score -= 8
     return max(0, min(100, int(score)))
 
+
+# JURY: Estime l'eau economisee avec fallback conservateur si aucune mesure directe.
+def _estimate_water_saved_liters(avoided_count: int, measured_saved_liters: float) -> float:
+    """
+    Keep report coherent:
+    - Use measured markers when available.
+    - If no marker-based liters but avoided irrigations exist, estimate with a conservative baseline.
+    """
+    if measured_saved_liters > 0:
+        return measured_saved_liters
+    if avoided_count <= 0:
+        return 0.0
+    # Conservative fallback for open-field monthly reporting.
+    return round(float(avoided_count) * 25.0, 1)
+
+
+# JURY: Fonction metier `_count_unique_ec_incidents` utilisee dans le workflow API.
+def _count_unique_ec_incidents(alerts: list[models.Alert]) -> int:
+    ec_related = [
+        a
+        for a in alerts
+        if (a.parameter or "").lower() in {"soilec", "salinite_excessive"}
+    ]
+    daily_unique = set()
+    for alert in ec_related:
+        day_key = alert.created_at.date().isoformat() if alert.created_at else "unknown_day"
+        daily_unique.add((alert.zone_id, (alert.parameter or "").lower(), day_key))
+    return len(daily_unique)
+
+
+# JURY: Agrege les scans maladies (volume, confiance, top maladies) pour le reporting.
+def _build_disease_scan_summary(scans: list[models.DiseaseScan]) -> dict:
+    if not scans:
+        return {
+            "scans_count": 0,
+            "avg_confidence": 0,
+            "high_confidence_count": 0,
+            "medium_confidence_count": 0,
+            "low_confidence_count": 0,
+            "top_diseases": [],
+        }
+
+    confidences = [float(item.confidence or 0) for item in scans]
+    avg_conf = round(sum(confidences) / len(confidences), 1) if confidences else 0
+    high_count = sum(1 for c in confidences if c >= SCAN_CONFIDENCE_HIGH)
+    medium_count = sum(1 for c in confidences if SCAN_CONFIDENCE_MIN <= c < SCAN_CONFIDENCE_HIGH)
+    low_count = sum(1 for c in confidences if c < SCAN_CONFIDENCE_MIN)
+
+    stats = {}
+    for scan in scans:
+        key = (scan.predicted_disease or "inconnu").strip().lower()
+        if not key:
+            key = "inconnu"
+        if key not in stats:
+            stats[key] = {"count": 0, "sum_conf": 0.0}
+        stats[key]["count"] += 1
+        stats[key]["sum_conf"] += float(scan.confidence or 0)
+
+    top_diseases = sorted(
+        (
+            {
+                "name": disease_name,
+                "scans": values["count"],
+                "avg_confidence": round(values["sum_conf"] / values["count"], 1),
+            }
+            for disease_name, values in stats.items()
+        ),
+        key=lambda item: item["scans"],
+        reverse=True,
+    )[:5]
+
+    return {
+        "scans_count": len(scans),
+        "avg_confidence": avg_conf,
+        "high_confidence_count": high_count,
+        "medium_confidence_count": medium_count,
+        "low_confidence_count": low_count,
+        "top_diseases": top_diseases,
+    }
+
+
+# JURY: Statistiques robustes (min/max/moyenne) en filtrant les valeurs invalides.
+def _safe_stats(values: list[float | None], validator=None) -> dict:
+    clean = []
+    for v in values:
+        if v is None:
+            continue
+        fv = float(v)
+        if validator is not None and not validator(fv):
+            continue
+        clean.append(fv)
+    if not clean:
+        return {"min": None, "max": None, "avg": None}
+    return {
+        "min": round(min(clean), 2),
+        "max": round(max(clean), 2),
+        "avg": round(sum(clean) / len(clean), 2),
+    }
+
+
+# JURY: Resume les plages capteurs mensuelles pour le rapport agronomique.
+def _build_sensor_summary(measurements: list[models.Measurement]) -> dict:
+    in_range = lambda v, lo, hi: lo <= v <= hi
+    return {
+        "temperature_air_c": _safe_stats([m.temp_air for m in measurements], lambda v: in_range(v, -10, 65)),
+        "humidity_air_pct": _safe_stats([m.hum_air for m in measurements], lambda v: in_range(v, 0, 100)),
+        "humidity_soil_pct": _safe_stats([m.hum_sol for m in measurements], lambda v: in_range(v, 0, 100)),
+        "temperature_soil_c": _safe_stats([m.temp_sol for m in measurements], lambda v: in_range(v, 0, 70)),
+        "ec_soil_ms_cm": _safe_stats([m.ec_sol for m in measurements], lambda v: in_range(v, 0, 20)),
+        "light_lux": _safe_stats([m.light_lux for m in measurements], lambda v: in_range(v, 0, 120000)),
+        "air_ppm": _safe_stats([m.air_quality_ppm for m in measurements], lambda v: in_range(v, 250, 10000)),
+    }
+
+
+# JURY: Construit une vue canonique (front + export) pour garantir la coherence des infos affichees.
+def _build_export_consistency(payload: dict) -> dict:
+    period = str(payload.get("period") or "").strip() or "la periode"
+    health = payload.get("health_summary") or {}
+    alerts = payload.get("alerts_summary") or {}
+    resources = payload.get("resources") or {}
+    zones = payload.get("zone_summaries") or []
+    diseases = payload.get("diseases_detected") or []
+    recommendations = payload.get("top_recommendations") or []
+    by_parameter = alerts.get("by_parameter") or {}
+
+    status_label = {
+        "NORMAL": "Stable",
+        "WARNING": "Attention",
+        "CRITICAL": "Critique",
+        "NO_DATA": "Aucune donnee",
+    }.get(str(health.get("global_status") or "NO_DATA").upper(), "Aucune donnee")
+
+    has_real_data = (
+        int(health.get("avg_score") or 0) > 0
+        or int(alerts.get("total") or 0) > 0
+        or int(health.get("days_normal") or 0) > 0
+        or int(health.get("days_warning") or 0) > 0
+        or int(health.get("days_critical") or 0) > 0
+    )
+
+    if has_real_data:
+        summary_text = (
+            f"Sur {period}, statut {status_label}. "
+            f"Score moyen {int(health.get('avg_score') or 0)}/100. "
+            f"{int(alerts.get('unique_incidents') or 0)} incidents uniques, "
+            f"dont {int(alerts.get('critical') or 0)} critiques."
+        )
+    else:
+        summary_text = f"Aucune donnee capteur exploitable sur {period}."
+
+    top_alerts = sorted(
+        [{"name": str(k), "count": int(v or 0)} for k, v in by_parameter.items()],
+        key=lambda item: item["count"],
+        reverse=True,
+    )[:6]
+
+    watch_points = []
+    if int(alerts.get("critical") or 0) > 0:
+        watch_points.append(f"{int(alerts.get('critical') or 0)} alertes critiques a traiter.")
+    if len(diseases) > 0:
+        watch_points.append(f"{len(diseases)} type(s) de maladies detectees.")
+    if int(resources.get("ec_alerts") or 0) > 0:
+        watch_points.append(f"{int(resources.get('ec_alerts') or 0)} alertes EC a verifier.")
+
+    positive_points = []
+    if int(resources.get("irrigation_avoided_rain") or 0) > 0:
+        positive_points.append(f"{int(resources.get('irrigation_avoided_rain') or 0)} arrosage(s) evites via meteo.")
+    if float(resources.get("estimated_water_saved_liters") or 0) > 0:
+        positive_points.append(f"{float(resources.get('estimated_water_saved_liters') or 0)} L d eau economises.")
+    if any(int(zone.get("avg_score") or 0) >= 70 for zone in zones):
+        positive_points.append("Au moins une zone est restee stable.")
+
+    return {
+        "version": 1,
+        "order": [
+            "summary",
+            "kpis",
+            "zones",
+            "alerts",
+            "resources",
+            "diseases",
+            "key_points",
+            "recommendations",
+        ],
+        "summary": {
+            "has_real_data": has_real_data,
+            "text": summary_text,
+            "status_label": status_label,
+        },
+        "kpis": {
+            "avg_score": int(health.get("avg_score") or 0),
+            "unique_incidents": int(alerts.get("unique_incidents") or 0),
+            "alerts_total": int(alerts.get("total") or 0),
+            "days_critical": int(health.get("days_critical") or 0),
+        },
+        "zones": zones,
+        "top_alerts": top_alerts,
+        "resources": {
+            "enabled": any(
+                [
+                    resources.get("estimated_water_saved_liters") is not None,
+                    resources.get("irrigation_avoided_rain") is not None,
+                    resources.get("irrigation_alerts") is not None,
+                    resources.get("ec_alerts") is not None,
+                    payload.get("irrigation_efficiency_score") is not None,
+                    bool(str(payload.get("irrigation_next_action") or "").strip()),
+                ]
+            ),
+            "water_saved_liters": resources.get("estimated_water_saved_liters"),
+            "irrigation_avoided_rain": resources.get("irrigation_avoided_rain"),
+            "irrigation_alerts": resources.get("irrigation_alerts"),
+            "ec_alerts": resources.get("ec_alerts"),
+            "irrigation_efficiency_score": payload.get("irrigation_efficiency_score"),
+            "irrigation_next_action": payload.get("irrigation_next_action"),
+        },
+        "diseases": diseases,
+        "key_points": {
+            "enabled": len(positive_points) > 0 or len(watch_points) > 0,
+            "positive": positive_points,
+            "watch": watch_points,
+        },
+        "recommendations": recommendations,
+    }
+
+# JURY: Controle que la zone appartient bien a la ferme de l'utilisateur courant.
 def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
     zone = db.query(models.Zone).filter(models.Zone.id == zone_id).first()
     if not zone:
@@ -94,6 +344,7 @@ def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
         raise HTTPException(status_code=403, detail="Access denied")
 
 
+# JURY: Valide les preconditions de securite et de donnees dans `_ensure_farm_access`.
 def _ensure_farm_access(db: Session, current_user: models.User, farm_id: int) -> models.Farm:
     farm = db.query(models.Farm).filter(models.Farm.id == farm_id).first()
     if not farm:
@@ -103,6 +354,7 @@ def _ensure_farm_access(db: Session, current_user: models.User, farm_id: int) ->
     return farm
 
 
+# JURY: Valide le format `YYYY-MM` des requetes de synthese mensuelle.
 def _validate_month_key(month: str) -> str:
     try:
         datetime.strptime(month, "%Y-%m")
@@ -111,6 +363,7 @@ def _validate_month_key(month: str) -> str:
     return month
 
 
+# JURY: Fonction metier `_resolve_water_scope` utilisee dans le workflow API.
 def _resolve_water_scope(
     db: Session,
     current_user: models.User,
@@ -128,6 +381,7 @@ def _resolve_water_scope(
     return "zone", int(zone_id)
 
 
+# JURY: Valide les preconditions de securite et de donnees dans `_validate_non_negative`.
 def _validate_non_negative(value: float | None, label: str):
     if value is None:
         return
@@ -136,6 +390,7 @@ def _validate_non_negative(value: float | None, label: str):
 
 
 @reports_router.get("/monthly-water", response_model=schemas.MonthlyWaterEntryResponse)
+# JURY: Lit la saisie eau mensuelle (scope ferme ou zone).
 def get_monthly_water_entry(
     month: str = Query(..., description="Format YYYY-MM"),
     farm_id: int | None = Query(None),
@@ -177,6 +432,7 @@ def get_monthly_water_entry(
 
 
 @reports_router.put("/monthly-water", response_model=schemas.MonthlyWaterEntryResponse)
+# JURY: Cree/met a jour les valeurs eau du mois pour le reporting.
 def upsert_monthly_water_entry(
     payload: schemas.MonthlyWaterEntryUpsert,
     month: str = Query(..., description="Format YYYY-MM"),
@@ -229,6 +485,7 @@ def upsert_monthly_water_entry(
 
 
 @reports_router.delete("/monthly-water")
+# JURY: Supprime/ferme une ressource dans `delete_monthly_water_entry` en securisant l'operation.
 def delete_monthly_water_entry(
     month: str = Query(..., description="Format YYYY-MM"),
     farm_id: int | None = Query(None),
@@ -255,6 +512,7 @@ def delete_monthly_water_entry(
 
 
 @router.get("/zone/{zone_id}")
+# JURY: Retourne recommandations actionnables pour une zone donnee.
 def get_zone_recommendations(
     zone_id: int,
     db: Session = Depends(database.get_db),
@@ -298,10 +556,12 @@ def get_zone_recommendations(
         "ppm": latest.air_quality_ppm,
     }
 
+    soil_type = zone.soil_type_override or (farm.soil_type if farm else None)
+
     recommendations = evaluate_rules(
         data_dict,
         culture_type=zone.culture_type,
-        soil_type=farm.soil_type if farm else None,
+        soil_type=soil_type,
     )
     ml_prediction = ml_engine.predict_state(data_dict)
     health_score, zone_status = compute_health_score(recommendations, ml_prediction)
@@ -311,16 +571,62 @@ def get_zone_recommendations(
         key=lambda item: {"high": 0, "medium": 1, "low": 2}.get(item.get("criticality"), 3),
     )
 
+    crop_pred_row = (
+        db.query(models.Prediction)
+        .filter(
+            models.Prediction.measurement_id == latest.id,
+            models.Prediction.type == "crop_recommendation",
+        )
+        .order_by(models.Prediction.timestamp.desc())
+        .first()
+    )
+    if not crop_pred_row:
+        crop_pred_row = (
+            db.query(models.Prediction)
+            .join(models.Measurement, models.Measurement.id == models.Prediction.measurement_id)
+            .filter(
+                models.Measurement.zone_id == zone_id,
+                models.Prediction.type == "crop_recommendation",
+            )
+            .order_by(models.Prediction.timestamp.desc())
+            .first()
+        )
+
+    crop_result = None
+    crop_source = None
+    crop_confidence = None
+    crop_timestamp = None
+    if crop_pred_row:
+        crop_result = crop_pred_row.result
+        crop_source = _extract_crop_source(crop_pred_row.advice)
+        crop_confidence = crop_pred_row.confidence
+        crop_timestamp = crop_pred_row.timestamp.isoformat() if crop_pred_row.timestamp else None
+    else:
+        # Fallback for old measurements where crop_recommendation was not persisted yet.
+        features, source = build_crop_features(
+            data_dict=data_dict,
+            soil_type=soil_type,
+            weather_context=None,
+        )
+        crop_result = ml_engine.predict_crop(features)
+        crop_source = f"{source}:runtime_fallback"
+
     return {
         "status": "success",
         "zone_id": zone_id,
         "zone_name": zone.name,
         "culture_type": zone.culture_type,
-        "soil_type": farm.soil_type if farm else None,
+        "soil_type": soil_type,
         "health_score": health_score,
         "zone_status": zone_status,
         "recommended_action": sorted_recommendations[0]["action"] if sorted_recommendations else "Aucune action requise",
         "recommendations": sorted_recommendations,
+        "crop_recommendation": {
+            "crop": crop_result,
+            "source": crop_source,
+            "confidence": crop_confidence,
+            "timestamp": crop_timestamp,
+        },
         "ml_analysis": {
             "status": ml_prediction["ml_status"],
             "anomaly_detected": ml_prediction["anomaly_detected"],
@@ -333,6 +639,7 @@ def get_zone_recommendations(
 
 
 @reports_router.get("/monthly/{zone_id}")
+# JURY: Genere le rapport mensuel zone (KPI, incidents, recommandations).
 def get_monthly_report(
     zone_id: int,
     month: str = Query(..., description="Format YYYY-MM, ex: 2026-04"),
@@ -372,6 +679,12 @@ def get_monthly_report(
         12: "Decembre",
     }
     period_label = f"{month_names_fr.get(month_start.month, month_start.strftime('%B'))} {month_start.year}"
+
+    prev_month_end = month_start
+    if month_start.month == 1:
+        prev_month_start = month_start.replace(year=month_start.year - 1, month=12)
+    else:
+        prev_month_start = month_start.replace(month=month_start.month - 1)
 
     month_predictions_q = (
         db.query(models.Prediction)
@@ -415,6 +728,55 @@ def get_monthly_report(
         )
     )
     month_alerts = month_alerts_q.all()
+    month_measurements = (
+        db.query(models.Measurement)
+        .filter(
+            models.Measurement.zone_id == zone_id,
+            models.Measurement.timestamp >= month_start,
+            models.Measurement.timestamp < month_end,
+        )
+        .all()
+    )
+    prev_alerts_count = (
+        db.query(func.count(models.Alert.id))
+        .filter(
+            models.Alert.zone_id == zone_id,
+            models.Alert.created_at >= prev_month_start,
+            models.Alert.created_at < prev_month_end,
+        )
+        .scalar()
+        or 0
+    )
+    prev_predictions = (
+        db.query(models.Prediction)
+        .join(models.Measurement, models.Measurement.id == models.Prediction.measurement_id)
+        .filter(
+            models.Measurement.zone_id == zone_id,
+            models.Prediction.timestamp >= prev_month_start,
+            models.Prediction.timestamp < prev_month_end,
+            models.Prediction.type == "zone_health",
+        )
+        .all()
+    )
+    prev_scores = []
+    for p in prev_predictions:
+        advice_text = p.advice or ""
+        if "score=" in advice_text:
+            try:
+                raw_score = advice_text.split("score=", 1)[1].split(";", 1)[0].strip()
+                prev_scores.append(int(float(raw_score)))
+            except (ValueError, TypeError):
+                pass
+    prev_avg_score = int(round(sum(prev_scores) / len(prev_scores))) if prev_scores else None
+    month_scans = (
+        db.query(models.DiseaseScan)
+        .filter(
+            models.DiseaseScan.zone_id == zone_id,
+            models.DiseaseScan.created_at >= month_start,
+            models.DiseaseScan.created_at < month_end,
+        )
+        .all()
+    )
 
     critical_alerts = sum(1 for a in month_alerts if (a.criticality or "").lower() == "high")
     unique_incident_keys = {_incident_signature(a) for a in month_alerts}
@@ -488,12 +850,11 @@ def get_monthly_report(
     if estimated_water_saved_liters < 0:
         estimated_water_saved_liters = 0
 
-    ec_alerts = sum(
-        1
-        for a in month_alerts
-        if (a.parameter or "").lower() in {"soilec", "salinite_excessive"}
+    ec_alerts = _count_unique_ec_incidents(month_alerts)
+    estimated_water_saved_liters = _estimate_water_saved_liters(
+        irrigation_avoided_rain,
+        estimated_water_saved_liters,
     )
-    ec_alerts = max(ec_alerts, fertilizer_alerts_from_advice)
 
     top_recommendations = []
     top_actions = sorted(action_frequency.items(), key=lambda item: item[1], reverse=True)[:2]
@@ -528,6 +889,7 @@ def get_monthly_report(
             "by_parameter": by_parameter,
         },
         "diseases_detected": diseases_detected,
+        "disease_scan_summary": _build_disease_scan_summary(month_scans),
         "resources": resources_payload,
         "irrigation_efficiency_score": _compute_irrigation_efficiency_score(resources_payload, {"global_status": global_status}),
         "irrigation_next_action": _build_irrigation_next_action(
@@ -535,7 +897,15 @@ def get_monthly_report(
             {"global_status": global_status},
         ),
         "top_recommendations": top_recommendations,
+        "sensor_summary": _build_sensor_summary(month_measurements),
+        "comparison_previous_month": {
+            "avg_score_previous": prev_avg_score,
+            "avg_score_delta": (avg_score - prev_avg_score) if prev_avg_score is not None else None,
+            "alerts_previous": int(prev_alerts_count),
+            "alerts_delta": int(len(month_alerts) - int(prev_alerts_count)),
+        },
     }
+    report_payload["export_consistency"] = _build_export_consistency(report_payload)
 
     if include_prompt:
         report_payload["ai_prompt"] = build_monthly_report_prompt(report_payload)
@@ -546,6 +916,7 @@ def get_monthly_report(
 
 
 @reports_router.get("/monthly/farm/{farm_id}")
+# JURY: Genere le rapport mensuel global ferme (vision consolidee).
 def get_monthly_farm_report(
     farm_id: int,
     month: str = Query(..., description="Format YYYY-MM, ex: 2026-04"),
@@ -605,6 +976,14 @@ def get_monthly_farm_report(
                 "by_parameter": {},
             },
             "diseases_detected": [],
+            "disease_scan_summary": {
+                "scans_count": 0,
+                "avg_confidence": 0,
+                "high_confidence_count": 0,
+                "medium_confidence_count": 0,
+                "low_confidence_count": 0,
+                "top_diseases": [],
+            },
             "resources": {
                 "irrigation_alerts": 0,
                 "irrigation_avoided_rain": 0,
@@ -616,11 +995,18 @@ def get_monthly_farm_report(
             "zone_summaries": [],
             "top_recommendations": [{"priority": 1, "action": "Continuer la surveillance reguliere de la ferme"}],
         }
+        empty_payload["export_consistency"] = _build_export_consistency(empty_payload)
         if include_prompt:
             empty_payload["ai_prompt"] = build_monthly_report_prompt(empty_payload)
         if include_text:
             empty_payload["ai_report_text"] = build_monthly_report_text(empty_payload)
         return empty_payload
+
+    prev_month_end = month_start
+    if month_start.month == 1:
+        prev_month_start = month_start.replace(year=month_start.year - 1, month=12)
+    else:
+        prev_month_start = month_start.replace(month=month_start.month - 1)
 
     month_predictions_q = (
         db.query(models.Prediction, models.Measurement.zone_id)
@@ -667,6 +1053,55 @@ def get_monthly_farm_report(
         )
     )
     month_alerts = month_alerts_q.all()
+    month_measurements = (
+        db.query(models.Measurement)
+        .filter(
+            models.Measurement.zone_id.in_(zone_ids),
+            models.Measurement.timestamp >= month_start,
+            models.Measurement.timestamp < month_end,
+        )
+        .all()
+    )
+    prev_alerts_count = (
+        db.query(func.count(models.Alert.id))
+        .filter(
+            models.Alert.zone_id.in_(zone_ids),
+            models.Alert.created_at >= prev_month_start,
+            models.Alert.created_at < prev_month_end,
+        )
+        .scalar()
+        or 0
+    )
+    prev_predictions = (
+        db.query(models.Prediction)
+        .join(models.Measurement, models.Measurement.id == models.Prediction.measurement_id)
+        .filter(
+            models.Measurement.zone_id.in_(zone_ids),
+            models.Prediction.timestamp >= prev_month_start,
+            models.Prediction.timestamp < prev_month_end,
+            models.Prediction.type == "zone_health",
+        )
+        .all()
+    )
+    prev_scores = []
+    for p in prev_predictions:
+        advice_text = p.advice or ""
+        if "score=" in advice_text:
+            try:
+                raw_score = advice_text.split("score=", 1)[1].split(";", 1)[0].strip()
+                prev_scores.append(int(float(raw_score)))
+            except (ValueError, TypeError):
+                pass
+    prev_avg_score = int(round(sum(prev_scores) / len(prev_scores))) if prev_scores else None
+    month_scans = (
+        db.query(models.DiseaseScan)
+        .filter(
+            models.DiseaseScan.farm_id == farm_id,
+            models.DiseaseScan.created_at >= month_start,
+            models.DiseaseScan.created_at < month_end,
+        )
+        .all()
+    )
 
     critical_alerts = sum(1 for a in month_alerts if (a.criticality or "").lower() == "high")
     unique_incident_keys = {_incident_signature(a) for a in month_alerts}
@@ -753,12 +1188,11 @@ def get_monthly_farm_report(
     if estimated_water_saved_liters < 0:
         estimated_water_saved_liters = 0
 
-    ec_alerts = sum(
-        1
-        for a in month_alerts
-        if (a.parameter or "").lower() in {"soilec", "salinite_excessive"}
+    ec_alerts = _count_unique_ec_incidents(month_alerts)
+    estimated_water_saved_liters = _estimate_water_saved_liters(
+        irrigation_avoided_rain,
+        estimated_water_saved_liters,
     )
-    ec_alerts = max(ec_alerts, fertilizer_alerts_from_advice)
 
     top_recommendations = []
     top_actions = sorted(action_frequency.items(), key=lambda item: item[1], reverse=True)[:3]
@@ -781,6 +1215,8 @@ def get_monthly_farm_report(
             {
                 "zone_id": zone_id,
                 "zone_name": zone_name_by_id.get(zone_id, f"Zone {zone_id}"),
+                "culture_type": next((z.culture_type for z in zones if z.id == zone_id), None),
+                "soil_type": farm.soil_type,
                 "avg_score": zone_avg,
                 "alerts_total": zone_alert_count.get(zone_id, 0),
                 "critical_alerts": zone_critical_count.get(zone_id, 0),
@@ -813,6 +1249,7 @@ def get_monthly_farm_report(
             "by_parameter": by_parameter,
         },
         "diseases_detected": diseases_detected,
+        "disease_scan_summary": _build_disease_scan_summary(month_scans),
         "resources": resources_payload,
         "irrigation_efficiency_score": _compute_irrigation_efficiency_score(resources_payload, {"global_status": global_status}),
         "irrigation_next_action": _build_irrigation_next_action(
@@ -821,7 +1258,15 @@ def get_monthly_farm_report(
         ),
         "zone_summaries": zone_summaries,
         "top_recommendations": top_recommendations,
+        "sensor_summary": _build_sensor_summary(month_measurements),
+        "comparison_previous_month": {
+            "avg_score_previous": prev_avg_score,
+            "avg_score_delta": (avg_score - prev_avg_score) if prev_avg_score is not None else None,
+            "alerts_previous": int(prev_alerts_count),
+            "alerts_delta": int(len(month_alerts) - int(prev_alerts_count)),
+        },
     }
+    report_payload["export_consistency"] = _build_export_consistency(report_payload)
 
     if include_prompt:
         report_payload["ai_prompt"] = build_monthly_report_prompt(report_payload)
@@ -829,3 +1274,6 @@ def get_monthly_farm_report(
         report_payload["ai_report_text"] = build_monthly_report_text(report_payload)
 
     return report_payload
+
+
+

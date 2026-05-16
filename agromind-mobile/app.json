@@ -12,14 +12,36 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "AgroMind utilise la camera pour scanner les feuilles et detecter les maladies.",
+        "NSPhotoLibraryUsageDescription": "AgroMind utilise la galerie pour analyser une photo de feuille.",
+        "NSPhotoLibraryAddUsageDescription": "AgroMind peut enregistrer des images de diagnostic si necessaire."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "AgroMind utilise la camera pour scanner les feuilles et detecter les maladies.",
+          "photosPermission": "AgroMind utilise la galerie pour analyser une photo de feuille."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://192.168.46.95:8000"
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -1,4 +1,10 @@
-﻿from datetime import datetime, timedelta
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/measurements.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
+from datetime import datetime, timedelta
+from threading import Thread
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,8 +15,10 @@ from app import database, models, schemas
 from app.security import get_current_user, get_optional_user
 from app.routers.requests import (
     maybe_auto_complete_extension_on_first_data,
+    maybe_auto_complete_maintenance_on_data,
 )
-from app.services.ai_rules import compute_health_score, evaluate_rules
+from app.services.ai_service import run_ai_analysis
+from app.services.ai_rules import compute_health_score, evaluate_rules, get_contextual_thresholds
 from ai.inference.ai_models import ml_engine
 
 router = APIRouter(tags=["Measurements"])
@@ -18,6 +26,7 @@ STALE_NODE_WINDOW_MINUTES = 5
 FUTURE_DATA_TOLERANCE_MINUTES = 2
 
 
+# JURY: Recupere la zone cible; 404 si l'identifiant n'existe pas.
 def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
     zone = db.query(models.Zone).filter(models.Zone.id == zone_id).first()
     if not zone:
@@ -25,6 +34,7 @@ def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
     return zone
 
 
+# JURY: Controle que la zone appartient bien a la ferme de l'utilisateur courant.
 def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
     zone = _get_zone_or_404(db, zone_id)
     farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
@@ -34,6 +44,7 @@ def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
 
+# JURY: Controle d'acces par noeud en derivant la zone associee.
 def _ensure_node_access(db: Session, current_user: models.User, node_id: str):
     node = db.query(models.Node).filter(models.Node.node_id == node_id).first()
     if not node:
@@ -42,6 +53,7 @@ def _ensure_node_access(db: Session, current_user: models.User, node_id: str):
 
 
 @router.get("/latest")
+# JURY: Retourne la mesure la plus recente (zone specifique ou toutes zones du farmer).
 def get_latest_measurement(
     zone_id: Optional[int] = Query(None),
     db: Session = Depends(database.get_db),
@@ -89,13 +101,15 @@ def get_latest_measurement(
 
 
 @router.get("/latest_all_nodes")
+# JURY: Retourne la derniere mesure par noeud avec optimisation SQL (subquery max timestamp).
 def get_latest_all_nodes(
     db: Session = Depends(database.get_db),
     current_user: Optional[models.User] = Depends(get_optional_user),
 ):
     try:
         node_ids_query = None
-        if current_user is None:
+        is_admin = bool(current_user and str(current_user.role or "").lower() == "admin")
+        if current_user is None or is_admin:
             # Public access: return all nodes (ESP32 display, before login)
             node_ids_query = db.query(models.Node.node_id)
         else:
@@ -173,6 +187,7 @@ def get_latest_all_nodes(
 
 
 @router.get("/analysis/{zone_id}")
+# JURY: Lance l'analyse IA d'une zone (rules + ML) et calcule un score de sante interpretable.
 def analyze_zone(
     zone_id: int,
     db: Session = Depends(database.get_db),
@@ -219,7 +234,7 @@ def analyze_zone(
         zone = _get_zone_or_404(db, zone_id)
         farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
         culture_type = zone.culture_type
-        soil_type = farm.soil_type if farm else None
+        soil_type = zone.soil_type_override or (farm.soil_type if farm else None)
 
         # 1. Rule-Based Engine (context-aware: culture + soil)
         rules_recommendations = evaluate_rules(
@@ -227,6 +242,7 @@ def analyze_zone(
             culture_type=culture_type,
             soil_type=soil_type,
         )
+        thresholds = get_contextual_thresholds(culture_type=culture_type, soil_type=soil_type)
 
         # 2. Machine Learning Engine
         ml_prediction = ml_engine.predict_state(data_dict)
@@ -243,8 +259,10 @@ def analyze_zone(
             "data": data_dict,
             "ml_analysis": {
                 "status": ml_prediction["ml_status"],
-                "anomaly_detected": ml_prediction["anomaly_detected"]
+                "anomaly_detected": ml_prediction["anomaly_detected"],
+                "confidence": ml_prediction.get("ml_confidence"),
             },
+            "thresholds": thresholds,
             "rules_recommendations": rules_recommendations,
             "recommendations": rules_recommendations,
             "recommended_action": rules_recommendations[0]["action"] if rules_recommendations else "Aucune action requise"
@@ -258,6 +276,7 @@ def analyze_zone(
 
 @router.get("/analysis/farm")
 @router.get("/analysis-farm")
+# JURY: Agrege l'etat global de la ferme a partir des analyses de zones.
 def analyze_farm(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
@@ -318,9 +337,46 @@ def analyze_farm(
             "ppm": sum((m.air_quality_ppm or 0) for m in latest_measurements) / count,
         }
 
-        rules_recommendations = evaluate_rules(avg_data)
+        zones_map = {z.id: z for z in db.query(models.Zone).filter(models.Zone.id.in_(zone_ids)).all()}
+        farms_map = {f.id: f for f in farms}
+
+        per_zone_scores = []
+        per_zone_statuses = []
+        per_zone_recommendations = []
+        for m in latest_measurements:
+            zone = zones_map.get(m.zone_id)
+            farm = farms_map.get(zone.farm_id) if zone else None
+            culture_type = zone.culture_type if zone else None
+            soil_type = (zone.soil_type_override if zone and getattr(zone, "soil_type_override", None) else None) or (
+                farm.soil_type if farm else None
+            )
+            zone_data = {
+                "temperature": m.temp_air or 0,
+                "humidity": m.hum_air or 0,
+                "soilHumidity": m.hum_sol or 0,
+                "soilTemperature": m.temp_sol or 0,
+                "soilEC": m.ec_sol or 0,
+                "light": m.light_lux or 0,
+                "ppm": m.air_quality_ppm or 0,
+            }
+            zone_recs = evaluate_rules(zone_data, culture_type=culture_type, soil_type=soil_type)
+            zone_ml = ml_engine.predict_state(zone_data)
+            zone_score, zone_status = compute_health_score(zone_recs, zone_ml)
+            per_zone_scores.append(zone_score)
+            per_zone_statuses.append(zone_status)
+            if zone_recs:
+                per_zone_recommendations.append(zone_recs[0])
+
+        health_score = int(round(sum(per_zone_scores) / len(per_zone_scores))) if per_zone_scores else 0
+        if "CRITICAL" in per_zone_statuses:
+            health_status = "CRITICAL"
+        elif "WARNING" in per_zone_statuses:
+            health_status = "WARNING"
+        else:
+            health_status = "NORMAL"
+
         ml_prediction = ml_engine.predict_state(avg_data)
-        health_score, health_status = compute_health_score(rules_recommendations, ml_prediction)
+        rules_recommendations = per_zone_recommendations
 
         primary_farm = farms[0] if farms else None
         return {
@@ -347,6 +403,7 @@ def analyze_farm(
 
 
 @router.post("/")
+# JURY: Ingestion capteur: enregistre la mesure, declenche IA/alertes et automatisations metier.
 def create_measurement(
     measurement: schemas.MeasurementCreate,
     db: Session = Depends(database.get_db),
@@ -384,8 +441,14 @@ def create_measurement(
             node_public_id=measurement.node_id,
             zone_id=measurement.zone_id,
         )
+        maybe_auto_complete_maintenance_on_data(
+            db,
+            node_public_id=measurement.node_id,
+            zone_id=measurement.zone_id,
+        )
         db.commit()
         db.refresh(new_measurement)
+        Thread(target=run_ai_analysis, args=(new_measurement.id,)).start()
 
         return {"status": "success", "measurement_id": new_measurement.id}
     except HTTPException:
@@ -396,6 +459,7 @@ def create_measurement(
 
 
 @router.get("/zone/{zone_id}")
+# JURY: Historique des mesures d'une zone avec controle d'acces.
 def get_zone_measurements(
     zone_id: int,
     limit: int = Query(40, le=100),
@@ -431,6 +495,7 @@ def get_zone_measurements(
 
 
 @router.get("/node/{node_id}")
+# JURY: Historique des mesures d'un noeud avec controle d'acces.
 def get_node_measurements(
     node_id: str,
     limit: int = Query(40, le=100),
@@ -466,6 +531,7 @@ def get_node_measurements(
 
 
 @router.get("/health")
+# JURY: Endpoint technique de verification de disponibilite du module measurements.
 def health_check(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
@@ -490,4 +556,7 @@ def health_check(
             "error": str(e),
             "timestamp": datetime.utcnow().isoformat(),
         }
+
+
+
 

@@ -1,3 +1,8 @@
+"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/alerts.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from datetime import datetime, timedelta
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +17,7 @@ router = APIRouter(prefix="/alerts", tags=["Alerts"])
 ACTIVE_ALERT_FRESHNESS_MINUTES = 15
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: ensure zone access.
 def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
     """
     Verifie que la zone existe et qu'elle appartient a l'utilisateur courant.
@@ -30,6 +36,7 @@ def _ensure_zone_access(db: Session, current_user: models.User, zone_id: int):
 
 
 @router.get("/zone/{zone_id}", response_model=List[schemas.AlertResponse])
+# JURY-FUNC: Recupere les donnees pour: get alerts for zone.
 def get_alerts_for_zone(
     zone_id: int,
     include_resolved: bool = Query(False),
@@ -53,6 +60,7 @@ def get_alerts_for_zone(
 
 
 @router.get("/summary/{zone_id}", response_model=schemas.AlertSummary)
+# JURY-FUNC: Recupere les donnees pour: get alerts summary.
 def get_alerts_summary(zone_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
     # Verification acces utilisateur -> zone.
     _ensure_zone_access(db, current_user, zone_id)
@@ -84,6 +92,7 @@ def get_alerts_summary(zone_id: int, db: Session = Depends(database.get_db), cur
 
 
 @router.get("/recent", response_model=List[schemas.AlertResponse])
+# JURY-FUNC: Recupere les donnees pour: get recent alerts.
 def get_recent_alerts(
     limit: int = 50,
     include_resolved: bool = Query(False),
@@ -92,6 +101,7 @@ def get_recent_alerts(
 ):
     # Base query: alertes globales.
     query = db.query(models.Alert)
+    technical_parameter = "sensor_status"
 
     # Si utilisateur connecte: limiter aux alertes de ses fermes.
     if current_user is not None:
@@ -100,6 +110,13 @@ def get_recent_alerts(
             .join(models.Farm, models.Zone.farm_id == models.Farm.id)
             .filter(models.Farm.user_id == current_user.id)
         )
+        role = str(current_user.role or "").strip().lower()
+        if role == "admin":
+            # Admin/technicien: alertes techniques uniquement.
+            query = query.filter(models.Alert.parameter == technical_parameter)
+        else:
+            # Farmer: masquer les alertes purement techniques capteur/noeud.
+            query = query.filter(or_(models.Alert.parameter != technical_parameter, models.Alert.parameter == None))
 
     if not include_resolved:
         # On ne garde que les alertes encore ouvertes.
@@ -137,3 +154,6 @@ def get_recent_alerts(
 
     # Reponse finale: recentes d'abord + limite configurable.
     return query.order_by(models.Alert.created_at.desc()).limit(limit).all()
+
+
+

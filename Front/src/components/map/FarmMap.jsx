@@ -1,6 +1,12 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\components\map\FarmMap.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { MapContainer, Polygon, TileLayer, Tooltip as MapTooltip } from 'react-leaflet';
 import { MAP_CONFIG } from '../../utils/constants';
 
+// JURY-FUNC: Orchestre la logique metier pour: farm map.
 export default function FarmMap({ zones, selectedId, onZoneClick }) {
   const drawableZones = (zones || []).filter(
     (zone) => Array.isArray(zone?.coords) && zone.coords.length >= 3
@@ -61,4 +67,6 @@ export default function FarmMap({ zones, selectedId, onZoneClick }) {
     </div>
   );
 }
+
+
 

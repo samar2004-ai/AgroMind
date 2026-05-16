@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/prepare_training_data.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 import random
 from pathlib import Path
 
@@ -20,14 +25,17 @@ CULTURES = ["tomate", "ble", "mais", "olivier", "piment", "poivron", "pomme_de_t
 SOILS = ["argileux", "limoneux", "sableux"]
 
 
+# JURY-FUNC: Orchestre la logique metier pour: r.
 def _r(a: float, b: float) -> float:
     return round(random.uniform(a, b), 2)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: soil temperature from air.
 def _soil_temperature_from_air(temperature: float) -> float:
     return round(temperature - random.uniform(2.0, 5.0), 2)
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: build sample.
 def _build_sample(scenario: str) -> dict:
     if scenario == "normal":
         temperature = _r(20.0, 31.5)
@@ -71,6 +79,7 @@ def _build_sample(scenario: str) -> dict:
     }
 
 
+# JURY-FUNC: Orchestre la logique metier pour: ml prediction for sample.
 def _ml_prediction_for_sample(scenario: str, violations_count: int) -> dict:
     # Prediction simple/coherente pour enrichir compute_health_score(...)
     if scenario == "normal" and violations_count == 0:
@@ -85,6 +94,7 @@ def _ml_prediction_for_sample(scenario: str, violations_count: int) -> dict:
     return {"ml_status": "WARNING", "anomaly_detected": violations_count > 0}
 
 
+# JURY-FUNC: Orchestre la logique metier pour: generate dataset.
 def generate_dataset() -> pd.DataFrame:
     rows = []
     for scenario, count in TOTAL_BY_SCENARIO.items():
@@ -122,6 +132,7 @@ def generate_dataset() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# JURY-FUNC: Orchestre la logique metier pour: main.
 def main():
     random.seed(42)
 
@@ -142,3 +153,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+

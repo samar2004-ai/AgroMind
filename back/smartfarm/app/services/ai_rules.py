@@ -1,3 +1,8 @@
+﻿"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/ai_rules.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from copy import deepcopy
 
 
@@ -141,6 +146,7 @@ SOIL_ALIASES = {
 }
 
 
+# JURY-FUNC: Transforme/formate les donnees pour: normalize.
 def _normalize(value: str | None, aliases: dict[str, str]) -> str:
     if not value:
         return ""
@@ -148,6 +154,7 @@ def _normalize(value: str | None, aliases: dict[str, str]) -> str:
     return aliases.get(cleaned, cleaned)
 
 
+# JURY-FUNC: Recupere les donnees pour: get contextual thresholds.
 def get_contextual_thresholds(culture_type: str | None = None, soil_type: str | None = None) -> dict:
     thresholds = deepcopy(DEFAULT_THRESHOLDS)
 
@@ -174,6 +181,7 @@ def get_contextual_thresholds(culture_type: str | None = None, soil_type: str | 
     return thresholds
 
 
+# JURY-FUNC: Orchestre la logique metier pour: evaluate rules.
 def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str | None = None) -> list:
     """
     Evaluate sensor data against contextual rules and return recommendations.
@@ -185,37 +193,37 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
     temp = data.get("temperature")
     if temp is not None:
         if temp < (thresholds["temperature"]["min"] - ALERT_MARGINS["temperature"]):
-            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Activer le chauffage", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Proteger la culture (paillage/voile) et privilegier un arrosage en milieu de journee", "criticality": "high"})
         elif temp > (thresholds["temperature"]["max"] + ALERT_MARGINS["temperature"]):
-            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Activer la ventilation / ombrage", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Arrosage d appoint tot le matin et ombrage temporaire (filet) sur la zone exposee", "criticality": "high"})
 
     soil_hum = data.get("soilHumidity")
     if soil_hum is not None:
         if soil_hum < (thresholds["soilHumidity"]["min"] - ALERT_MARGINS["soilHumidity"]):
             recommendations.append({"parameter": "soilHumidity", "issue": "Too low", "action": "Irriguer 12 min puis re-mesurer", "criticality": "high"})
         elif soil_hum > (thresholds["soilHumidity"]["max"] + ALERT_MARGINS["soilHumidity"]):
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Arreter l'irrigation et drainer", "criticality": "medium"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Suspendre l irrigation et ouvrir/entretenir les rigoles de drainage", "criticality": "medium"})
 
     hum = data.get("humidity")
     if hum is not None:
         if hum < (thresholds["humidity"]["min"] - ALERT_MARGINS["humidity"]):
-            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Activer la brumisation", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Fractionner l irrigation en cycles courts (matin/soir) pour limiter le stress", "criticality": "medium"})
         elif hum > (thresholds["humidity"]["max"] + ALERT_MARGINS["humidity"]):
-            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Augmenter la ventilation", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Espacer les arrosages et eviter l arrosage nocturne", "criticality": "medium"})
 
     ppm = data.get("ppm")
     ppm_min = thresholds["ppm"].get("min")
     ppm_max = thresholds["ppm"].get("max")
     if ppm is not None:
         if ppm_min is not None and ppm < (ppm_min - ALERT_MARGINS["ppm"]):
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Enrichir en CO2 / reduire la ventilation", "criticality": "medium"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Verifier la coherence capteur CO2 et les conditions de mesure sur parcelle", "criticality": "low"})
         elif ppm_max is not None and ppm > (ppm_max + ALERT_MARGINS["ppm"]):
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Renouveler l'air immediatement", "criticality": "high"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Eloigner les sources de fumee/engins thermiques et recontroler sous 30 min", "criticality": "high"})
 
     light = data.get("light")
     if light is not None:
         if light < (thresholds["light"]["min"] - ALERT_MARGINS["light"]):
-            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Activer l'eclairage artificiel", "criticality": "low"})
+            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Verifier l ombrage excessif (arbres/filets) et suivre l evolution sur 24h", "criticality": "low"})
         elif light > (thresholds["light"]["max"] + ALERT_MARGINS["light"]):
             recommendations.append({"parameter": "light", "issue": "Too high", "action": "Deployer les filets d'ombrage", "criticality": "medium"})
 
@@ -229,9 +237,9 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
     soil_temp = data.get("soilTemperature")
     if soil_temp is not None:
         if soil_temp < (thresholds["soilTemperature"]["min"] - ALERT_MARGINS["soilTemperature"]):
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Rechauffer la zone racinaire", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Paillage organique pour proteger la zone racinaire du froid", "criticality": "medium"})
         elif soil_temp > (thresholds["soilTemperature"]["max"] + ALERT_MARGINS["soilTemperature"]):
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Refroidir le sol / ombrage", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Arrosage leger matinal + paillage pour limiter la surchauffe du sol", "criticality": "medium"})
 
     return recommendations
 
@@ -239,6 +247,7 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
 
 
 
+# JURY-FUNC: Orchestre la logique metier pour: compute health score.
 def compute_health_score(rules_violations: list, ml_prediction: dict | None = None, weather_context: dict | None = None, diseases: list | None = None) -> tuple[int, str]:
     score = 100
 
@@ -299,7 +308,7 @@ def compute_health_score(rules_violations: list, ml_prediction: dict | None = No
     return score, status
 
 
-# Seuils maladie adaptÃƒÂ©s par culture
+# Seuils maladie adaptÃƒÆ’Ã‚Â©s par culture
 _DISEASE_CROP_OVERRIDES = {
     "tomate": {
         "mildiou_hum_air_min":       75.0,   # plus sensible que la default (80)
@@ -340,6 +349,7 @@ _DISEASE_CROP_OVERRIDES = {
 }
 
 
+# JURY-FUNC: Orchestre la logique metier pour: detect disease risk.
 def detect_disease_risk(
     data: dict,
     culture_type: str | None = None,
@@ -378,7 +388,7 @@ def detect_disease_risk(
             "disease_name": "mildiou",
             "risk_level": level,
             "symptoms": f"Humidite air elevee ({hum_air:.0f}%), temperature moderee ({temp:.1f} C), faible lumiere.",
-            "recommended_action": "Traitement preventif et ventilation de la zone.",
+            "recommended_action": "Traitement preventif (ex: cuivre selon protocole) et arrosage au sol uniquement.",
             "capteurs_impliques": ["hum_air", "temperature", "light"],
         })
 
@@ -439,5 +449,8 @@ def detect_disease_risk(
         })
 
     return risks
+
+
+
 
 

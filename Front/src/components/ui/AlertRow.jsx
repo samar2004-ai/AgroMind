@@ -1,5 +1,11 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\components\ui\AlertRow.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 const COLORS = { danger: '#ef4444', warning: '#f59e0b', info: '#38bdf8', success: '#4ade80' };
 
+// JURY-FUNC: Orchestre la logique metier pour: alert row.
 export default function AlertRow({ type, msg, time }) {
   return (
     <div
@@ -19,3 +25,5 @@ export default function AlertRow({ type, msg, time }) {
     </div>
   );
 }
+
+

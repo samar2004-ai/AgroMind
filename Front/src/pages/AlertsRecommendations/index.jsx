@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\AlertsRecommendations\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { API_URL } from '../../config/api';
 import { T } from '../../utils/helpers';
@@ -7,18 +12,40 @@ import { cleanBrokenText } from '../../utils/textClean';
 import { buildRecommendationFromAlert } from './helpers';
 import RecCard from './RecCard';
 
+// JURY-FUNC: Orchestre la logique metier pour: alerts recommendations.
 export default function AlertsRecommendations() {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const canFetchZonesRef = useRef(true);
+  const seenKey = user?.id ? `sf_seen_alerts_${user.id}` : 'sf_seen_alerts_guest';
+
+  // JURY-FUNC: Recupere les donnees pour: get seen ids.
+  const getSeenIds = useCallback(() => {
+    try {
+      const raw = localStorage.getItem(seenKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  }, [seenKey]);
+
+  // JURY-FUNC: Cree une nouvelle ressource pour: add seen ids.
+  const addSeenIds = useCallback((ids) => {
+    if (!ids || ids.length === 0) return;
+    const current = getSeenIds();
+    ids.forEach((id) => current.add(String(id)));
+    localStorage.setItem(seenKey, JSON.stringify(Array.from(current)));
+  }, [getSeenIds, seenKey]);
 
   useEffect(() => {
     if (!user?.id) return;
 
     let mounted = true;
 
+    // JURY-FUNC: Recupere les donnees pour: fetch alerts.
     const fetchAlerts = async () => {
       try {
         const headers = {
@@ -27,7 +54,7 @@ export default function AlertsRecommendations() {
         };
         const hasAuth = Boolean(headers.Authorization);
 
-        const alertsRes = await fetch(`${API_URL}/alerts/recent?limit=200&include_resolved=false`, { headers });
+        const alertsRes = await fetch(`${API_URL}/alerts/recent?limit=200&include_resolved=true`, { headers });
         if (alertsRes.status === 401) {
           window.dispatchEvent(new Event('sf-auth-expired'));
           return;
@@ -56,7 +83,13 @@ export default function AlertsRecommendations() {
         }
         const zoneNameById = new Map((zones || []).map((zone) => [String(zone.id), zone.name || `Zone ${zone.id}`]));
 
-        const mapped = (backendAlerts || []).map((alert) => {
+        const seenIds = getSeenIds();
+        const mapped = (backendAlerts || [])
+          .filter((alert) => {
+            // Any alert already viewed in alerts page is hidden afterwards.
+            return !seenIds.has(String(alert.id));
+          })
+          .map((alert) => {
           const criticality = String(alert.criticality || '').toLowerCase();
           const type = criticality === 'high' ? 'danger' : criticality === 'medium' ? 'warning' : 'info';
 
@@ -70,14 +103,20 @@ export default function AlertsRecommendations() {
           };
         });
 
-        // Keep latest alert per zone+parameter+issue to avoid visual duplication noise.
+        // Keep latest unresolved first, otherwise latest resolved.
         const latestByKey = new Map();
         for (const alert of mapped) {
           const key = `${alert.zone_id}|${alert.parameter}|${alert.issue}`;
           const current = latestByKey.get(key);
+          const currentResolved = Boolean(current?.resolved_at);
+          const nextResolved = Boolean(alert?.resolved_at);
           const currentTs = current?.created_at ? new Date(current.created_at).getTime() : 0;
           const nextTs = alert?.created_at ? new Date(alert.created_at).getTime() : 0;
-          if (!current || nextTs >= currentTs) {
+          if (
+            !current ||
+            (currentResolved && !nextResolved) ||
+            (currentResolved === nextResolved && nextTs >= currentTs)
+          ) {
             latestByKey.set(key, alert);
           }
         }
@@ -85,8 +124,69 @@ export default function AlertsRecommendations() {
           (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
         );
 
+        // Fetch realtime analysis context per zone (value + thresholds + AI confidence).
+        const zoneIds = [...new Set(deduped.map((a) => a.zone_id).filter((z) => z != null))];
+        const zoneAnalysisEntries = await Promise.all(
+          zoneIds.map(async (zoneId) => {
+            try {
+              const res = await fetch(`${API_URL}/api/measurements/analysis/${zoneId}`, { headers });
+              if (!res.ok) return [String(zoneId), null];
+              const data = await res.json();
+              return [String(zoneId), data];
+            } catch {
+              return [String(zoneId), null];
+            }
+          })
+        );
+        const zoneAnalysisById = new Map(zoneAnalysisEntries);
+
+        // JURY-FUNC: Orchestre la logique metier pour: param to data key.
+        const paramToDataKey = (parameterRaw) => {
+          const p = String(parameterRaw || '').toLowerCase();
+          if (p.includes('soiltemperature') || (p.includes('temperature') && p.includes('sol'))) return 'soilTemperature';
+          if (p.includes('temperature')) return 'temperature';
+          if (p.includes('soilhumidity') || (p.includes('humidity') && p.includes('sol'))) return 'soilHumidity';
+          if (p.includes('humidity')) return 'humidity';
+          if (p.includes('soilec') || p === 'ec' || p.includes('soil ec')) return 'soilEC';
+          if (p.includes('light')) return 'light';
+          if (p.includes('ppm') || p.includes('airquality')) return 'ppm';
+          return null;
+        };
+        // JURY-FUNC: Orchestre la logique metier pour: unit for data key.
+        const unitForDataKey = (dataKey) => {
+          if (dataKey === 'temperature' || dataKey === 'soilTemperature') return 'Â°C';
+          if (dataKey === 'humidity' || dataKey === 'soilHumidity') return '%';
+          if (dataKey === 'soilEC') return 'mS/cm';
+          if (dataKey === 'light') return 'lux';
+          if (dataKey === 'ppm') return 'ppm';
+          return '';
+        };
+
+        const withContext = deduped.map((a) => {
+          const analysis = zoneAnalysisById.get(String(a.zone_id));
+          const dataKey = paramToDataKey(a.parameter);
+          const value = dataKey && analysis?.data ? analysis.data[dataKey] : null;
+          const unit = unitForDataKey(dataKey);
+          const thresholds = dataKey && analysis?.thresholds ? analysis.thresholds[dataKey] : null;
+          const thresholdText = thresholds
+            ? `${thresholds.min != null ? Number(thresholds.min).toFixed(1) : '--'} - ${thresholds.max != null ? Number(thresholds.max).toFixed(1) : '--'}${unit ? ` ${unit}` : ''}`
+            : null;
+          const urgency = a.type === 'danger' ? 'A faire maintenant' : a.type === 'warning' ? "A faire aujourd'hui" : 'Surveiller';
+          const confidence = analysis?.ml_analysis?.confidence;
+          return {
+            ...a,
+            liveValue: Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}${unit ? ` ${unit}` : ''}` : null,
+            liveThreshold: thresholdText,
+            urgency,
+            aiConfidence: Number.isFinite(Number(confidence)) ? Number(confidence) : null,
+          };
+        });
+
         if (mounted) {
-          setAlerts(deduped);
+          setAlerts(withContext);
+          // Once shown in Alerts page, alerts are considered seen.
+          const shownIds = withContext.map((a) => a.id);
+          addSeenIds(shownIds);
           setLoading(false);
         }
       } catch (err) {
@@ -104,7 +204,7 @@ export default function AlertsRecommendations() {
       mounted = false;
       clearInterval(interval);
     };
-  }, [user?.id]);
+  }, [addSeenIds, getSeenIds, user?.id]);
 
   useEffect(() => {
     canFetchZonesRef.current = true;
@@ -195,3 +295,5 @@ export default function AlertsRecommendations() {
     </div>
   );
 }
+
+

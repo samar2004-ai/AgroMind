@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy import inspect
 
 from app.database import SessionLocal, engine
-from app.models import Alert, Farm, Measurement, Node, Prediction, User
+from app.models import Alert, Farm, Measurement, Node, Prediction, RegistrationRequest, User
 from app.routers.auth import register
 from app.schemas import UserCreate
 from app.services import ai_service, node_health_service
@@ -139,7 +139,7 @@ def check_register_persists_gps() -> CheckResult:
     email = f"gps_{uuid.uuid4().hex[:8]}@example.com"
     phone = f"+216{uuid.uuid4().int % 10**8:08d}"
     created_user_id = None
-    created_farm_id = None
+    registration_id = None
     try:
         payload = UserCreate(
             firstName="Yes",
@@ -158,30 +158,63 @@ def check_register_persists_gps() -> CheckResult:
             numZones=1,
             zones=[],
         )
-        register(payload, db)
-        user = db.query(User).filter(User.email == email).first()
-        if not user:
-            return CheckResult("Register GPS persist", "FAIL", "User not found after register.")
-        farm = db.query(Farm).filter(Farm.user_id == user.id).first()
-        if not farm:
-            return CheckResult("Register GPS persist", "FAIL", "Farm not found after register.")
-        created_user_id = user.id
-        created_farm_id = farm.id
+        response = register(payload, db)
+        if response.get("status") != "pending_review":
+            return CheckResult(
+                "Register GPS persist",
+                "FAIL",
+                f"Unexpected register status: {response.get('status')}",
+            )
 
-        if farm.gps_lat is None or farm.gps_lng is None:
-            return CheckResult("Register GPS persist", "FAIL", "Farm created without GPS.")
+        registration_id = response.get("request_id")
+        if not registration_id:
+            return CheckResult("Register GPS persist", "FAIL", "Missing request_id in register response.")
+
+        registration = db.query(RegistrationRequest).filter(RegistrationRequest.id == registration_id).first()
+        if not registration:
+            return CheckResult("Register GPS persist", "FAIL", "Registration request not found after register.")
+
+        if registration.gps_lat is None or registration.gps_lng is None:
+            return CheckResult("Register GPS persist", "FAIL", "Registration request saved without GPS.")
+
+        created_user_id = registration.created_user_id
+        if created_user_id is None:
+            return CheckResult("Register GPS persist", "FAIL", "Pending user link is missing on registration.")
+
+        user = db.query(User).filter(User.id == created_user_id).first()
+        if not user:
+            return CheckResult("Register GPS persist", "FAIL", "Pending user not found after register.")
+
+        if (user.account_status or "").lower() != "pending_review":
+            return CheckResult(
+                "Register GPS persist",
+                "FAIL",
+                f"Unexpected user account_status: {user.account_status}",
+            )
+
+        farm = db.query(Farm).filter(Farm.user_id == user.id).first()
+        if farm is not None:
+            return CheckResult(
+                "Register GPS persist",
+                "FAIL",
+                "Farm should not be created before admin approval/activation workflow.",
+            )
+
         return CheckResult(
             "Register GPS persist",
             "PASS",
-            f"GPS saved ({farm.gps_lat}, {farm.gps_lng}) source={farm.location_source}.",
+            (
+                f"Pending request #{registration.id} saved with GPS "
+                f"({registration.gps_lat}, {registration.gps_lng}) and linked user status pending_review."
+            ),
         )
     finally:
         # cleanup test data
         try:
-            if created_farm_id is not None:
-                farm = db.query(Farm).filter(Farm.id == created_farm_id).first()
-                if farm:
-                    db.delete(farm)
+            if registration_id is not None:
+                registration = db.query(RegistrationRequest).filter(RegistrationRequest.id == registration_id).first()
+                if registration:
+                    db.delete(registration)
             if created_user_id is not None:
                 user = db.query(User).filter(User.id == created_user_id).first()
                 if user:

@@ -1,0 +1,272 @@
+{
+  "0": {
+    "class_name": "Olive___Aculus_olearius",
+    "name": {
+      "fr": "Olive___Aculus_olearius",
+      "en": "Olive___Aculus_olearius"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "1": {
+    "class_name": "Olive___Peacock_spot",
+    "name": {
+      "fr": "Olive___Peacock_spot",
+      "en": "Olive___Peacock_spot"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "2": {
+    "class_name": "Olive___healthy",
+    "name": {
+      "fr": "Olive___healthy",
+      "en": "Olive___healthy"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "3": {
+    "class_name": "Pepper,_bell___Bacterial_spot",
+    "name": {
+      "fr": "Pepper,_bell___Bacterial_spot",
+      "en": "Pepper,_bell___Bacterial_spot"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "4": {
+    "class_name": "Pepper,_bell___healthy",
+    "name": {
+      "fr": "Pepper,_bell___healthy",
+      "en": "Pepper,_bell___healthy"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "5": {
+    "class_name": "Potato___Early_blight",
+    "name": {
+      "fr": "Potato___Early_blight",
+      "en": "Potato___Early_blight"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "6": {
+    "class_name": "Potato___Late_blight",
+    "name": {
+      "fr": "Potato___Late_blight",
+      "en": "Potato___Late_blight"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "7": {
+    "class_name": "Potato___healthy",
+    "name": {
+      "fr": "Potato___healthy",
+      "en": "Potato___healthy"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "8": {
+    "class_name": "Tomato___Bacterial_spot",
+    "name": {
+      "fr": "Tomato___Bacterial_spot",
+      "en": "Tomato___Bacterial_spot"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "9": {
+    "class_name": "Tomato___Early_blight",
+    "name": {
+      "fr": "Tomato___Early_blight",
+      "en": "Tomato___Early_blight"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "10": {
+    "class_name": "Tomato___Late_blight",
+    "name": {
+      "fr": "Tomato___Late_blight",
+      "en": "Tomato___Late_blight"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "11": {
+    "class_name": "Tomato___Leaf_Mold",
+    "name": {
+      "fr": "Tomato___Leaf_Mold",
+      "en": "Tomato___Leaf_Mold"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "12": {
+    "class_name": "Tomato___Septoria_leaf_spot",
+    "name": {
+      "fr": "Tomato___Septoria_leaf_spot",
+      "en": "Tomato___Septoria_leaf_spot"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "13": {
+    "class_name": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "name": {
+      "fr": "Tomato___Spider_mites Two-spotted_spider_mite",
+      "en": "Tomato___Spider_mites Two-spotted_spider_mite"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "14": {
+    "class_name": "Tomato___Target_Spot",
+    "name": {
+      "fr": "Tomato___Target_Spot",
+      "en": "Tomato___Target_Spot"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "15": {
+    "class_name": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "name": {
+      "fr": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+      "en": "Tomato___Tomato_Yellow_Leaf_Curl_Virus"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "16": {
+    "class_name": "Tomato___Tomato_mosaic_virus",
+    "name": {
+      "fr": "Tomato___Tomato_mosaic_virus",
+      "en": "Tomato___Tomato_mosaic_virus"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  },
+  "17": {
+    "class_name": "Tomato___healthy",
+    "name": {
+      "fr": "Tomato___healthy",
+      "en": "Tomato___healthy"
+    },
+    "description": {
+      "fr": "Diagnostic IA, verifier sur terrain",
+      "en": "AI diagnosis, verify on field"
+    },
+    "treatment": {
+      "fr": "Verifier sur terrain",
+      "en": "Check on field"
+    }
+  }
+}

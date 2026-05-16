@@ -8,17 +8,17 @@ from metadata import CROP_PREFIXES
 
 def parse_args() -> argparse.Namespace:
     root = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description="Inspect PlantVillage subset for AgroMind.")
+    parser = argparse.ArgumentParser(description="Inspect prepared AgroMind subset for disease scan.")
     parser.add_argument(
         "--dataset-root",
         type=Path,
-        default=root / "ai" / "datasets" / "raw" / "PlantVillage",
+        default=root / "ai" / "datasets" / "processed" / "agromind_26",
         help="Path containing train/ and val/ directories.",
     )
     parser.add_argument(
         "--include-crops",
         type=str,
-        default="tomato,potato,grape,pepper,apple",
+        default="tomato,potato,grape,pepper,apple,olive",
         help="Comma-separated crops filter.",
     )
     return parser.parse_args()
@@ -64,4 +64,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

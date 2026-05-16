@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\pages\Reports\index.jsx
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useEffect, useState } from 'react';
 import { API_URL } from '../../config/api';
 import { useAuth } from '../../context/AuthContext';
@@ -5,6 +10,7 @@ import { T } from '../../utils/helpers';
 import { getAuthHeaders } from '../../utils/authToken';
 import MonthlyReport from './MonthlyReport';
 
+// JURY-FUNC: Orchestre la logique metier pour: reports.
 export default function Reports() {
   const { user, logout } = useAuth();
   const [farmId, setFarmId] = useState(user?.farmId || null);
@@ -16,6 +22,7 @@ export default function Reports() {
     if (!user?.id) return;
 
     let mounted = true;
+    // JURY-FUNC: Recupere les donnees pour: fetch farm.
     const fetchFarm = async () => {
       setLoadingFarm(true);
       setError('');
@@ -98,3 +105,5 @@ export default function Reports() {
     </div>
   );
 }
+
+

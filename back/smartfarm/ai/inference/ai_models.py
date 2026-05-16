@@ -153,6 +153,13 @@ class MLEngine:
         
         # Classification
         rf_prediction = self.rf_model.predict(X_input)[0]
+        confidence = None
+        if hasattr(self.rf_model, "predict_proba"):
+            try:
+                probs = self.rf_model.predict_proba(X_input)[0]
+                confidence = float(np.max(probs))
+            except Exception:
+                confidence = None
         
         # Anomaly Detection (1 = normal, -1 = anomaly)
         iso_prediction = self.iso_model.predict(X_input)[0]
@@ -160,7 +167,8 @@ class MLEngine:
 
         return {
             "ml_status": rf_prediction,
-            "anomaly_detected": is_anomaly
+            "anomaly_detected": is_anomaly,
+            "ml_confidence": confidence,
         }
 
     def predict_crop(self, soil_data: dict) -> str:

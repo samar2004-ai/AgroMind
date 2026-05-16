@@ -1,3 +1,8 @@
+﻿/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\agromind-mobile\src\hooks\useAIAnalysis.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api/api';
 
@@ -17,6 +22,7 @@ export const CRITICALITY_COLORS = {
  * Fetches AI analysis for a specific zone from the backend.
  * Returns { analysis, loading, error, refetch }
  */
+// JURY-FUNC: Orchestre la logique metier pour: use aianalysis.
 export function useAIAnalysis(zoneId) {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -55,3 +61,5 @@ export function useAIAnalysis(zoneId) {
 
   return { analysis, loading, error, refetch: fetchAnalysis };
 }
+
+

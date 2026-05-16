@@ -1,3 +1,8 @@
+/* JURY-OVERVIEW
+File: C:\Users\samar\OneDrive\Desktop\AgroMind\Front\src\utils\sensorHelpers.js
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+*/
+
 import { THRESHOLDS } from "./constants";
 
 //  Couleur selon valeur et seuils 
@@ -69,4 +74,6 @@ export const nowTime = () =>
 
 export const nowTimeShort = () =>
   new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+
 

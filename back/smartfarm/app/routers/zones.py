@@ -1,3 +1,8 @@
+"""JURY-OVERVIEW
+File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/zones.py
+Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+"""
+
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,8 +23,10 @@ from app.services.farm_rules import (
 )
 
 router = APIRouter(tags=["Zones"])
+CULTURES_KEY = "global_cultures"
 
 
+# JURY-FUNC: Recupere les donnees pour: get zone or 404.
 def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
     zone = db.query(models.Zone).filter(models.Zone.id == zone_id, models.Zone.is_active == True).first()  # noqa: E712
     if not zone:
@@ -27,11 +34,15 @@ def _get_zone_or_404(db: Session, zone_id: int) -> models.Zone:
     return zone
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: ensure farm access.
 def _ensure_farm_access(current_user: models.User, farm: models.Farm):
+    if (current_user.role or "").lower() == "admin":
+        return
     if farm.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces refuse.")
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: ensure zone access.
 def _ensure_zone_access(db: Session, current_user: models.User, zone: models.Zone):
     farm = db.query(models.Farm).filter(models.Farm.id == zone.farm_id).first()
     if not farm:
@@ -39,7 +50,30 @@ def _ensure_zone_access(db: Session, current_user: models.User, zone: models.Zon
     _ensure_farm_access(current_user, farm)
 
 
+# JURY-FUNC: Valide les preconditions/regles pour: ensure culture allowed by global settings.
+def _ensure_allowed_culture(db: Session, culture_type: str) -> None:
+    raw = str(culture_type or "").strip().lower().replace("-", "_").replace(" ", "_")
+    while "__" in raw:
+        raw = raw.replace("__", "_")
+    normalized = "".join(ch for ch in raw if ch.isalnum() or ch == "_").strip("_")
+    if not normalized:
+        raise HTTPException(status_code=422, detail="Type de culture invalide.")
+
+    setting = db.query(models.SystemSetting).filter(models.SystemSetting.key == CULTURES_KEY).first()
+    if not setting or not str(setting.value or "").strip():
+        return
+
+    allowed = {
+        str(item).strip().lower()
+        for item in str(setting.value).split(",")
+        if str(item).strip()
+    }
+    if normalized not in allowed:
+        raise HTTPException(status_code=422, detail="Type de culture non autorise. Contactez l administrateur.")
+
+
 @router.get("/farm/{farm_id}")
+# JURY-FUNC: Recupere les donnees pour: get farm zones.
 def get_farm_zones(
     farm_id: int,
     db: Session = Depends(database.get_db),
@@ -53,12 +87,13 @@ def get_farm_zones(
 
 
 @router.get("/user/{user_id}")
+# JURY-FUNC: Recupere les donnees pour: get user zones.
 def get_user_zones(
     user_id: int,
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    if user_id != current_user.id:
+    if user_id != current_user.id and (current_user.role or "").lower() != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces refuse.")
     farms = db.query(models.Farm).filter(models.Farm.user_id == user_id).all()
     farm_ids = [farm.id for farm in farms]
@@ -68,6 +103,7 @@ def get_user_zones(
 
 
 @router.get("/{zone_id}")
+# JURY-FUNC: Recupere les donnees pour: get zone.
 def get_zone(
     zone_id: int,
     db: Session = Depends(database.get_db),
@@ -79,6 +115,7 @@ def get_zone(
 
 
 @router.post("")
+# JURY-FUNC: Cree une nouvelle ressource pour: create zone.
 def create_zone(
     zone_data: schemas.ZoneCreate,
     db: Session = Depends(database.get_db),
@@ -91,6 +128,7 @@ def create_zone(
     try:
         zone_name = require_zone_name(zone_data.name)
         culture = require_culture_type(zone_data.culture_type)
+        _ensure_allowed_culture(db, culture)
         zone_surface = require_positive_surface(zone_data.surface, "Surface de la zone")
         ensure_zone_name_unique(db, zone_data.farm_id, zone_name)
         ensure_culture_duplicate_rule(
@@ -139,6 +177,7 @@ def create_zone(
 
 
 @router.put("/{zone_id}")
+# JURY-FUNC: Met a jour les donnees pour: update zone.
 def update_zone(
     zone_id: int,
     zone_data: schemas.ZoneCreate,
@@ -152,6 +191,7 @@ def update_zone(
     try:
         zone_name = require_zone_name(zone_data.name)
         culture = require_culture_type(zone_data.culture_type)
+        _ensure_allowed_culture(db, culture)
         zone_surface = require_positive_surface(zone_data.surface, "Surface de la zone")
         ensure_zone_name_unique(db, zone.farm_id, zone_name, exclude_zone_id=zone.id)
         ensure_culture_duplicate_rule(
@@ -200,6 +240,7 @@ def update_zone(
 
 
 @router.delete("/{zone_id}")
+# JURY-FUNC: Supprime ou nettoie les donnees pour: delete zone.
 def delete_zone(
     zone_id: int,
     reason: str | None = None,
@@ -244,3 +285,6 @@ def delete_zone(
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Erreur lors de la suppression de la zone: {str(e)}")
+
+
+

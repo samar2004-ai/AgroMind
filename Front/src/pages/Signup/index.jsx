@@ -233,6 +233,17 @@ export default function Signup() {
     try {
       const result = await sendSignupEmailCode(email);
       if (result?.success) {
+        if (result.verificationRequired === false) {
+          setEmailVerification({
+            sent: false,
+            verified: true,
+            loading: false,
+            message: result.message || 'Verification email desactivee sur cet environnement.',
+          });
+          if (goToEmailStep) setStep(3);
+          return true;
+        }
+
         setEmailVerification({
           sent: true,
           verified: false,
@@ -265,6 +276,17 @@ export default function Signup() {
     try {
       const result = await verifySignupEmail({ email, code });
       if (result?.success) {
+        if (result.verificationRequired === false) {
+          setEmailVerification({
+            sent: false,
+            verified: true,
+            loading: false,
+            message: result.message || 'Verification email desactivee sur cet environnement.',
+          });
+          setStep(3);
+          return;
+        }
+
         setEmailVerification({
           sent: true,
           verified: true,

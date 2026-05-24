@@ -278,6 +278,7 @@ export function AuthProvider({ children }) {
       });
       return {
         success: true,
+        verificationRequired: response.data?.verification_required !== false,
         message: response.data?.message || 'Code envoye par email.',
       };
     } catch (error) {
@@ -296,6 +297,7 @@ export function AuthProvider({ children }) {
       });
       return {
         success: true,
+        verificationRequired: response.data?.verification_required !== false,
         message: response.data?.message || 'Email verifie.',
       };
     } catch (error) {

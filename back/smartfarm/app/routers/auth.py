@@ -13,6 +13,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app import database, models, schemas
+from app.config import settings
 from app.security import create_access_token, get_current_user, hash_password, verify_password
 from app.services.notification_service import (
     EVENT_ACTIVATED,
@@ -43,6 +44,10 @@ PASSWORD_RESET_CODE_MINUTES = 10
 PASSWORD_RESET_MAX_ATTEMPTS = 5
 SIGNUP_EMAIL_CODE_MINUTES = 10
 SIGNUP_EMAIL_MAX_ATTEMPTS = 5
+
+
+def _signup_email_verification_required() -> bool:
+    return bool(settings.notifications_enabled and settings.email_notifications_enabled)
 
 
 # JURY: Normalise l'email (trim + lower) pour eviter les doublons dus a la casse.
@@ -389,7 +394,9 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Une demande d inscription est deja en cours pour ces informations.",
         )
-    verification_entry = _ensure_signup_email_code_valid(db, email, user_data.emailVerificationCode or "")
+    verification_entry = None
+    if _signup_email_verification_required():
+        verification_entry = _ensure_signup_email_code_valid(db, email, user_data.emailVerificationCode or "")
 
     if user_data.gpsLat is None or user_data.gpsLng is None:
         raise HTTPException(
@@ -451,7 +458,8 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             created_user_id=pending_user.id,
         )
         db.add(registration)
-        verification_entry.consumed_at = datetime.datetime.utcnow()
+        if verification_entry is not None:
+            verification_entry.consumed_at = datetime.datetime.utcnow()
         db.commit()
         db.refresh(registration)
         notify_registration_status_async(registration, EVENT_RECEIVED)
@@ -584,6 +592,12 @@ def send_signup_email_code(payload: schemas.SignupEmailCodeRequest, db: Session 
         raise HTTPException(status_code=400, detail="Email deja utilise.")
     if _has_blocking_registration(db, email, None):
         raise HTTPException(status_code=400, detail="Une demande d inscription est deja en cours pour cet email.")
+    if not _signup_email_verification_required():
+        return {
+            "status": "success",
+            "verification_required": False,
+            "message": "Verification email desactivee sur cet environnement.",
+        }
 
     now = datetime.datetime.utcnow()
     db.query(models.SignupEmailVerificationCode).filter(
@@ -612,8 +626,14 @@ def send_signup_email_code(payload: schemas.SignupEmailCodeRequest, db: Session 
 # JURY: Verifie le code email avant de passer aux etapes suivantes de l'inscription.
 def verify_signup_email(payload: schemas.VerifySignupEmailCodeRequest, db: Session = Depends(database.get_db)):
     email = _normalize_email(payload.email)
+    if not _signup_email_verification_required():
+        return {
+            "status": "success",
+            "verification_required": False,
+            "message": "Verification email desactivee sur cet environnement.",
+        }
     _ensure_signup_email_code_valid(db, email, payload.code, mark_verified=True)
-    return {"status": "success", "message": "Email verifie avec succes."}
+    return {"status": "success", "verification_required": True, "message": "Email verifie avec succes."}
 
 
 @router.post("/forgot-password")

@@ -31,9 +31,6 @@ export const validateField = (name, value, formData) => {
       return !value ? 'Le numro de tlphone est requis.' : !RE_PHONE.test(value) ? 'Le numro doit contenir uniquement des chiffres.' : '';
     case 'password':
       if (value.length < 8) return 'Minimum 8 caracteres.';
-      if (!/[A-Z]/.test(value)) return 'Ajoutez au moins 1 majuscule.';
-      if (!/[0-9]/.test(value)) return 'Ajoutez au moins 1 chiffre.';
-      if (!/[^A-Za-z0-9]/.test(value)) return 'Ajoutez au moins 1 caractere special.';
       return '';
     case 'confirmPassword':
       return value !== formData.password ? 'Les mots de passe ne correspondent pas.' : '';

@@ -42,6 +42,25 @@ function formatArea(value) {
   return `${display} hectare${rounded > 1 ? 's' : ''}`;
 }
 
+const toNumber = (value) => {
+  const n = parseFloat(String(value || '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const normalizeCultureValue = (value) =>
+  String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[-\s]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const toCultureLabel = (slug) =>
+  String(slug || '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
 // JURY-FUNC: Orchestre la logique metier pour: signup.
 export default function Signup() {
   const [step, setStep] = useState(1);
@@ -53,11 +72,14 @@ export default function Signup() {
     phone: '',
     password: '',
     confirmPassword: '',
+    emailVerificationCode: '',
     farmName: '',
     totalSurface: '',
     location: '',
+    locationName: '',
     gpsLat: null,
     gpsLng: null,
+    locationSource: 'web_gps_confirmed',
     soilType: '',
     crops: [],
     numZones: 1,
@@ -68,8 +90,16 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
   const [geoStatus, setGeoStatus] = useState('');
-  const [globalCrops, setGlobalCrops] = useState(CROPS_LIST);
-  const { signup, checkPhone, checkEmail } = useAuth();
+  const [globalCrops, setGlobalCrops] = useState(() => CROPS_LIST.map(normalizeCultureValue).filter(Boolean));
+  const [loadingCrops, setLoadingCrops] = useState(false);
+  const [culturesError, setCulturesError] = useState('');
+  const [emailVerification, setEmailVerification] = useState({
+    sent: false,
+    verified: false,
+    loading: false,
+    message: '',
+  });
+  const { signup, checkPhone, checkEmail, sendSignupEmailCode, verifySignupEmail } = useAuth();
   const navigate = useNavigate();
 
   const resolveLocationLabel = async (lat, lng) => {
@@ -128,27 +158,30 @@ export default function Signup() {
   useEffect(() => {
     let active = true;
     const loadCultures = async () => {
+      setLoadingCrops(true);
+      setCulturesError('');
       try {
         const response = await fetch(`${API_URL}/api/auth/system-cultures`);
         const payload = await response.json().catch(() => ({}));
         const values = Array.isArray(payload?.cultures) ? payload.cultures : [];
         const mapped = values
-          .map((value) => {
-            const clean = String(value || '').trim();
-            if (!clean) return '';
-            const label = clean.replace(/_/g, ' ');
-            return label.charAt(0).toUpperCase() + label.slice(1);
-          })
+          .map((value) => normalizeCultureValue(value))
           .filter(Boolean);
         if (active && mapped.length) {
-          setGlobalCrops(mapped);
+          setGlobalCrops(Array.from(new Set(mapped)));
           setFormData((current) => ({
             ...current,
             crops: current.crops.filter((crop) => mapped.includes(crop)),
           }));
+        } else if (active && values.length === 0) {
+          setCulturesError("Aucune culture n'est configuree cote admin.");
         }
       } catch {
-        // keep defaults
+        if (active) {
+          setCulturesError('Impossible de charger la liste des cultures depuis le backend.');
+        }
+      } finally {
+        if (active) setLoadingCrops(false);
       }
     };
     loadCultures();
@@ -159,7 +192,14 @@ export default function Signup() {
 
   // JURY-FUNC: Met a jour les donnees pour: set field.
   const setField = (name, value) => {
-    setFormData((current) => ({ ...current, [name]: value }));
+    setFormData((current) => ({
+      ...current,
+      [name]: value,
+      ...(name === 'email' ? { emailVerificationCode: '' } : {}),
+    }));
+    if (name === 'email') {
+      setEmailVerification({ sent: false, verified: false, loading: false, message: '' });
+    }
     setTouched((current) => ({ ...current, [name]: true }));
   };
 
@@ -178,6 +218,67 @@ export default function Signup() {
       newZones[index] = { ...newZones[index], [field]: value };
       return { ...prev, zones: newZones };
     });
+  };
+
+  // JURY-FUNC: Orchestre la logique metier pour: send signup email code.
+  const handleSendEmailCode = async ({ goToEmailStep = false } = {}) => {
+    const email = String(formData.email || '').trim();
+    if (!email) {
+      setApiError('Veuillez saisir votre email avant de demander le code.');
+      return false;
+    }
+
+    setApiError('');
+    setEmailVerification((current) => ({ ...current, loading: true, message: '' }));
+    try {
+      const result = await sendSignupEmailCode(email);
+      if (result?.success) {
+        setEmailVerification({
+          sent: true,
+          verified: false,
+          loading: false,
+          message: result.message || 'Code envoye par email.',
+        });
+        if (goToEmailStep) setStep(2);
+        return true;
+      }
+
+      setEmailVerification({ sent: false, verified: false, loading: false, message: '' });
+      setApiError(result?.message || "Impossible d'envoyer le code email.");
+      return false;
+    } finally {
+      setEmailVerification((current) => ({ ...current, loading: false }));
+    }
+  };
+
+  // JURY-FUNC: Orchestre la logique metier pour: verify signup email code.
+  const handleVerifyEmailCode = async () => {
+    const email = String(formData.email || '').trim();
+    const code = String(formData.emailVerificationCode || '').trim();
+    if (!email || !code) {
+      setApiError('Veuillez saisir email et code de verification.');
+      return;
+    }
+
+    setApiError('');
+    setEmailVerification((current) => ({ ...current, loading: true }));
+    try {
+      const result = await verifySignupEmail({ email, code });
+      if (result?.success) {
+        setEmailVerification({
+          sent: true,
+          verified: true,
+          loading: false,
+          message: result.message || 'Email verifie.',
+        });
+        setStep(3);
+      } else {
+        setEmailVerification((current) => ({ ...current, verified: false, message: '' }));
+        setApiError(result?.message || 'Code email invalide ou expire.');
+      }
+    } finally {
+      setEmailVerification((current) => ({ ...current, loading: false }));
+    }
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: handle next.
@@ -213,13 +314,17 @@ export default function Signup() {
       }
       
       setLoading(false);
-      setStep(2);
+      await handleSendEmailCode({ goToEmailStep: true });
     }
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: handle step2 next.
   const handleStep2Next = () => {
     setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
+    if (availableCrops.length === 0) {
+      setApiError("La liste des cultures n'est pas disponible. Verifiez la configuration admin.");
+      return;
+    }
     if (formData.gpsLat == null || formData.gpsLng == null) {
       setApiError('Veuillez detecter et confirmer la position GPS de votre ferme avant de continuer.');
       return;
@@ -241,7 +346,7 @@ export default function Signup() {
         numZones: formData.crops.length,
         zones: autoZones,
       }));
-      setStep(3);
+      setStep(4);
     }
   };
 
@@ -250,6 +355,11 @@ export default function Signup() {
     event.preventDefault();
     setTouched((prev) => ({ ...prev, farmName: true, totalSurface: true, soilType: true, crops: true }));
     setApiError('');
+    if (!emailVerification.verified) {
+      setApiError('Veuillez verifier votre email avant de finaliser l inscription.');
+      setStep(2);
+      return;
+    }
     if (formData.gpsLat == null || formData.gpsLng == null) {
       setApiError('Localisation GPS requise. Clique sur "Detecter ma position actuelle".');
       return;
@@ -263,8 +373,8 @@ export default function Signup() {
     }
 
     // Check if zones surface does not exceed total farm surface
-    const sumZones = formData.zones.reduce((sum, z) => sum + parseFloat(z.surface || 0), 0);
-    const totalSurface = parseFloat(formData.totalSurface || 0);
+    const sumZones = formData.zones.reduce((sum, z) => sum + toNumber(z.surface), 0);
+    const totalSurface = toNumber(formData.totalSurface);
 
     if (sumZones - totalSurface > 0.01) {
       setApiError(
@@ -278,7 +388,7 @@ export default function Signup() {
     const dataToSend = {
       ...formData,
       phone: formData.countryCode + formData.phone.replace(/^\+/, ''),
-      location: formData.location || null,
+      location: formData.locationName || formData.location || null,
       gpsLat: formData.gpsLat ?? null,
       gpsLng: formData.gpsLng ?? null,
       locationSource: formData.gpsLat != null && formData.gpsLng != null ? 'web_gps_confirmed' : null,
@@ -358,10 +468,10 @@ export default function Signup() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 32 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 24, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>
-                  {step === 1 ? 'Creer un compte' : step === 2 ? 'Configurer ma ferme' : 'Configurer mes secteurs'}
+                  {step === 1 ? 'Creer un compte' : step === 2 ? 'Confirmer l email' : step === 3 ? 'Configurer ma ferme' : 'Configurer mes secteurs'}
                 </div>
                 <div style={{ fontSize: 14, color: '#A3B8AD', marginTop: 4 }}>
-                  {step === 1 ? 'Etape 1/3 : Informations utilisateur' : step === 2 ? 'Etape 2/3 : Details de la ferme' : 'Etape 3/3 : Configuration des zones'}
+                  {step === 1 ? 'Etape 1/4 : Informations utilisateur' : step === 2 ? 'Etape 2/4 : Verification email' : step === 3 ? 'Etape 3/4 : Details de la ferme' : 'Etape 4/4 : Configuration des zones'}
                 </div>
               </div>
             </div>
@@ -456,13 +566,63 @@ export default function Signup() {
                 <FieldError message={touched.confirmPassword ? errors.confirmPassword : ''} />
               </div>
 
-              <button className="lp-btn" type="button" onClick={handleNext} style={{ marginTop: 12, padding: '18px', fontSize: 16, fontWeight: 800 }}>
-                <span style={{ position: 'relative', zIndex: 1 }}>Continuer vers la ferme &rarr;</span>
+              <button className="lp-btn" type="button" onClick={handleNext} disabled={loading || emailVerification.loading} style={{ marginTop: 12, padding: '18px', fontSize: 16, fontWeight: 800 }}>
+                <span style={{ position: 'relative', zIndex: 1 }}>{loading || emailVerification.loading ? 'Verification...' : 'Recevoir le code email ->'}</span>
               </button>
             </div>
           )}
 
           {step === 2 && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div style={{ background: 'rgba(201,168,76,0.06)', padding: '16px', borderRadius: 14, border: '1px solid rgba(201,168,76,0.14)' }}>
+                <div style={{ fontSize: 14, color: '#E8D080', fontWeight: 800, marginBottom: 6 }}>Code de verification</div>
+                <div style={{ fontSize: 12, color: '#A3B8AD', lineHeight: 1.5 }}>
+                  Un code a ete envoye a {String(formData.email || '').trim()}. Entrez-le pour continuer la creation de la ferme.
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Code recu par email</label>
+                <input
+                  className="lp-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={formData.emailVerificationCode}
+                  placeholder="123456"
+                  onChange={(event) => setField('emailVerificationCode', event.target.value.replace(/[^0-9]/g, ''))}
+                  style={{ padding: '16px 20px', fontSize: 18, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)', letterSpacing: '0.16em' }}
+                />
+              </div>
+
+              {emailVerification.message ? (
+                <div style={{ color: emailVerification.verified ? '#86EFAC' : '#A3B8AD', fontSize: 12, fontWeight: 700 }}>
+                  {emailVerification.message}
+                </div>
+              ) : null}
+
+              <button
+                className="lp-btn-secondary"
+                type="button"
+                onClick={() => handleSendEmailCode()}
+                disabled={emailVerification.loading}
+                style={{ justifyContent: 'center' }}
+              >
+                {emailVerification.loading ? 'Envoi...' : 'Renvoyer le code'}
+              </button>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+                <button className="lp-btn-secondary" type="button" onClick={() => setStep(1)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
+                  &larr;
+                </button>
+                <button className="lp-btn" type="button" onClick={handleVerifyEmailCode} disabled={emailVerification.loading} style={{ padding: '18px', fontSize: 16, fontWeight: 800 }}>
+                  <span style={{ position: 'relative', zIndex: 1 }}>{emailVerification.loading ? 'Verification...' : 'Continuer vers la ferme ->'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
             <div style={{ display: 'grid', gap: 12 }}>
               {[
                 ['farmName', 'Nom de la ferme', 'text', 'Ex : Ferme El Baraka'],
@@ -489,7 +649,14 @@ export default function Signup() {
               <div>
                 <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Cultures</label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-                  {availableCrops.map((crop) => {
+                  {culturesError ? (
+                    <div style={{ width: '100%', color: '#FBBF24', fontSize: 12, marginBottom: 4 }}>{culturesError}</div>
+                  ) : null}
+                  {loadingCrops ? (
+                    <div style={{ color: '#A3B8AD', fontSize: 12 }}>Chargement des cultures...</div>
+                  ) : availableCrops.length === 0 ? (
+                    <div style={{ color: '#A3B8AD', fontSize: 12 }}>Aucune culture disponible.</div>
+                  ) : availableCrops.map((crop) => {
                     const selected = formData.crops.includes(crop);
                     return (
                       <button
@@ -505,7 +672,7 @@ export default function Signup() {
                           cursor: 'pointer',
                         }}
                       >
-                        {crop}
+                        {toCultureLabel(crop)}
                       </button>
                     );
                   })}
@@ -536,6 +703,7 @@ export default function Signup() {
                           gpsLat: lat,
                           gpsLng: lng,
                           location: locationLabel || prev.location,
+                          locationName: locationLabel || prev.locationName,
                           locationConfirmed: false,
                         }));
                         setGeoStatus(`Position detectee: ${lat}, ${lng} (precision ~${Math.round(pos.coords.accuracy || 0)}m)`);
@@ -592,7 +760,7 @@ export default function Signup() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
-                <button className="lp-btn-secondary" type="button" onClick={() => setStep(1)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
+                <button className="lp-btn-secondary" type="button" onClick={() => setStep(2)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
                 </button>
                 <button className="lp-btn" type="button" onClick={handleStep2Next} style={{ padding: '18px', fontSize: 16, fontWeight: 800 }}>
@@ -602,7 +770,7 @@ export default function Signup() {
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div style={{ display: 'grid', gap: 16 }}>
               <div style={{ background: 'rgba(201,168,76,0.06)', padding: '12px 16px', borderRadius: 12, border: '1px solid rgba(201,168,76,0.12)', marginBottom: 4 }}>
                 <div style={{ fontSize: 13, color: '#E8D080', fontWeight: 600 }}>Configuration Automatique</div>
@@ -616,7 +784,7 @@ export default function Signup() {
                   <div key={index} style={{ padding: '16px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(201,168,76,0.1)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#C9A84C', textTransform: 'uppercase' }}>{zone.name}</div>
-                      <div style={{ fontSize: 11, background: 'rgba(52,211,153,0.1)', color: '#34D399', padding: '2px 8px', borderRadius: 10 }}>{zone.culture}</div>
+                      <div style={{ fontSize: 11, background: 'rgba(52,211,153,0.1)', color: '#34D399', padding: '2px 8px', borderRadius: 10 }}>{toCultureLabel(zone.culture)}</div>
                     </div>
                     <div style={{ display: 'grid', gap: 12 }}>
                       <div>
@@ -636,7 +804,7 @@ export default function Signup() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
-                <button className="lp-btn-secondary" type="button" onClick={() => setStep(2)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
+                <button className="lp-btn-secondary" type="button" onClick={() => setStep(3)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
                 </button>
                 <button className="lp-btn" type="submit" disabled={loading} style={{ padding: '18px', fontSize: 16, fontWeight: 800 }}>

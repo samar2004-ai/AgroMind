@@ -220,8 +220,9 @@ export function AuthProvider({ children }) {
         email,
         phone,
         password: userData.password,
+        emailVerificationCode: userData.emailVerificationCode,
         farmName: userData.farmName,
-        location: userData.location,
+        location: userData.locationName || userData.location,
         gpsLat: userData.gpsLat ?? null,
         gpsLng: userData.gpsLng ?? null,
         locationSource: userData.locationSource ?? null,
@@ -270,6 +271,41 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const sendSignupEmailCode = useCallback(async (email) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/auth/signup-email-code`, {
+        email: String(email || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Code envoye par email.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: getErrorMessage(error),
+      };
+    }
+  }, []);
+
+  const verifySignupEmail = useCallback(async ({ email, code }) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/auth/verify-signup-email`, {
+        email: String(email || '').trim(),
+        code: String(code || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Email verifie.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: getErrorMessage(error) || 'Code invalide ou expire.',
+      };
+    }
+  }, []);
+
   const updateUser = useCallback((patch) => {
     setUser((currentUser) => {
       const nextUser = normalizeUser({
@@ -291,8 +327,19 @@ export function AuthProvider({ children }) {
   }, []);
 
   const authValue = useMemo(() => ({
-    user, login, demoLogin, logout, signup, checkPhone, checkEmail, loading, updateUser, apiUrl: API_URL
-  }), [user, login, demoLogin, logout, signup, checkPhone, checkEmail, loading, updateUser]);
+    user,
+    login,
+    demoLogin,
+    logout,
+    signup,
+    sendSignupEmailCode,
+    verifySignupEmail,
+    checkPhone,
+    checkEmail,
+    loading,
+    updateUser,
+    apiUrl: API_URL,
+  }), [user, login, demoLogin, logout, signup, sendSignupEmailCode, verifySignupEmail, checkPhone, checkEmail, loading, updateUser]);
 
   return (
     <AuthContext.Provider value={authValue}>

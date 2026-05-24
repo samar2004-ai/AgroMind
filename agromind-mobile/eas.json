@@ -9,7 +9,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://your-backend.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://agromind-api-r5gh.onrender.com"
       }
     },
     "production": {
@@ -17,7 +17,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://your-backend.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://agromind-api-r5gh.onrender.com"
       }
     }
   }

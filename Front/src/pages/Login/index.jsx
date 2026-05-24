@@ -72,7 +72,7 @@ export default function Login() {
   };
 
   return (
-    <div style={{
+    <div className="auth-page" style={{
       height: '100vh',
       width: '100%',
       position: 'relative',
@@ -101,8 +101,9 @@ export default function Login() {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(360px, 600px)', height: '100%' }}>
+      <div className="auth-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(360px, 600px)', height: '100%' }}>
         <section
+          className="auth-hero"
           style={{
             padding: '72px 88px',
             position: 'relative',
@@ -144,7 +145,7 @@ export default function Login() {
               Suivez vos capteurs IoT, recevez des alertes utiles et gardez un historique clair apres la modularisation.
             </p>
 
-            <div style={{ display: 'grid', gap: 14 }}>
+            <div className="auth-hero-feature-list" style={{ display: 'grid', gap: 14 }}>
               {FEATURES.map((feature) => (
                 <div
                   key={feature.text}
@@ -167,6 +168,7 @@ export default function Login() {
         </section>
 
         <section
+          className="auth-panel"
           style={{
             padding: '48px 80px',
             background: 'rgba(3, 7, 5, 0.65)',
@@ -181,7 +183,7 @@ export default function Login() {
             boxShadow: '-15px 0 45px rgba(0,0,0,0.6)'
           }}
         >
-          <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 540 }}>
+          <form className="auth-form" onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 540 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
               <div
                 style={{
@@ -197,8 +199,8 @@ export default function Login() {
                 <LeafLogo size={32} />
               </div>
               <div>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>Connexion</div>
-                <div style={{ fontSize: 16, color: '#A3B8AD', marginTop: 6 }}>Accedez a votre tableau de bord AgroMind</div>
+                <div className="auth-form-title" style={{ fontSize: 32, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>Connexion</div>
+                <div className="auth-form-subtitle" style={{ fontSize: 16, color: '#A3B8AD', marginTop: 6 }}>Accedez a votre tableau de bord AgroMind</div>
               </div>
             </div>
 

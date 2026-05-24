@@ -68,6 +68,8 @@ export const GLOBAL_STYLES = `
     overflow-y: scroll; /* Force scrollbar to prevent page width jumping (vibration) */
     line-height: 1.5;
   }
+  html, body, #root { width: 100%; max-width: 100%; }
+  body { overflow-x: hidden; }
   a { color: #c9a84c; text-decoration: none; }
   a:hover { color: #e8d5a0; }
   h1,h2,h3,h4,h5,h6 {
@@ -98,6 +100,73 @@ export const GLOBAL_STYLES = `
   @keyframes slideIn { from { opacity:0; transform:translateX(-8px) } to { opacity:1; transform:none } }
   @keyframes pulse   { 0%,100% { opacity:1 } 50% { opacity:.4 } }
   @keyframes spin    { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }
+
+  @media (max-width: 900px) {
+    .app-root {
+      min-height: 100svh !important;
+      height: auto !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+    }
+
+    .app-shell {
+      flex-direction: column !important;
+      height: auto !important;
+      min-height: 100svh !important;
+      gap: 0 !important;
+    }
+
+    .app-sidebar {
+      width: 100% !important;
+      min-width: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      flex-direction: row !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+    }
+
+    .app-sidebar > div:first-child,
+    .app-sidebar > div:last-child {
+      display: none !important;
+    }
+
+    .app-sidebar nav {
+      flex-direction: row !important;
+      align-items: center !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      padding: 10px !important;
+      gap: 8px !important;
+      min-height: 72px !important;
+    }
+
+    .app-sidebar nav button {
+      width: auto !important;
+      min-width: max-content !important;
+      border-left: 0 !important;
+      border-bottom: 3px solid transparent !important;
+      padding: 10px 14px !important;
+      justify-content: center !important;
+    }
+
+    .app-main {
+      width: 100% !important;
+      min-width: 0 !important;
+      min-height: calc(100svh - 76px) !important;
+      border-radius: 0 !important;
+      border-left: none !important;
+      border-right: none !important;
+      overflow: visible !important;
+    }
+
+    .app-main-scroll {
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+    }
+  }
 `;
 
 // Shared form styles used by Login / Signup pages
@@ -143,6 +212,114 @@ export const SHARED_FORM_STYLES = `
   }
   input[type=number] {
     -moz-appearance: textfield;
+  }
+
+  @media (max-width: 900px) {
+    .auth-page {
+      height: auto !important;
+      min-height: 100svh !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+    }
+
+    .auth-grid {
+      grid-template-columns: minmax(0, 1fr) !important;
+      height: auto !important;
+      min-height: 100svh !important;
+    }
+
+    .auth-hero {
+      padding: 30px 20px 18px !important;
+      align-items: flex-start !important;
+      min-height: auto !important;
+    }
+
+    .auth-hero h1 {
+      font-size: 34px !important;
+      line-height: 1.08 !important;
+      margin-bottom: 14px !important;
+    }
+
+    .auth-hero p {
+      font-size: 14px !important;
+      line-height: 1.5 !important;
+    }
+
+    .auth-hero-feature-list {
+      display: none !important;
+    }
+
+    .auth-panel {
+      padding: 24px 18px 36px !important;
+      align-items: flex-start !important;
+      justify-content: flex-start !important;
+      border-left: 0 !important;
+      box-shadow: none !important;
+      min-height: auto !important;
+    }
+
+    .auth-form {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+
+    .auth-form-title {
+      font-size: 26px !important;
+      line-height: 1.15 !important;
+    }
+
+    .auth-form-subtitle {
+      font-size: 13px !important;
+      line-height: 1.35 !important;
+    }
+
+    .signup-two-col {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .signup-phone-row {
+      flex-direction: column !important;
+      gap: 8px !important;
+    }
+
+    .signup-phone-row select {
+      width: 100% !important;
+    }
+
+    .signup-action-row {
+      grid-template-columns: 54px minmax(0, 1fr) !important;
+      gap: 10px !important;
+    }
+
+    .signup-zones-list {
+      max-height: none !important;
+      overflow: visible !important;
+      padding-right: 0 !important;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .auth-page {
+      background-position: center !important;
+    }
+
+    .auth-hero {
+      display: none !important;
+    }
+
+    .auth-panel {
+      min-height: 100svh !important;
+      padding: 22px 16px 30px !important;
+      background: rgba(3, 7, 5, 0.82) !important;
+    }
+
+    .lp-input,
+    .lp-select,
+    .lp-btn,
+    .lp-btn-secondary {
+      min-height: 50px !important;
+      height: auto !important;
+    }
   }
 `;
 

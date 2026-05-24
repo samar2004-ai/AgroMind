@@ -438,7 +438,7 @@ export default function Signup() {
   };
 
   return (
-    <div style={{ 
+    <div className="auth-page" style={{ 
       height: '100vh', 
       width: '100%', 
       position: 'relative', 
@@ -450,9 +450,9 @@ export default function Signup() {
 
       {/* Logos de fond supprimes */}
       
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(400px, 680px)', height: '100%', position: 'relative', zIndex: 1 }}>
+      <div className="auth-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(400px, 680px)', height: '100%', position: 'relative', zIndex: 1 }}>
 
-        <section style={{ position: 'relative', padding: '72px 88px', display: 'flex', alignItems: 'center', background: 'linear-gradient(to right, rgba(2, 6, 4, 0.95) 0%, rgba(2, 6, 4, 0.4) 100%)' }}>
+        <section className="auth-hero" style={{ position: 'relative', padding: '72px 88px', display: 'flex', alignItems: 'center', background: 'linear-gradient(to right, rgba(2, 6, 4, 0.95) 0%, rgba(2, 6, 4, 0.4) 100%)' }}>
           <div style={{ position: 'relative', zIndex: 1, maxWidth: 560, marginTop: -40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 64 }}>
               <div>
@@ -472,7 +472,7 @@ export default function Signup() {
           </div>
         </section>
 
-        <section style={{ 
+        <section className="auth-panel" style={{ 
           position: 'relative', 
           zIndex: 1, 
           padding: '48px 80px', 
@@ -486,13 +486,13 @@ export default function Signup() {
           borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
           overflowY: 'auto' 
         }}>
-          <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 540 }}>
+          <form className="auth-form" onSubmit={handleSubmit} style={{ width: '100%', maxWidth: 540 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 32 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 24, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>
+                <div className="auth-form-title" style={{ fontSize: 24, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em' }}>
                   {step === 1 ? 'Creer un compte' : step === 2 ? 'Confirmer l email' : step === 3 ? 'Configurer ma ferme' : 'Configurer mes secteurs'}
                 </div>
-                <div style={{ fontSize: 14, color: '#A3B8AD', marginTop: 4 }}>
+                <div className="auth-form-subtitle" style={{ fontSize: 14, color: '#A3B8AD', marginTop: 4 }}>
                   {step === 1 ? 'Etape 1/4 : Informations utilisateur' : step === 2 ? 'Etape 2/4 : Verification email' : step === 3 ? 'Etape 3/4 : Details de la ferme' : 'Etape 4/4 : Configuration des zones'}
                 </div>
               </div>
@@ -502,7 +502,7 @@ export default function Signup() {
 
           {step === 1 && (
             <div style={{ display: 'grid', gap: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="signup-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>Prenom</label>
                   <input className="lp-input" type="text" value={formData.firstName} placeholder="Prenom" onChange={(event) => setField('firstName', event.target.value)} style={{ padding: '16px 20px', fontSize: 16, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201, 168, 76, 0.3)' }} />
@@ -522,7 +522,7 @@ export default function Signup() {
                 <div key={name}>
                   <label style={{ display: 'block', fontSize: 14, fontWeight: 700, color: '#E8D080', marginBottom: 10, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
                   {name === 'phone' ? (
-                    <div style={{ display: 'flex', gap: 10 }}>
+                    <div className="signup-phone-row" style={{ display: 'flex', gap: 10 }}>
                       <select 
                         value={formData.countryCode} 
                         onChange={(e) => setField('countryCode', e.target.value)}
@@ -633,7 +633,7 @@ export default function Signup() {
                 {emailVerification.loading ? 'Envoi...' : 'Renvoyer le code'}
               </button>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+              <div className="signup-action-row" style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
                 <button className="lp-btn-secondary" type="button" onClick={() => setStep(1)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
                 </button>
@@ -781,7 +781,7 @@ export default function Signup() {
                 ) : null}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+              <div className="signup-action-row" style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
                 <button className="lp-btn-secondary" type="button" onClick={() => setStep(2)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
                 </button>
@@ -801,7 +801,7 @@ export default function Signup() {
                 </div>
               </div>
 
-              <div style={{ maxHeight: '420px', overflowY: 'auto', paddingRight: '8px', display: 'grid', gap: 16 }}>
+              <div className="signup-zones-list" style={{ maxHeight: '420px', overflowY: 'auto', paddingRight: '8px', display: 'grid', gap: 16 }}>
                 {formData.zones.map((zone, index) => (
                   <div key={index} style={{ padding: '16px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(201,168,76,0.1)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -825,7 +825,7 @@ export default function Signup() {
                 ))}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
+              <div className="signup-action-row" style={{ display: 'grid', gridTemplateColumns: 'min-content 1fr', gap: 16, marginTop: 12 }}>
                 <button className="lp-btn-secondary" type="button" onClick={() => setStep(3)} style={{ width: 'auto', padding: '0 28px', borderRadius: 16, fontSize: 20 }}>
                   &larr;
                 </button>

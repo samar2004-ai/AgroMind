@@ -61,6 +61,7 @@ function Layout({ children }) {
 
   return (
     <div
+      className="app-root"
       style={{
         minHeight: '100vh',
         overflow: 'hidden',
@@ -100,9 +101,10 @@ function Layout({ children }) {
         ))}
       </div>
 
-      <div style={{ display: 'flex', height: '100vh', position: 'relative', zIndex: 1 }}>
+      <div className="app-shell" style={{ display: 'flex', height: '100vh', position: 'relative', zIndex: 1 }}>
         <Sidebar />
         <main
+          className="app-main"
           style={{
             flex: 1,
             display: 'flex',
@@ -135,7 +137,7 @@ function Layout({ children }) {
               ))}
             </div>
           ) : null}
-          <div style={{ flex: 1, overflowY: 'auto', position: 'relative', zIndex: 1 }}>{children}</div>
+          <div className="app-main-scroll" style={{ flex: 1, overflowY: 'auto', position: 'relative', zIndex: 1 }}>{children}</div>
         </main>
       </div>
     </div>

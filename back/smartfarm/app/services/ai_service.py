@@ -21,14 +21,17 @@ from ai.inference.ai_models import ml_engine
 from ai.inference.ai_rules import (
     compute_health_score,
     detect_disease_risk,
+    evaluate_fire_risk,
     evaluate_rules,
     get_contextual_thresholds,
 )
+from app.services.notification_service import notify_fire_risk_alert_async
 
 logger = logging.getLogger(__name__)
 
 ALERTABLE_CRITICALITIES = {"medium", "high"}
-ALERT_COOLDOWN_MINUTES = 30
+ALERT_COOLDOWN_MINUTES = 2
+PPM_DELTA_MAX_AGE_SECONDS = 120
 DEFAULT_ZONE_CONFIG = {
     "irrigation_duration_min": 15,
     "pump_flow_lph": 500,
@@ -41,15 +44,23 @@ DISEASE_ALERT_PARAMETERS = {
     "pourriture_racines",
     "coup_de_chaleur",
 }
+ISSUE_INSENSITIVE_ALERT_PARAMETERS = DISEASE_ALERT_PARAMETERS | {"fire_risk"}
 SOIL_PROFILE_DEFAULTS = {
-    # Approximate agronomic profiles used only when direct lab data (N/P/K/pH) is unavailable.
+    # Profils agronomiques approximes utilises quand les analyses directes (N/P/K/pH) sont absentes.
+    "sableux": {"N": 38.0, "P": 32.0, "K": 40.0, "ph": 6.1},
     "sandy": {"N": 38.0, "P": 32.0, "K": 40.0, "ph": 6.1},
     "sand": {"N": 38.0, "P": 32.0, "K": 40.0, "ph": 6.1},
+    "argileux": {"N": 62.0, "P": 54.0, "K": 66.0, "ph": 6.8},
     "clay": {"N": 62.0, "P": 54.0, "K": 66.0, "ph": 6.8},
     "clayey": {"N": 62.0, "P": 54.0, "K": 66.0, "ph": 6.8},
+    "limoneux": {"N": 54.0, "P": 48.0, "K": 58.0, "ph": 6.5},
     "loam": {"N": 54.0, "P": 48.0, "K": 58.0, "ph": 6.5},
     "silt": {"N": 58.0, "P": 50.0, "K": 60.0, "ph": 6.6},
     "silty": {"N": 58.0, "P": 50.0, "K": 60.0, "ph": 6.6},
+    "sablo-limoneux": {"N": 45.0, "P": 40.0, "K": 50.0, "ph": 6.3},
+    "argilo-limoneux": {"N": 58.0, "P": 52.0, "K": 62.0, "ph": 6.7},
+    "limono-argileux": {"N": 58.0, "P": 52.0, "K": 62.0, "ph": 6.7},
+    "calcaire": {"N": 48.0, "P": 38.0, "K": 58.0, "ph": 7.8},
 }
 SOIL_PROFILE_FALLBACK = {"N": 50.0, "P": 50.0, "K": 50.0, "ph": 6.5}
 
@@ -67,9 +78,9 @@ def build_crop_features(
     weather_context: dict | None,
 ) -> tuple[dict, str]:
     """
-    Build crop-model features from runtime data.
-    Runtime sensors do not provide direct N/P/K/pH lab values, so we derive an
-    approximate profile from soil type + EC + humidity + weather as a pragmatic fallback.
+    Construit les features du modele culture a partir des donnees temps reel.
+    Les capteurs terrain ne donnent pas directement N/P/K/pH; on derive donc
+    un profil approximatif depuis le type de sol, l EC, l humidite et la meteo.
     """
     soil_key = str(soil_type or "").strip().lower()
     profile = SOIL_PROFILE_DEFAULTS.get(soil_key, SOIL_PROFILE_FALLBACK).copy()
@@ -88,7 +99,7 @@ def build_crop_features(
     if soil_humidity is not None:
         try:
             h = _clamp_float(float(soil_humidity), 0.0, 100.0)
-            # Dry soils tend to show lower nutrient availability.
+            # Un sol tres sec rend souvent les nutriments moins disponibles.
             if h < 20:
                 profile["N"] = _clamp_float(profile["N"] * 0.92, 0.0, 140.0)
                 profile["P"] = _clamp_float(profile["P"] * 0.94, 5.0, 145.0)
@@ -131,7 +142,7 @@ def _alert_identity(parameter: str | None, issue: str | None) -> tuple[str, str]
     """
     parameter_norm = (parameter or "").strip().lower()
     issue_norm = (issue or "").strip().lower()
-    if parameter_norm in DISEASE_ALERT_PARAMETERS:
+    if parameter_norm in ISSUE_INSENSITIVE_ALERT_PARAMETERS:
         return parameter_norm, "__disease_active__"
     return parameter_norm, issue_norm
 
@@ -149,7 +160,7 @@ def _in_cooldown(db, measurement: Measurement, key: tuple[str, str]) -> bool:
             func.lower(func.coalesce(Alert.parameter, "")) == parameter_norm,
         )
     )
-    if parameter_norm not in DISEASE_ALERT_PARAMETERS:
+    if parameter_norm not in ISSUE_INSENSITIVE_ALERT_PARAMETERS:
         latest_same_alert = latest_same_alert.filter(
             func.lower(func.coalesce(Alert.issue, "")) == issue_norm
         )
@@ -266,6 +277,11 @@ def run_ai_analysis(measurement_id: int):
         elif farm:
             soil_type = farm.soil_type
 
+        co2_ppm = measurement.air_quality_ppm
+        gas_ppm = getattr(measurement, "air_gas_ppm", None)
+        air_ppm_for_rules = co2_ppm if co2_ppm is not None else gas_ppm
+        fire_ppm_for_rules = gas_ppm if gas_ppm is not None else co2_ppm
+
         data_dict = {
             "temperature": measurement.temp_air,
             "humidity": measurement.hum_air,
@@ -273,8 +289,45 @@ def run_ai_analysis(measurement_id: int):
             "soilTemperature": measurement.temp_sol,
             "soilEC": measurement.ec_sol,
             "light": measurement.light_lux,
-            "ppm": measurement.air_quality_ppm,
+            "ppm": air_ppm_for_rules,
+            "co2PPM": co2_ppm,
+            "gasPPM": gas_ppm,
+            "firePPM": fire_ppm_for_rules,
+            "mq135Raw": getattr(measurement, "mq135_raw", None),
         }
+        previous_measurement = (
+            db.query(Measurement)
+            .filter(
+                Measurement.node_id == measurement.node_id,
+                Measurement.id < measurement.id,
+            )
+            .order_by(Measurement.id.desc())
+            .first()
+        )
+        previous_ppm = None
+        if previous_measurement:
+            previous_ppm = (
+                getattr(previous_measurement, "air_gas_ppm", None)
+                if gas_ppm is not None
+                else previous_measurement.air_quality_ppm
+            )
+        delta_is_fresh = (
+            previous_measurement
+            and previous_measurement.timestamp
+            and measurement.timestamp
+            and (measurement.timestamp - previous_measurement.timestamp)
+            <= timedelta(seconds=PPM_DELTA_MAX_AGE_SECONDS)
+        )
+        if delta_is_fresh and fire_ppm_for_rules is not None and previous_ppm is not None:
+            try:
+                data_dict["ppm_delta"] = max(
+                    0.0,
+                    float(fire_ppm_for_rules) - float(previous_ppm),
+                )
+            except (TypeError, ValueError):
+                data_dict["ppm_delta"] = None
+        else:
+            data_dict["ppm_delta"] = None
 
         rules_violations = evaluate_rules(
             data_dict,
@@ -287,8 +340,11 @@ def run_ai_analysis(measurement_id: int):
             culture_type=culture_type,
             soil_type=soil_type,
         )
+        fire_risk_alert = evaluate_fire_risk(data_dict, threshold=70)
+        if fire_risk_alert:
+            rules_violations.append(fire_risk_alert)
 
-        # Weather recommendation for water saving (kept as info for reports, not as active alert).
+        # Recommandation meteo pour economiser l eau (info rapport, pas alerte active).
         try:
             if weather_context:
                 if weather_context.get("rain_expected_today") and (data_dict.get("soilHumidity") or 0) > 40:
@@ -357,6 +413,7 @@ def run_ai_analysis(measurement_id: int):
                 alert.resolved_at = now_utc
                 unresolved_keys.discard(identity)
 
+        fire_sms_payloads = []
         for violation in alertable_violations:
             raw_key = (violation.get("parameter"), violation.get("issue"))
             identity_key = _alert_identity(raw_key[0], raw_key[1])
@@ -365,17 +422,18 @@ def run_ai_analysis(measurement_id: int):
             if _in_cooldown(db, measurement, identity_key):
                 continue
 
-            db.add(
-                Alert(
-                    zone_id=measurement.zone_id,
-                    node_id=measurement.node_id,
-                    measurement_id=measurement_id,
-                    parameter=violation.get("parameter"),
-                    issue=violation.get("issue"),
-                    action=violation.get("action"),
-                    criticality=violation.get("criticality", "medium"),
-                )
+            alert = Alert(
+                zone_id=measurement.zone_id,
+                node_id=measurement.node_id,
+                measurement_id=measurement_id,
+                parameter=violation.get("parameter"),
+                issue=violation.get("issue"),
+                action=violation.get("action"),
+                criticality=violation.get("criticality", "medium"),
             )
+            db.add(alert)
+            if violation.get("parameter") == "fire_risk" and violation.get("sms_required"):
+                fire_sms_payloads.append(violation)
 
         for disease_risk in disease_risks:
             raw_key = (disease_risk.get("disease_name"), disease_risk.get("symptoms"))
@@ -398,6 +456,18 @@ def run_ai_analysis(measurement_id: int):
             )
 
         db.commit()
+        if fire_sms_payloads and farm:
+            farmer = getattr(farm, "user", None)
+            phone = str(getattr(farmer, "phone", "") or settings.fire_alert_phone or "").strip()
+            zone_name = str(getattr(zone, "name", "") or f"Zone {measurement.zone_id}")
+            for payload in fire_sms_payloads:
+                notify_fire_risk_alert_async(
+                    phone,
+                    zone_name,
+                    measurement.node_id,
+                    int(payload.get("fire_risk_score") or 70),
+                    str(payload.get("action") or ""),
+                )
 
         ml_prediction = ml_engine.predict_state(data_dict)
         crop_features, crop_features_source = build_crop_features(

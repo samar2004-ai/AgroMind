@@ -41,7 +41,7 @@
       ]
     ],
     "extra": {
-      "apiUrl": "http://192.168.46.95:8000"
+      "apiUrl": ""
     },
     "web": {
       "favicon": "./assets/favicon.png"

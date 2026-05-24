@@ -9,6 +9,45 @@ import * as SecureStore from 'expo-secure-store';
 import api, { API_URL, setUnauthorizedHandler } from '../api/api';
 
 const AuthContext = createContext(null);
+const debugLog = (...args) => {
+  if (__DEV__) console.log(...args);
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: login failure.
+const normalizeLoginFailure = (detail) => {
+  const message = String(detail || 'Email ou mot de passe incorrect.');
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes('attente de validation')) {
+    return {
+      success: false,
+      reason: 'pending_review',
+      message,
+    };
+  }
+
+  if (normalized.includes('installation') && normalized.includes('terminee')) {
+    return {
+      success: false,
+      reason: 'approved_waiting_installation',
+      message,
+    };
+  }
+
+  if (normalized.includes('refusee') || normalized.includes('rejected')) {
+    return {
+      success: false,
+      reason: 'rejected',
+      message,
+    };
+  }
+
+  return {
+    success: false,
+    reason: 'invalid_credentials',
+    message,
+  };
+};
 
 // JURY-FUNC: Transforme/formate les donnees pour: normalize user.
 const normalizeUser = (rawUser) => {
@@ -100,29 +139,34 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (identifier, password) => {
     try {
-      console.log('[Auth] Attempting login for:', identifier);
-      console.log('[Auth] API base URL:', API_URL);
+      debugLog('[Auth] Attempting login for:', identifier);
+      debugLog('[Auth] API base URL:', API_URL);
       const response = await api.post('/api/auth/login', {
         email: String(identifier || '').trim(),
         password,
       });
-      console.log('[Auth] Login response status:', response.status);
+      debugLog('[Auth] Login response status:', response.status);
 
       if (response.data?.status === 'success') {
-        console.log('[Auth] Login successful');
+        debugLog('[Auth] Login successful');
         const normalizedUser = await persistSession(response.data.user, response.data.access_token);
         if (mountedRef.current) setUser(normalizedUser);
-        return true;
+        return { success: true, user: normalizedUser };
       }
       console.warn('[Auth] Login failed:', response.data);
-      return false;
+      return normalizeLoginFailure(response.data?.detail || response.data?.message);
     } catch (error) {
       const detail = error.response?.data?.detail || error.message;
       console.error('[Auth] Login Error:', detail);
       if (!error.response) {
         console.error('[Auth] Network issue. Verify mobile backend URL is reachable:', API_URL);
+        return {
+          success: false,
+          reason: 'network',
+          message: 'Connexion au serveur impossible. Verifiez le reseau et relancez.',
+        };
       }
-      return false;
+      return normalizeLoginFailure(detail);
     }
   }, []);
 
@@ -151,6 +195,7 @@ export function AuthProvider({ children }) {
         email: userData.email,
         phone: userData.phone,
         password: userData.password,
+        emailVerificationCode: userData.emailVerificationCode,
         farmName: userData.farmName,
         soilType: userData.soilType,
         cropTypes: userData.crops,
@@ -184,6 +229,77 @@ export function AuthProvider({ children }) {
     }
   }, [login]);
 
+  const sendSignupEmailCode = useCallback(async (email) => {
+    try {
+      const response = await api.post('/api/auth/signup-email-code', {
+        email: String(email || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Code envoye par email.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.detail || 'Erreur serveur',
+      };
+    }
+  }, []);
+
+  const verifySignupEmail = useCallback(async ({ email, code }) => {
+    try {
+      const response = await api.post('/api/auth/verify-signup-email', {
+        email: String(email || '').trim(),
+        code: String(code || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Email verifie.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.detail || 'Code invalide ou expire.',
+      };
+    }
+  }, []);
+
+  const forgotPassword = useCallback(async (email) => {
+    try {
+      const response = await api.post('/api/auth/forgot-password', {
+        email: String(email || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Code envoye par email.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.detail || 'Erreur serveur',
+      };
+    }
+  }, []);
+
+  const resetPassword = useCallback(async ({ email, code, newPassword }) => {
+    try {
+      const response = await api.post('/api/auth/reset-password', {
+        email: String(email || '').trim(),
+        code: String(code || '').trim(),
+        new_password: newPassword,
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Mot de passe reinitialise.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.detail || 'Code invalide ou expire.',
+      };
+    }
+  }, []);
+
   const updateUser = useCallback(async (patch) => {
     setUser((currentUser) => {
       const nextUser = normalizeUser({
@@ -203,8 +319,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const authValue = useMemo(() => ({
-    user, login, logout, signup, loading, updateUser
-  }), [user, login, logout, signup, loading, updateUser]);
+    user, login, logout, signup, sendSignupEmailCode, verifySignupEmail, forgotPassword, resetPassword, loading, updateUser
+  }), [user, login, logout, signup, sendSignupEmailCode, verifySignupEmail, forgotPassword, resetPassword, loading, updateUser]);
 
   return (
     <AuthContext.Provider value={authValue}>

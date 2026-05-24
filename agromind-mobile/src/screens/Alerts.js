@@ -12,6 +12,35 @@ import { cleanBrokenText } from '../utils/textClean';
 import { AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react-native';
 import api from '../api/api';
 
+const ISSUE_LABELS_FR = {
+  'too high': 'Trop eleve',
+  'too low': 'Trop bas',
+  'poor quality': 'Qualite degradee',
+  high: 'Trop eleve',
+  low: 'Trop bas',
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: issue label.
+const issueLabelFr = (value) => {
+  const raw = cleanBrokenText(value || '').trim();
+  const key = raw.toLowerCase();
+  return ISSUE_LABELS_FR[key] || raw || 'A verifier';
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: parameter label.
+const parameterLabelFr = (value) => {
+  const parameter = cleanBrokenText(value || 'Parametre');
+  const p = String(parameter || '').toLowerCase();
+  if (p.includes('soiltemperature') || (p.includes('temperature') && (p.includes('soil') || p.includes('sol')))) return 'Temperature du sol';
+  if (p.includes('temperature')) return 'Temperature';
+  if (p.includes('soilhumidity') || ((p.includes('humidity') || p.includes('humidite')) && (p.includes('soil') || p.includes('sol')))) return 'Humidite du sol';
+  if (p.includes('humidity') || p.includes('humidite')) return 'Humidite de l air';
+  if (p.includes('soilec') || p.includes('soil ec') || p === 'ec') return 'Salinite (EC)';
+  if (p.includes('light')) return 'Lumiere';
+  if (p.includes('ppm') || p.includes('airquality')) return 'Qualite de l air';
+  return parameter || 'Parametre';
+};
+
 // JURY-FUNC: Orchestre la logique metier pour: filter chip.
 const FilterChip = ({ label, count, selected, onPress }) => (
   <TouchableOpacity
@@ -63,8 +92,8 @@ const AlertItem = ({ alert, analysisByZone }) => {
   const zone = cleanBrokenText(alert?.zone || (alert?.zoneId ? `Zone ${alert.zoneId}` : 'Systeme'));
   const zoneId = alert?.zoneId ?? alert?.zone_id ?? null;
   const analysis = zoneId != null ? analysisByZone[String(zoneId)] : null;
-  const parameter = cleanBrokenText(alert?.parameter || '');
-  const issue = cleanBrokenText(alert?.issue || '');
+  const parameter = parameterLabelFr(alert?.parameter || '');
+  const issue = issueLabelFr(alert?.issue || '');
   const recommendation = cleanBrokenText(alert?.recommendedAction || alert?.action || 'Verifier la zone');
 
   // JURY-FUNC: Orchestre la logique metier pour: data key.
@@ -96,15 +125,15 @@ const AlertItem = ({ alert, analysisByZone }) => {
     : null;
   const t = dataKey && analysis?.thresholds ? analysis.thresholds[dataKey] : null;
   const liveThreshold = t ? `${t.min != null ? Number(t.min).toFixed(1) : '--'} - ${t.max != null ? Number(t.max).toFixed(1) : '--'}${unit ? ` ${unit}` : ''}` : null;
-  const confidence = Number.isFinite(Number(analysis?.ml_analysis?.confidence)) ? `${Math.round(Number(analysis.ml_analysis.confidence) * 100)}%` : null;
+  const confidence = null;
   const urgency = type === 'danger' ? 'A faire maintenant' : type === 'warning' ? "A faire aujourd'hui" : 'Surveiller';
   // JURY-FUNC: Orchestre la logique metier pour: alert sentence.
   const alertSentence = (() => {
     const i = String(issue || '').toLowerCase();
     const p = parameter || 'Parametre';
-    if (i.includes('too high')) return `${p} au-dessus du seuil recommande.`;
-    if (i.includes('too low')) return `${p} en dessous du seuil recommande.`;
-    if (i.includes('poor quality')) return `${p} hors plage acceptable.`;
+    if (i.includes('trop eleve')) return `${p} au-dessus du seuil recommande.`;
+    if (i.includes('trop bas')) return `${p} en dessous du seuil recommande.`;
+    if (i.includes('qualite degradee')) return `${p} hors plage acceptable.`;
     return cleanBrokenText(alert?.msg || issue || 'Alerte detectee');
   })();
   const time =
@@ -135,7 +164,7 @@ const AlertItem = ({ alert, analysisByZone }) => {
           <Text className="text-smartTextSub text-[11px] mr-3">{`Valeur: ${liveValue || '--'}${liveThreshold ? ` | Seuil: ${liveThreshold}` : ''}`}</Text>
         ) : null}
         <Text className="text-smartTextSub text-[11px] mr-3">{`Urgence: ${urgency}`}</Text>
-        {confidence ? <Text className="text-smartTextSub text-[11px]">{`Confiance AI: ${confidence}`}</Text> : null}
+        {confidence ? <Text className="text-smartTextSub text-[11px]">{`Confiance IA: ${confidence}`}</Text> : null}
       </View>
     </View>
   );

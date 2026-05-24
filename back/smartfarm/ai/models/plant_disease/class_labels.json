@@ -1,0 +1,47 @@
+{
+  "0": {
+    "class_name": "Olive___healthy",
+    "name": {
+      "fr": "Olive saine",
+      "en": "Olive healthy"
+    },
+    "description": {
+      "fr": "Feuille d'olivier saine sans symptome visible.",
+      "en": "Feuille d'olivier saine sans symptome visible."
+    },
+    "treatment": {
+      "fr": "Aucune maladie detectee. Continuer la surveillance.",
+      "en": "Aucune maladie detectee. Continuer la surveillance."
+    }
+  },
+  "1": {
+    "class_name": "Olive___Aculus_olearius",
+    "name": {
+      "fr": "Aculus olearius",
+      "en": "Aculus olearius"
+    },
+    "description": {
+      "fr": "Feuille d'olivier affectee par Aculus olearius, souvent associee a des deformations ou decolorations.",
+      "en": "Feuille d'olivier affectee par Aculus olearius, souvent associee a des deformations ou decolorations."
+    },
+    "treatment": {
+      "fr": "Surveiller les feuilles atteintes. Demander confirmation agronomique avant traitement.",
+      "en": "Surveiller les feuilles atteintes. Demander confirmation agronomique avant traitement."
+    }
+  },
+  "2": {
+    "class_name": "Olive___Peacock_spot",
+    "name": {
+      "fr": "Peacock spot de l'olivier",
+      "en": "Olive peacock spot"
+    },
+    "description": {
+      "fr": "Maladie fongique de l'olivier avec taches sombres caracteristiques.",
+      "en": "Maladie fongique de l'olivier avec taches sombres caracteristiques."
+    },
+    "treatment": {
+      "fr": "Retirer les feuilles fortement atteintes et appliquer un traitement antifongique recommande si confirme.",
+      "en": "Retirer les feuilles fortement atteintes et appliquer un traitement antifongique recommande si confirme."
+    }
+  }
+}

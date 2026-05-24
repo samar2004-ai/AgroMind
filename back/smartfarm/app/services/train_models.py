@@ -178,9 +178,7 @@ def _generate_for_scenario(name: str, cfg: dict, count: int) -> list[dict]:
     return rows
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-# Equilibrage final par classe
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Equilibrage final par classe.
 
 # JURY-FUNC: Orchestre la logique metier pour: balance.
 def _balance(df: pd.DataFrame, target_per_class: int) -> pd.DataFrame:
@@ -202,9 +200,8 @@ def _balance(df: pd.DataFrame, target_per_class: int) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True).sample(frac=1, random_state=42)
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Repartition des lignes par scenario
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 
 # On gÃ©nÃ¨re plus que nÃ©cessaire puis on Ã©quilibre
 SCENARIO_COUNTS = {
@@ -217,7 +214,7 @@ SCENARIO_COUNTS = {
 }
 
 
-# JURY-FUNC: Orchestre la logique metier pour: generate dataset.
+#  Orchestre la logique metier pour: generate dataset.
 def generate_dataset() -> pd.DataFrame:
     all_rows = []
     for name, cfg in SCENARIOS.items():
@@ -229,8 +226,7 @@ def generate_dataset() -> pd.DataFrame:
 
     df = pd.DataFrame(all_rows)
 
-    print("
-Distribution avant equilibrage:")
+    print("\nDistribution avant equilibrage:")
     print(df["health_status"].value_counts().to_string())
 
     df = _balance(df, TARGET_PER_CLASS)
@@ -238,11 +234,10 @@ Distribution avant equilibrage:")
     return df
 
 
-# JURY-FUNC: Orchestre la logique metier pour: main.
+#  Orchestre la logique metier pour: main.
 def main():
     random.seed(42)
-    print("=== AgroMind - Generation dataset synthetique ===
-")
+    print("=== AgroMind - Generation dataset synthetique ===\n")
 
     df = generate_dataset()
 
@@ -252,16 +247,13 @@ def main():
     df.to_csv(output_file, index=False)
 
     stats = df["health_status"].value_counts()
-    print(f"
-Dataset sauvegarde: {output_file}")
+    print(f"\nDataset sauvegarde: {output_file}")
     print(f"Total lignes: {len(df)}")
-    print("
-Distribution finale health_status:")
+    print("\nDistribution finale health_status:")
     print(f"  NORMAL:   {int(stats.get('NORMAL', 0))}")
     print(f"  WARNING:  {int(stats.get('WARNING', 0))}")
     print(f"  CRITICAL: {int(stats.get('CRITICAL', 0))}")
-    print("
-[OK] Pret pour train_models.py")
+    print("\n[OK] Pret pour train_models.py")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
 import { useAuth } from '../../context/AuthContext';
 import { SHARED_FORM_STYLES } from '../../utils/helpers';
 import { API_URL } from '../../config/api';
-import { CROPS_LIST, SOIL_CROPS, SOIL_TYPES } from './constants';
+import { CROPS_LIST, SOIL_TYPES } from './constants';
 import { getPasswordStrength, validateField } from './helpers';
 
 // JURY-FUNC: Orchestre la logique metier pour: field error.
@@ -67,7 +67,6 @@ export default function Signup() {
   const [touched, setTouched] = useState({});
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
-  const [soilWarning, setSoilWarning] = useState('');
   const [geoStatus, setGeoStatus] = useState('');
   const [globalCrops, setGlobalCrops] = useState(CROPS_LIST);
   const { signup, checkPhone, checkEmail } = useAuth();
@@ -123,17 +122,7 @@ export default function Signup() {
   );
 
   const strength = getPasswordStrength(formData.password);
-  const isCropCompatibleWithSoil = (cropName, soilType) => {
-    if (!soilType) return true;
-    const allowedForSoil = SOIL_CROPS[soilType] || [];
-    if (!allowedForSoil.length) return true;
-    const appearsInRules = Object.values(SOIL_CROPS).some((list) => list.includes(cropName));
-    if (!appearsInRules) return true;
-    return allowedForSoil.includes(cropName);
-  };
-  const availableCrops = formData.soilType
-    ? globalCrops.filter((crop) => isCropCompatibleWithSoil(crop, formData.soilType))
-    : globalCrops;
+  const availableCrops = globalCrops;
   const isValid = Object.values(errors).every((value) => !value);
 
   useEffect(() => {
@@ -170,26 +159,6 @@ export default function Signup() {
 
   // JURY-FUNC: Met a jour les donnees pour: set field.
   const setField = (name, value) => {
-    // Gestion speciale pour le changement de type de sol
-    if (name === 'soilType') {
-      const newSoilType = value;
-      const validCrops = newSoilType ? globalCrops.filter((crop) => isCropCompatibleWithSoil(crop, newSoilType)) : globalCrops;
-      const removedCrops = formData.crops.filter((crop) => !validCrops.includes(crop));
-      if (removedCrops.length > 0) {
-        setSoilWarning(
-          `Attention : Les cultures suivantes ne sont pas compatibles avec le type de sol selectionne et seront retirees : ${removedCrops.join(', ')}`
-        );
-      } else {
-        setSoilWarning('');
-      }
-      setFormData((current) => ({
-        ...current,
-        [name]: value,
-        crops: current.crops.filter((crop) => validCrops.includes(crop)),
-      }));
-      setTouched((current) => ({ ...current, [name]: true }));
-      return;
-    }
     setFormData((current) => ({ ...current, [name]: value }));
     setTouched((current) => ({ ...current, [name]: true }));
   };
@@ -354,11 +323,6 @@ export default function Signup() {
         <section style={{ position: 'relative', padding: '72px 88px', display: 'flex', alignItems: 'center', background: 'linear-gradient(to right, rgba(2, 6, 4, 0.95) 0%, rgba(2, 6, 4, 0.4) 100%)' }}>
           <div style={{ position: 'relative', zIndex: 1, maxWidth: 560, marginTop: -40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 64 }}>
-              {soilWarning && (
-                <div style={{ marginBottom: 8, color: '#FCA5A5', fontSize: 13, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.12)', borderRadius: 8, padding: 8 }}>
-                  {soilWarning}
-                </div>
-              )}
               <div>
                 <div style={{ fontSize: 28, fontWeight: 900, color: '#E8D080', letterSpacing: '-0.02em', lineHeight: 1.1 }}>AgroMind</div>
                 <div style={{ fontSize: 10, color: '#C9A84C', fontWeight: 800, letterSpacing: '0.3em', textTransform: 'uppercase', opacity: 0.8, marginTop: 4 }}>Inscription</div>

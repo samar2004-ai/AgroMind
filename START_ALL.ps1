@@ -6,7 +6,7 @@ Write-Host "  AgroMind - Demarrage Automatique" -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
-$projectPath = "c:\Users\samar\OneDrive\Desktop\AgroMind"
+$projectPath = $PSScriptRoot
 $composeCmd = if (Get-Command docker-compose -ErrorAction SilentlyContinue) { "docker-compose" } else { "docker compose" }
 
 # 1. PostgreSQL local
@@ -34,7 +34,14 @@ Start-Sleep -Seconds 3
 
 # 3. Backend Python
 Write-Host "[3/4] Demarrage du Backend Python..." -ForegroundColor Yellow
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$projectPath\back\smartfarm' ; ..\\.venv\\Scripts\\Activate.ps1 ; python main.py"
+$backendPath = Join-Path $projectPath "back\smartfarm"
+$backendVenv = Join-Path $backendPath ".venv\Scripts\Activate.ps1"
+if (Test-Path $backendVenv) {
+	Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$backendPath' ; . '.\.venv\Scripts\Activate.ps1' ; python main.py"
+} else {
+	Write-Host "Venv backend introuvable: $backendVenv" -ForegroundColor Red
+	Write-Host "Creez-le avec: cd back\smartfarm ; python -m venv .venv ; .\.venv\Scripts\pip install -r requirements.txt" -ForegroundColor Yellow
+}
 Start-Sleep -Seconds 3
 
 # 4. Frontend React

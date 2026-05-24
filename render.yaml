@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: agromind-api
+    runtime: python
+    plan: free
+    rootDir: back/smartfarm
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DEBUG
+        value: "False"
+      - key: NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: EMAIL_NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: SMS_NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: WHATSAPP_NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: TELEGRAM_NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: WEATHER_ENABLED
+        value: "False"
+      - key: PLANT_DISEASE_PRELOAD_ON_STARTUP
+        value: "False"
+      - key: CORS_ORIGINS
+        sync: false

@@ -11,6 +11,9 @@ import * as SecureStore from 'expo-secure-store';
 // JURY-FUNC: Transforme/formate les donnees pour: normalize.
 const normalize = (url) => String(url || '').replace(/\/+$/, '');
 const TUNNEL_DOMAINS = ['.exp.direct', '.exp.host', '.expo.dev'];
+const debugLog = (...args) => {
+  if (__DEV__) console.log(...args);
+};
 
 // JURY-FUNC: Orchestre la logique metier pour: is tunnel host.
 const isTunnelHost = (host) =>
@@ -27,7 +30,7 @@ const getBaseUrl = () => {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv) {
     const url = normalize(fromEnv);
-    console.log('[API] Backend URL from EXPO_PUBLIC_API_URL:', url);
+    debugLog('[API] Backend URL from EXPO_PUBLIC_API_URL:', url);
     return url;
   }
 
@@ -36,7 +39,7 @@ const getBaseUrl = () => {
   // Priority: if Expo gives us a LAN host (non-tunnel), use it directly.
   if (host && !isTunnelHost(host)) {
     const url = `http://${host}:8000`;
-    console.log('[API] Backend URL inferred from Expo host:', url);
+    debugLog('[API] Backend URL inferred from Expo host:', url);
     return url;
   }
 
@@ -44,13 +47,13 @@ const getBaseUrl = () => {
   const fromExtra = Constants.expoConfig?.extra?.apiUrl;
   if (fromExtra) {
     const url = normalize(fromExtra);
-    console.log('[API] Backend URL from app.json extra.apiUrl:', url);
+    debugLog('[API] Backend URL from app.json extra.apiUrl:', url);
     return url;
   }
 
   // Final fallback logic
   const fallback = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000';
-  console.log('[API] Backend URL fallback:', fallback);
+  debugLog('[API] Backend URL fallback:', fallback);
   return fallback;
 };
 
@@ -88,7 +91,12 @@ api.interceptors.response.use(
     const status = error?.response?.status;
     const requestUrl = String(error?.config?.url || '');
     const isAuthEndpoint =
-      requestUrl.includes('/api/auth/login') || requestUrl.includes('/api/auth/register');
+      requestUrl.includes('/api/auth/login') ||
+      requestUrl.includes('/api/auth/register') ||
+      requestUrl.includes('/api/auth/signup-email-code') ||
+      requestUrl.includes('/api/auth/verify-signup-email') ||
+      requestUrl.includes('/api/auth/forgot-password') ||
+      requestUrl.includes('/api/auth/reset-password');
 
     if (status === 401 && !isAuthEndpoint && unauthorizedHandler) {
       try {

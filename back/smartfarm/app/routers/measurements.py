@@ -3,7 +3,7 @@ File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/measur
 Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Thread
 from typing import Optional
 
@@ -19,11 +19,20 @@ from app.routers.requests import (
 )
 from app.services.ai_service import run_ai_analysis
 from app.services.ai_rules import compute_health_score, evaluate_rules, get_contextual_thresholds
+from app.services.installation_activation_service import maybe_auto_activate_registration_on_telemetry
 from ai.inference.ai_models import ml_engine
 
 router = APIRouter(tags=["Measurements"])
 STALE_NODE_WINDOW_MINUTES = 5
 FUTURE_DATA_TOLERANCE_MINUTES = 2
+
+
+def _utc_iso(value: Optional[datetime]) -> Optional[str]:
+    if not value:
+        return None
+    if value.tzinfo is None:
+        return value.isoformat(timespec="seconds") + "Z"
+    return value.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
 
 
 # JURY: Recupere la zone cible; 404 si l'identifiant n'existe pas.
@@ -90,9 +99,11 @@ def get_latest_measurement(
             "soilEC": getattr(latest, "ec_sol", 0),
             "light": getattr(latest, "light_lux", 0),
             "airQualityPPM": getattr(latest, "air_quality_ppm", 0),
+            "gasPPM": getattr(latest, "air_gas_ppm", None),
+            "mq135Raw": getattr(latest, "mq135_raw", None),
             "node_id": latest.node_id,
             "zone_id": latest.zone_id,
-            "timestamp": latest.timestamp.isoformat() if latest.timestamp else None,
+            "timestamp": _utc_iso(latest.timestamp),
         }
     except HTTPException:
         raise
@@ -124,6 +135,15 @@ def get_latest_all_nodes(
         node_ids = [row[0] for row in node_ids_query.all()]
         if not node_ids:
             return []
+
+        node_zone_by_id = {
+            node_id: zone_id
+            for node_id, zone_id in (
+                db.query(models.Node.node_id, models.Node.zone_id)
+                .filter(models.Node.node_id.in_(node_ids))
+                .all()
+            )
+        }
 
         # N+1 fix:
         # 1 query to get latest timestamp per node, 1 query to fetch corresponding measurements.
@@ -165,6 +185,9 @@ def get_latest_all_nodes(
         for node_id in node_ids:
             latest = latest_by_node.get(node_id)
             if latest:
+                current_node_zone_id = node_zone_by_id.get(node_id)
+                if current_node_zone_id is not None and latest.zone_id != current_node_zone_id:
+                    continue
                 if latest.timestamp and latest.timestamp < stale_cutoff:
                     continue
                 results.append(
@@ -176,9 +199,11 @@ def get_latest_all_nodes(
                         "soilEC": getattr(latest, "ec_sol", 0),
                         "light": getattr(latest, "light_lux", 0),
                         "airQualityPPM": getattr(latest, "air_quality_ppm", 0),
+                        "gasPPM": getattr(latest, "air_gas_ppm", None),
+                        "mq135Raw": getattr(latest, "mq135_raw", None),
                         "node_id": node_id,
                         "zone_id": latest.zone_id,
-                        "timestamp": latest.timestamp.isoformat() if latest.timestamp else None,
+                        "timestamp": _utc_iso(latest.timestamp),
                     }
                 )
         return results
@@ -221,6 +246,10 @@ def analyze_zone(
 
         # Use the most recent one for simple analysis
         latest = latest_measurements[0]
+        co2_ppm = getattr(latest, "air_quality_ppm", 0)
+        gas_ppm = getattr(latest, "air_gas_ppm", None)
+        air_ppm_for_rules = co2_ppm if co2_ppm is not None else gas_ppm
+        fire_ppm_for_rules = gas_ppm if gas_ppm is not None else co2_ppm
         data_dict = {
             "temperature": getattr(latest, "temp_air", 0),
             "humidity": getattr(latest, "hum_air", 0),
@@ -228,7 +257,11 @@ def analyze_zone(
             "soilTemperature": getattr(latest, "temp_sol", 0),
             "soilEC": getattr(latest, "ec_sol", 0),
             "light": getattr(latest, "light_lux", 0),
-            "ppm": getattr(latest, "air_quality_ppm", 0)
+            "ppm": air_ppm_for_rules,
+            "co2PPM": co2_ppm,
+            "gasPPM": gas_ppm,
+            "firePPM": fire_ppm_for_rules,
+            "mq135Raw": getattr(latest, "mq135_raw", None),
         }
 
         zone = _get_zone_or_404(db, zone_id)
@@ -326,6 +359,16 @@ def analyze_farm(
         if not latest_measurements:
             return {"status": "no_data", "message": "No measurement data available for farm analysis"}
 
+        def _rules_ppm(measurement):
+            return max(
+                [
+                    value
+                    for value in (measurement.air_quality_ppm, getattr(measurement, "air_gas_ppm", None))
+                    if value is not None
+                ]
+                or [0]
+            )
+
         count = len(latest_measurements)
         avg_data = {
             "temperature": sum((m.temp_air or 0) for m in latest_measurements) / count,
@@ -334,7 +377,9 @@ def analyze_farm(
             "soilTemperature": sum((m.temp_sol or 0) for m in latest_measurements) / count,
             "soilEC": sum((m.ec_sol or 0) for m in latest_measurements) / count,
             "light": sum((m.light_lux or 0) for m in latest_measurements) / count,
-            "ppm": sum((m.air_quality_ppm or 0) for m in latest_measurements) / count,
+            "ppm": sum(_rules_ppm(m) for m in latest_measurements) / count,
+            "co2PPM": sum((m.air_quality_ppm or 0) for m in latest_measurements) / count,
+            "gasPPM": sum((m.air_gas_ppm or 0) for m in latest_measurements) / count,
         }
 
         zones_map = {z.id: z for z in db.query(models.Zone).filter(models.Zone.id.in_(zone_ids)).all()}
@@ -357,7 +402,9 @@ def analyze_farm(
                 "soilTemperature": m.temp_sol or 0,
                 "soilEC": m.ec_sol or 0,
                 "light": m.light_lux or 0,
-                "ppm": m.air_quality_ppm or 0,
+                "ppm": _rules_ppm(m),
+                "co2PPM": m.air_quality_ppm or 0,
+                "gasPPM": m.air_gas_ppm or 0,
             }
             zone_recs = evaluate_rules(zone_data, culture_type=culture_type, soil_type=soil_type)
             zone_ml = ml_engine.predict_state(zone_data)
@@ -429,7 +476,9 @@ def create_measurement(
             temp_sol=measurement.soilTemperature,
             ec_sol=measurement.soilEC,
             light_lux=measurement.light,
-            air_quality_ppm=measurement.airQualityPPM,
+            air_quality_ppm=measurement.airQualityPPM if measurement.airQualityPPM is not None else measurement.airQuality,
+            air_gas_ppm=measurement.gasPPM,
+            mq135_raw=measurement.mq135Raw,
             zone_id=measurement.zone_id,
             node_id=measurement.node_id,
             timestamp=datetime.utcnow(),
@@ -445,6 +494,11 @@ def create_measurement(
             db,
             node_public_id=measurement.node_id,
             zone_id=measurement.zone_id,
+        )
+        maybe_auto_activate_registration_on_telemetry(
+            db,
+            zone_id=measurement.zone_id,
+            node_public_id=measurement.node_id,
         )
         db.commit()
         db.refresh(new_measurement)
@@ -482,9 +536,15 @@ def get_zone_measurements(
                 "temperature": m.temp_air,
                 "humidity": m.hum_air,
                 "soilHumidity": m.hum_sol,
+                "soilTemperature": m.temp_sol,
+                "soilEC": m.ec_sol,
                 "light": m.light_lux,
                 "airQualityPPM": m.air_quality_ppm,
-                "timestamp": m.timestamp.isoformat() if m.timestamp else None,
+                "gasPPM": m.air_gas_ppm,
+                "mq135Raw": m.mq135_raw,
+                "node_id": m.node_id,
+                "zone_id": m.zone_id,
+                "timestamp": _utc_iso(m.timestamp),
             }
             for m in reversed(measurements)
         ]
@@ -518,9 +578,15 @@ def get_node_measurements(
                 "temperature": m.temp_air,
                 "humidity": m.hum_air,
                 "soilHumidity": m.hum_sol,
+                "soilTemperature": m.temp_sol,
+                "soilEC": m.ec_sol,
                 "light": m.light_lux,
                 "airQualityPPM": m.air_quality_ppm,
-                "timestamp": m.timestamp.isoformat() if m.timestamp else None,
+                "gasPPM": m.air_gas_ppm,
+                "mq135Raw": m.mq135_raw,
+                "node_id": m.node_id,
+                "zone_id": m.zone_id,
+                "timestamp": _utc_iso(m.timestamp),
             }
             for m in reversed(measurements)
         ]
@@ -548,13 +614,13 @@ def health_check(
         return {
             "status": "ok",
             "measurement_count": count,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": _utc_iso(datetime.utcnow()),
         }
     except Exception as e:
         return {
             "status": "error",
             "error": str(e),
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": _utc_iso(datetime.utcnow()),
         }
 
 

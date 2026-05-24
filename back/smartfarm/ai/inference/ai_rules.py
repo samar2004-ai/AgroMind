@@ -1,11 +1,11 @@
 """
 ai_rules.py - Rule-based recommendation engine for AgroMind.
 
-Provides:
-- get_contextual_thresholds(): Sensor thresholds by crop & soil type
-- evaluate_rules(): Generate actionable recommendations from sensor data
-- compute_health_score(): Calculate zone health (0-100) with status
-- detect_disease_risk(): Identify disease/stress risks from sensor combinations
+Fournit:
+- get_contextual_thresholds(): seuils capteurs selon culture et type de sol
+- evaluate_rules(): recommandations actionnables a partir des mesures
+- compute_health_score(): score de sante de zone (0-100) avec statut
+- detect_disease_risk(): risques maladie/stress a partir des combinaisons capteurs
 """
 
 from copy import deepcopy
@@ -25,8 +25,9 @@ DEFAULT_THRESHOLDS = {
 }
 
 
-# Hardcoded demo profiles for crops.
-# These can be moved later to DB tables (crop_profiles / soil_profiles).
+# Profils demo des cultures.
+# Ces profils pourront etre deplaces plus tard vers des tables DB
+# (profils_cultures / profils_sols).
 CROP_PROFILES = {
     "tomate": {
         "temperature":     {"min": 18.0, "max": 30.0},
@@ -111,12 +112,18 @@ CROP_PROFILES = {
 
 
 SOIL_ADJUSTMENTS = {
-    # Retains water longer -> lower irrigation threshold.
+    # Retient l eau plus longtemps -> seuil d irrigation plus bas.
     "argileux": {"soilHumidity": {"min_delta": -5.0, "max_delta": -3.0}, "soilEC": {"max_delta": -0.2}},
-    # Balanced behavior -> keep defaults.
+    # Comportement equilibre -> seuils de base.
     "limoneux": {"soilHumidity": {"min_delta": 0.0, "max_delta": 0.0}},
-    # Drains quickly -> higher minimum humidity target.
+    # Draine vite -> humidite minimale cible plus haute.
     "sableux": {"soilHumidity": {"min_delta": 6.0, "max_delta": 4.0}, "soilEC": {"max_delta": 0.2}},
+    # Sols intermediaires de plein champ: on adapte l irrigation sans bloquer la culture.
+    "sablo-limoneux": {"soilHumidity": {"min_delta": 3.0, "max_delta": 2.0}, "soilEC": {"max_delta": 0.1}},
+    "argilo-limoneux": {"soilHumidity": {"min_delta": -2.0, "max_delta": -1.0}, "soilEC": {"max_delta": -0.1}},
+    "limono-argileux": {"soilHumidity": {"min_delta": -2.0, "max_delta": -1.0}, "soilEC": {"max_delta": -0.1}},
+    # Sol calcaire: pas de blocage culture; les conseils se basent sur l EC et l eau mesurees.
+    "calcaire": {"soilHumidity": {"min_delta": 1.0, "max_delta": 1.0}, "soilEC": {"max_delta": -0.1}},
 }
 
 
@@ -139,8 +146,18 @@ CULTURE_ALIASES = {
 
 SOIL_ALIASES = {
     "clay": "argileux",
+    "clayey": "argileux",
     "loam": "limoneux",
+    "silt": "limoneux",
+    "silty": "limoneux",
     "sandy": "sableux",
+    "sandy loam": "sablo-limoneux",
+    "sablo limoneux": "sablo-limoneux",
+    "clay loam": "argilo-limoneux",
+    "argilo limoneux": "argilo-limoneux",
+    "limono argileux": "limono-argileux",
+    "calcareous": "calcaire",
+    "limestone": "calcaire",
 }
 
 
@@ -156,16 +173,44 @@ def _normalize(value: str | None, aliases: dict[str, str]) -> str:
     return aliases.get(cleaned, cleaned)
 
 
+def _soil_humidity_action(issue: str, soil: str) -> str:
+    if issue == "low":
+        if soil == "sableux":
+            return "Irriguer en cycle court puis re-mesurer; ce sol se desseche vite"
+        if soil == "sablo-limoneux":
+            return "Irriguer en apport modere le matin puis verifier l humidite apres 30 min"
+        if soil in {"argileux", "argilo-limoneux", "limono-argileux"}:
+            return "Irriguer par petites doses et verifier que l eau penetre sans stagnation"
+        return "Irriguer 12 min puis re-mesurer"
+
+    if soil in {"argileux", "argilo-limoneux", "limono-argileux"}:
+        return "Suspendre l irrigation et verifier les rigoles de drainage"
+    if soil == "sableux":
+        return "Suspendre l irrigation et recontroler le capteur; un exces durable est anormal sur sol sableux"
+    return "Suspendre l irrigation et ouvrir/entretenir les rigoles de drainage"
+
+
+def _soil_ec_action(issue: str, soil: str) -> str:
+    if issue == "low":
+        if soil == "calcaire":
+            return "Fractionner le prochain apport fertilisant et recontroler l EC apres irrigation"
+        return "Ajouter une fertilisation legere en petites doses puis re-mesurer l EC"
+
+    if soil in {"sableux", "sablo-limoneux"}:
+        return "Stopper la fertilisation, irriguer moderement et re-mesurer l EC apres drainage"
+    return "Stopper la fertilisation, faire un arrosage de lessivage controle et re-mesurer l EC"
+
+
 def get_contextual_thresholds(culture_type: str | None = None, soil_type: str | None = None) -> dict:
     """
-    Get contextual sensor thresholds based on crop and soil type.
+    Retourne les seuils capteurs selon la culture et le type de sol.
     
     Args:
-        culture_type: e.g., "tomate", "ble", "mais"
-        soil_type: e.g., "argileux", "limoneux", "sableux"
+        culture_type: ex. "tomate", "ble", "mais"
+        soil_type: ex. "argileux", "limoneux", "sableux"
     
     Returns:
-        dict: Thresholds with min/max for each sensor parameter
+        dict: seuils min/max par parametre capteur
     """
     thresholds = deepcopy(DEFAULT_THRESHOLDS)
 
@@ -194,71 +239,133 @@ def get_contextual_thresholds(culture_type: str | None = None, soil_type: str | 
 
 def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str | None = None) -> list:
     """
-    Evaluate sensor data against contextual rules and return recommendations.
+    Evalue les mesures capteurs avec les regles contextuelles.
     
     Args:
-        data: Dict with sensor readings (temperature, humidity, soilHumidity, etc.)
-        culture_type: Crop type (e.g., "tomate")
-        soil_type: Soil type (e.g., "argileux")
+        data: mesures capteurs (temperature, humidity, soilHumidity, etc.)
+        culture_type: type de culture (ex. "tomate")
+        soil_type: type de sol (ex. "argileux")
     
     Returns:
-        list: Recommendation dicts with keys: parameter, issue, action, criticality
+        list: recommandations avec parameter, issue, action, criticality
     """
     thresholds = get_contextual_thresholds(culture_type, soil_type)
+    soil = _normalize(soil_type, SOIL_ALIASES)
     recommendations = []
 
     temp = data.get("temperature")
     if temp is not None:
         if temp < thresholds["temperature"]["min"]:
-            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Reporter l'arrosage jusqu'au lever du jour et surveiller la culture.", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Trop bas", "action": "Reporter l'arrosage jusqu'au lever du jour et surveiller la culture.", "criticality": "high"})
         elif temp > thresholds["temperature"]["max"]:
-            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Arroser tot le matin ou en fin de journee et reduire l'arrosage en pleine chaleur.", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Trop eleve", "action": "Arroser tot le matin ou en fin de journee et reduire l'arrosage en pleine chaleur.", "criticality": "high"})
 
     soil_hum = data.get("soilHumidity")
     if soil_hum is not None:
         if soil_hum < thresholds["soilHumidity"]["min"]:
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too low", "action": "Augmenter l'arrosage progressivement.", "criticality": "high"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Trop bas", "action": _soil_humidity_action("low", soil), "criticality": "high"})
         elif soil_hum > thresholds["soilHumidity"]["max"]:
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Suspendre l'arrosage temporairement et laisser le sol secher.", "criticality": "medium"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Trop eleve", "action": _soil_humidity_action("high", soil), "criticality": "medium"})
 
     hum = data.get("humidity")
     if hum is not None:
         if hum < thresholds["humidity"]["min"]:
-            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Faire un arrosage leger en deux periodes (matin et fin de journee).", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Trop bas", "action": "Faire un arrosage leger en deux periodes (matin et fin de journee).", "criticality": "medium"})
         elif hum > thresholds["humidity"]["max"]:
-            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Eviter l'arrosage de nuit.", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Trop eleve", "action": "Eviter l'arrosage de nuit.", "criticality": "medium"})
 
     ppm = data.get("ppm")
     ppm_min = thresholds["ppm"].get("min")
     ppm_max = thresholds["ppm"].get("max")
     if ppm is not None:
         if ppm_min is not None and ppm < ppm_min:
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Refaire la mesure et verifier le capteur.", "criticality": "medium"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Trop bas", "action": "Refaire la mesure et verifier le capteur.", "criticality": "medium"})
         elif ppm_max is not None and ppm > ppm_max:
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Eloigner les sources de fumee/poussiere puis refaire la mesure.", "criticality": "high"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Qualite degradee", "action": "Eloigner les sources de fumee/poussiere puis refaire la mesure.", "criticality": "high"})
 
     light = data.get("light")
     if light is not None:
         if light < thresholds["light"]["min"]:
-            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Verifier l'emplacement de la culture et l'acces a la lumiere.", "criticality": "low"})
+            recommendations.append({"parameter": "light", "issue": "Trop bas", "action": "Verifier l'emplacement de la culture et l'acces a la lumiere.", "criticality": "low"})
         elif light > thresholds["light"]["max"]:
-            recommendations.append({"parameter": "light", "issue": "Too high", "action": "Mettre un ombrage partiel aux heures de forte chaleur.", "criticality": "medium"})
+            recommendations.append({"parameter": "light", "issue": "Trop eleve", "action": "Mettre un ombrage partiel aux heures de forte chaleur.", "criticality": "medium"})
 
     ec = data.get("soilEC")
     if ec is not None:
         if ec < thresholds["soilEC"]["min"]:
-            recommendations.append({"parameter": "soilEC", "issue": "Too low", "action": "Ajouter une fertilisation legere en petites doses.", "criticality": "medium"})
+            recommendations.append({"parameter": "soilEC", "issue": "Trop bas", "action": _soil_ec_action("low", soil), "criticality": "medium"})
         elif ec > thresholds["soilEC"]["max"]:
-            recommendations.append({"parameter": "soilEC", "issue": "Too high", "action": "Reduire la fertilisation et augmenter legerement l'apport en eau.", "criticality": "high"})
+            recommendations.append({"parameter": "soilEC", "issue": "Trop eleve", "action": _soil_ec_action("high", soil), "criticality": "high"})
 
     soil_temp = data.get("soilTemperature")
     if soil_temp is not None:
         if soil_temp < thresholds["soilTemperature"]["min"]:
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Reporter l'arrosage au moment ou la temperature remonte.", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Trop bas", "action": "Reporter l'arrosage au moment ou la temperature remonte.", "criticality": "medium"})
         elif soil_temp > thresholds["soilTemperature"]["max"]:
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Faire un arrosage leger matin/soir et ajouter un ombrage partiel.", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Trop eleve", "action": "Faire un arrosage leger matin/soir et ajouter un ombrage partiel.", "criticality": "medium"})
 
     return recommendations
+
+
+def _score_between(value, low: float, high: float, points: float) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if numeric <= low:
+        return 0.0
+    if numeric >= high:
+        return points
+    return ((numeric - low) / (high - low)) * points
+
+
+def evaluate_fire_risk(data: dict, threshold: int = 70) -> dict | None:
+    """
+    Calcule un score incendie 0..100 depuis MQ135/PPM + chaleur + air sec.
+    Retourne une alerte seulement si le score atteint le seuil demande.
+    """
+    ppm = data.get("ppm")
+    temp = data.get("temperature")
+    hum_air = data.get("humidity")
+    ppm_delta = data.get("ppm_delta")
+
+    score = 0.0
+    score += _score_between(ppm, 800.0, 2000.0, 60.0)
+    score += _score_between(temp, 32.0, 45.0, 25.0)
+
+    try:
+        humidity_value = float(hum_air)
+        if humidity_value < 45.0:
+            score += _score_between(45.0 - humidity_value, 0.0, 30.0, 15.0)
+    except (TypeError, ValueError):
+        pass
+
+    score += _score_between(ppm_delta, 100.0, 700.0, 15.0)
+    score = max(0, min(100, int(round(score))))
+    if score < threshold:
+        return None
+
+    details = []
+    if ppm is not None:
+        details.append(f"gaz={float(ppm):.0f}ppm")
+    if temp is not None:
+        details.append(f"temp={float(temp):.1f}C")
+    if hum_air is not None:
+        details.append(f"hum={float(hum_air):.0f}%")
+    if ppm_delta is not None and float(ppm_delta) > 0:
+        details.append(f"+{float(ppm_delta):.0f}ppm")
+
+    return {
+        "parameter": "fire_risk",
+        "issue": f"Risque incendie {score}%",
+        "action": (
+            f"Risque incendie estime a {score}% ({', '.join(details)}). "
+            "Verifiez immediatement la zone et appelez les secours si fumee/flammes visibles."
+        ),
+        "criticality": "high",
+        "fire_risk_score": score,
+        "sms_required": True,
+    }
 
 
 def compute_health_score(
@@ -268,16 +375,16 @@ def compute_health_score(
     diseases: list | None = None
 ) -> tuple[int, str]:
     """
-    Compute zone health score (0-100) and status from rules + ML.
+    Calcule le score de sante de zone (0-100) avec les regles + ML.
     
     Args:
-        rules_violations: List of rule violations from evaluate_rules()
-        ml_prediction: Dict from ml_engine.predict_state()
-        weather_context: Dict with weather alerts (e.g., canicule, gel)
-        diseases: List of detected disease risks
+        rules_violations: liste des violations issues de evaluate_rules()
+        ml_prediction: resultat de ml_engine.predict_state()
+        weather_context: alertes meteo (ex. canicule, gel)
+        diseases: risques maladie detectes
     
     Returns:
-        tuple: (score: int 0-100, status: str "NORMAL"/"WARNING"/"CRITICAL")
+        tuple: (score: int 0-100, status: "NORMAL"/"WARNING"/"CRITICAL")
     """
     score = 100
 
@@ -383,7 +490,7 @@ def detect_disease_risk(
 ) -> list[dict]:
     """
     Analyze sensor combinations and return simple disease/stress risks.
-    Output fields:
+    Champs retournes:
     - disease_name
     - risk_level: low | medium | high
     - symptoms

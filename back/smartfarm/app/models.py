@@ -29,6 +29,36 @@ class User(Base):
     farms = relationship("Farm", back_populates="user", cascade="all, delete-orphan")
     settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
+
+# JURY-FUNC: Orchestre la logique metier pour: password reset code.
+class PasswordResetCode(Base):
+    __tablename__ = "password_reset_codes"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    email = Column(String(255), nullable=False, index=True)
+    code_hash = Column(String(255), nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    consumed_at = Column(DateTime, nullable=True)
+    attempts = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+
+    user = relationship("User")
+
+
+# JURY-FUNC: Orchestre la logique metier pour: signup email verification code.
+class SignupEmailVerificationCode(Base):
+    __tablename__ = "signup_email_verification_codes"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), nullable=False, index=True)
+    code_hash = Column(String(255), nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    verified_at = Column(DateTime, nullable=True)
+    consumed_at = Column(DateTime, nullable=True)
+    attempts = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, index=True)
+
 # JURY-FUNC: Orchestre la logique metier pour: farm.
 class Farm(Base):
     __tablename__ = "farms"
@@ -100,6 +130,8 @@ class Measurement(Base):
     ec_sol = Column(Float)
     light_lux = Column(Float)
     air_quality_ppm = Column(Float)
+    air_gas_ppm = Column(Float)
+    mq135_raw = Column(Float)
     
     timestamp = Column(DateTime, default=datetime.datetime.utcnow, index=True)
     

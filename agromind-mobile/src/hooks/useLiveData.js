@@ -11,6 +11,19 @@ import api from '../api/api';
 
 const STALE_WINDOW_MS = 5 * 60 * 1000;
 const AI_REFRESH_MS = 15000;
+const HISTORY_REFRESH_MS = 12000;
+const SENSOR_KEYS = [
+  'temperature',
+  'humiditeAir',
+  'humiditeSol',
+  'soilTemperature',
+  'soilEC',
+  'luminosite',
+  'qualiteAir',
+  'ppm',
+  'gaz',
+  'mq135Raw',
+];
 
 // JURY-FUNC: Transforme/formate les donnees pour: parse timestamp.
 const parseTimestamp = (value) => {
@@ -61,18 +74,34 @@ const formatData = (raw) => {
       second: '2-digit',
     }),
     fullDate: timestamp.toLocaleString('fr-FR'),
+    timestamp: raw.timestamp ?? timestamp.toISOString(),
+    timestampMs: timestamp.getTime(),
     temperature: getField('temperature', 'temp_air', 'tempAir'),
     humiditeAir: getField('humidity', 'hum_air', 'humiditeAir'),
     humiditeSol: getField('soilHumidity', 'hum_sol', 'humiditeSol'),
     soilTemperature: getField('soilTemperature', 'soil_temperature', 'temp_sol', 'soilTemp'),
     soilEC: getField('soilEC', 'ec_sol', 'ecSol'),
-    luminosite: getField('light', 'light_lux', 'luminosite'),
-    qualiteAir: normalizeAirMetric(getField('airQuality', 'air_quality', 'qualiteAir')),
-    ppm: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'ppm')),
+    luminosite: getField('light', 'light_lux', 'luminosite', 'lux'),
+    qualiteAir: normalizeAirMetric(getField('airQuality', 'air_quality', 'qualiteAir', 'airQualityPPM', 'air_quality_ppm', 'ppm')),
+    ppm: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'ppm', 'airQuality', 'air_quality', 'qualiteAir')),
+    gaz: normalizeAirMetric(getField('gasPPM', 'gas_ppm', 'gaz', 'gazPPM', 'mq135_ppm', 'smoke_ppm')),
+    mq135Raw: getField('mq135Raw', 'mq135_raw', 'gasRaw', 'gas_raw', 'raw'),
     nodeId: raw.node_id ?? raw.nodeId ?? null,
     zoneId: raw.zone_id ?? raw.zoneId ?? null,
     uptime: raw.uptime ?? 0,
   };
+};
+
+const mergeHistory = (previous, incoming) => {
+  const byKey = new Map();
+  [...(previous || []), ...(incoming || [])].forEach((item) => {
+    if (!item || item.zoneId === undefined || item.zoneId === null) return;
+    const key = `${item.zoneId}|${item.timestampMs || item.timestamp || item.time}`;
+    byKey.set(key, item);
+  });
+  return Array.from(byKey.values())
+    .sort((a, b) => (Number(a.timestampMs) || 0) - (Number(b.timestampMs) || 0))
+    .slice(-1200);
 };
 
 const ALERT_TYPE_BY_CRITICALITY = {
@@ -96,12 +125,27 @@ const normalizeLabel = (value) =>
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
+const ISSUE_LABELS_FR = {
+  'too high': 'Trop eleve',
+  'too low': 'Trop bas',
+  'poor quality': 'Qualite degradee',
+  high: 'Trop eleve',
+  low: 'Trop bas',
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: issue label.
+const issueLabelFr = (value) => {
+  const raw = String(value || '').trim();
+  const key = raw.toLowerCase();
+  return ISSUE_LABELS_FR[key] || raw || 'A surveiller';
+};
+
 // JURY-FUNC: Transforme/formate les donnees pour: build alert message.
 const buildAlertMessage = (alert) => {
   const action = String(alert?.action || '').trim();
   if (action) return action;
   const parameter = normalizeLabel(alert?.parameter || 'Parametre');
-  const issue = String(alert?.issue || 'A surveiller').trim();
+  const issue = issueLabelFr(alert?.issue || 'A surveiller');
   return `${parameter}: ${issue}`;
 };
 
@@ -118,6 +162,7 @@ export function useLiveData() {
   const [lastMeasurementTime, setLastMeasurementTime] = useState(null);
   const lastLiveMeasurementMsRef = useRef(null);
   const lastAiFetchRef = useRef(0);
+  const lastHistoryFetchRef = useRef(0);
   const zonesRef = useRef([]);
   const mountedRef = useRef(true);
   const inFlightRef = useRef(false);
@@ -216,7 +261,7 @@ export function useLiveData() {
         backendAlerts.forEach((alert) => {
           if (isAdmin && String(alert?.parameter || '').toLowerCase() !== 'sensor_status') return;
           const type = ALERT_TYPE_BY_CRITICALITY[String(alert?.criticality || '').toLowerCase()] || 'info';
-          const ts = new Date(alert?.created_at || Date.now()).getTime();
+          const ts = parseTimestamp(alert?.created_at || Date.now()).getTime();
           const key = `${alert.zone_id}|${alert.parameter}|${alert.issue}`;
           const mapped = {
             id: alert.id || `${key}|${ts}`,
@@ -279,7 +324,7 @@ export function useLiveData() {
         backendAlerts.forEach((alert) => {
           if (isAdmin && String(alert?.parameter || '').toLowerCase() !== 'sensor_status') return;
           const type = ALERT_TYPE_BY_CRITICALITY[String(alert?.criticality || '').toLowerCase()] || 'info';
-          const ts = new Date(alert?.created_at || Date.now()).getTime();
+          const ts = parseTimestamp(alert?.created_at || Date.now()).getTime();
           const key = `${alert.zone_id}|${alert.parameter}|${alert.issue}`;
           const mapped = {
             id: alert.id || `${key}|${ts}`,
@@ -313,8 +358,7 @@ export function useLiveData() {
       const allData = freshRawArray
         .map(formatData)
         .filter((item) => {
-          const keys = ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'];
-          return keys.some((k) => item[k] != null && Number(item[k]) !== 0);
+          return SENSOR_KEYS.some((k) => item[k] != null && Number(item[k]) !== 0);
         });
 
       if (allData.length === 0) {
@@ -354,29 +398,45 @@ export function useLiveData() {
       allData.forEach(data => {
         const zId = data.zoneId;
         if (!zoneAggregates[zId]) {
-          zoneAggregates[zId] = { count: 1, sums: { ...data }, latestTime: data.time };
-        } else {
-          zoneAggregates[zId].count++;
-          ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-            zoneAggregates[zId].sums[key] += data[key];
-          });
+          zoneAggregates[zId] = {
+            count: 0,
+            sums: {},
+            counts: {},
+            latestTime: data.time,
+            latestTimestampMs: data.timestampMs,
+          };
         }
+        const agg = zoneAggregates[zId];
+        agg.count++;
+        if (!agg.latestTimestampMs || data.timestampMs >= agg.latestTimestampMs) {
+          agg.latestTime = data.time;
+          agg.latestTimestampMs = data.timestampMs;
+        }
+        SENSOR_KEYS.forEach(key => {
+          const value = Number(data[key]);
+          if (!Number.isFinite(value)) return;
+          agg.sums[key] = (agg.sums[key] || 0) + value;
+          agg.counts[key] = (agg.counts[key] || 0) + 1;
+        });
       });
 
       const zoneAverages = {};
       Object.keys(zoneAggregates).forEach(zId => {
         const agg = zoneAggregates[zId];
-        const avg = { ...agg.sums, time: agg.latestTime };
-        ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-          avg[key] = agg.sums[key] / agg.count;
+        const avg = { zoneId: zId, time: agg.latestTime, timestampMs: agg.latestTimestampMs };
+        SENSOR_KEYS.forEach(key => {
+          avg[key] = agg.counts[key] ? agg.sums[key] / agg.counts[key] : null;
         });
         zoneAverages[zId] = avg;
       });
 
       // Global average for 'current'
       const globalAvg = { ...allData[0], zoneId: 'global' };
-      ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-        globalAvg[key] = allData.reduce((sum, d) => sum + d[key], 0) / allData.length;
+      SENSOR_KEYS.forEach(key => {
+        const values = allData
+          .map((d) => Number(d[key]))
+          .filter((value) => Number.isFinite(value));
+        globalAvg[key] = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
       });
 
       if (mountedRef.current) {
@@ -386,14 +446,39 @@ export function useLiveData() {
         setLastMeasurementTime(Number.isFinite(latestMeasurementMs) ? new Date(latestMeasurementMs) : null);
       }
       
-      const fetchTimeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const newHistoryEntries = Object.keys(zoneAverages).map(zId => ({
+      const zoneIds = Object.keys(zoneAverages).filter((z) => z !== 'undefined' && z !== 'null');
+      const newHistoryEntries = zoneIds.map(zId => ({
         ...zoneAverages[zId],
         zoneId: zId,
-        time: fetchTimeStr
       }));
       if (mountedRef.current) {
-        setHistory((previous) => [...previous.slice(-1200), ...newHistoryEntries]);
+        const shouldRefreshHistory = Date.now() - lastHistoryFetchRef.current >= HISTORY_REFRESH_MS;
+        if (shouldRefreshHistory) {
+          lastHistoryFetchRef.current = Date.now();
+          try {
+            const historyResponses = await Promise.all(
+              zoneIds.map((zoneId) =>
+                api
+                  .get(`/api/measurements/zone/${zoneId}`, {
+                    params: { limit: 80, _ts: Date.now() },
+                    headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+                  })
+                  .then((response) => ({ zoneId, rows: Array.isArray(response.data) ? response.data : [] }))
+                  .catch(() => ({ zoneId, rows: [] }))
+              )
+            );
+            const historicalEntries = historyResponses.flatMap(({ zoneId, rows }) =>
+              rows
+                .map((row) => formatData({ ...row, zone_id: row.zone_id ?? zoneId }))
+                .filter((item) => SENSOR_KEYS.some((k) => item[k] != null && Number(item[k]) !== 0))
+            );
+            setHistory((previous) => mergeHistory(previous, [...historicalEntries, ...newHistoryEntries]));
+          } catch {
+            setHistory((previous) => mergeHistory(previous, newHistoryEntries));
+          }
+        } else {
+          setHistory((previous) => mergeHistory(previous, newHistoryEntries));
+        }
       }
 
       if (mountedRef.current) setZones((previous) =>
@@ -408,7 +493,7 @@ export function useLiveData() {
               const { status, color } = computeZoneStatus({
                 temperature: avgData.temperature,
                 humidity: avgData.humiditeAir,
-                airQuality: avgData.qualiteAir,
+                airQuality: avgData.gaz ?? avgData.qualiteAir ?? avgData.ppm,
               });
               return {
                 id: Number.isFinite(Number(zId)) ? Number(zId) : zId,
@@ -433,7 +518,7 @@ export function useLiveData() {
             const { status, color } = computeZoneStatus({
               temperature: avgData.temperature,
               humidity: avgData.humiditeAir,
-              airQuality: avgData.qualiteAir,
+              airQuality: avgData.gaz ?? avgData.qualiteAir ?? avgData.ppm,
             });
             return { ...zone, status, color, capteurs: avgData };
           });
@@ -447,7 +532,7 @@ export function useLiveData() {
               const { status, color } = computeZoneStatus({
                 temperature: avgData.temperature,
                 humidity: avgData.humiditeAir,
-                airQuality: avgData.qualiteAir,
+                airQuality: avgData.gaz ?? avgData.qualiteAir ?? avgData.ppm,
               });
               return {
                 id: Number.isFinite(Number(id)) ? Number(id) : id,
@@ -462,7 +547,6 @@ export function useLiveData() {
         }
       );
 
-      const zoneIds = [...new Set(allData.map((item) => item.zoneId).filter((z) => z != null))];
       const shouldRefreshAi = zoneIds.length > 0 && Date.now() - lastAiFetchRef.current >= AI_REFRESH_MS;
       if (shouldRefreshAi) {
         lastAiFetchRef.current = Date.now();
@@ -508,7 +592,7 @@ export function useLiveData() {
       backendAlerts.forEach((alert) => {
         if (isAdmin && String(alert?.parameter || '').toLowerCase() !== 'sensor_status') return;
         const type = ALERT_TYPE_BY_CRITICALITY[String(alert?.criticality || '').toLowerCase()] || 'info';
-        const ts = new Date(alert?.created_at || Date.now()).getTime();
+        const ts = parseTimestamp(alert?.created_at || Date.now()).getTime();
         const key = `${alert.zone_id}|${alert.parameter}|${alert.issue}`;
         const mapped = {
           id: alert.id || `${key}|${ts}`,

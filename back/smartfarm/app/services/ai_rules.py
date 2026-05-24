@@ -28,7 +28,8 @@ ALERT_MARGINS = {
 
 
 # Hardcoded demo profiles for the defense presentation.
-# These can be moved later to DB tables (crop_profiles / soil_profiles).
+# Ces profils pourront etre deplaces plus tard vers des tables DB
+# (profils_cultures / profils_sols).
 CROP_PROFILES = {
     "tomate": {
         "temperature":     {"min": 18.0, "max": 30.0},
@@ -113,12 +114,18 @@ CROP_PROFILES = {
 
 
 SOIL_ADJUSTMENTS = {
-    # Retains water longer -> lower irrigation threshold.
+    # Retient l eau plus longtemps -> seuil d irrigation plus bas.
     "argileux": {"soilHumidity": {"min_delta": -5.0, "max_delta": -3.0}, "soilEC": {"max_delta": -0.2}},
-    # Balanced behavior -> keep defaults.
+    # Comportement equilibre -> seuils de base.
     "limoneux": {"soilHumidity": {"min_delta": 0.0, "max_delta": 0.0}},
-    # Drains quickly -> higher minimum humidity target.
+    # Draine vite -> humidite minimale cible plus haute.
     "sableux": {"soilHumidity": {"min_delta": 6.0, "max_delta": 4.0}, "soilEC": {"max_delta": 0.2}},
+    # Sols intermediaires de plein champ: on adapte l irrigation sans bloquer la culture.
+    "sablo-limoneux": {"soilHumidity": {"min_delta": 3.0, "max_delta": 2.0}, "soilEC": {"max_delta": 0.1}},
+    "argilo-limoneux": {"soilHumidity": {"min_delta": -2.0, "max_delta": -1.0}, "soilEC": {"max_delta": -0.1}},
+    "limono-argileux": {"soilHumidity": {"min_delta": -2.0, "max_delta": -1.0}, "soilEC": {"max_delta": -0.1}},
+    # Sol calcaire: pas de blocage culture; les conseils se basent sur l EC et l eau mesurees.
+    "calcaire": {"soilHumidity": {"min_delta": 1.0, "max_delta": 1.0}, "soilEC": {"max_delta": -0.1}},
 }
 
 
@@ -141,8 +148,18 @@ CULTURE_ALIASES = {
 
 SOIL_ALIASES = {
     "clay": "argileux",
+    "clayey": "argileux",
     "loam": "limoneux",
+    "silt": "limoneux",
+    "silty": "limoneux",
     "sandy": "sableux",
+    "sandy loam": "sablo-limoneux",
+    "sablo limoneux": "sablo-limoneux",
+    "clay loam": "argilo-limoneux",
+    "argilo limoneux": "argilo-limoneux",
+    "limono argileux": "limono-argileux",
+    "calcareous": "calcaire",
+    "limestone": "calcaire",
 }
 
 
@@ -152,6 +169,34 @@ def _normalize(value: str | None, aliases: dict[str, str]) -> str:
         return ""
     cleaned = str(value).strip().lower()
     return aliases.get(cleaned, cleaned)
+
+
+def _soil_humidity_action(issue: str, soil: str) -> str:
+    if issue == "low":
+        if soil == "sableux":
+            return "Irriguer en cycle court puis re-mesurer; ce sol se desseche vite"
+        if soil == "sablo-limoneux":
+            return "Irriguer en apport modere le matin puis verifier l humidite apres 30 min"
+        if soil in {"argileux", "argilo-limoneux", "limono-argileux"}:
+            return "Irriguer par petites doses et verifier que l eau penetre sans stagnation"
+        return "Irriguer 12 min puis re-mesurer"
+
+    if soil in {"argileux", "argilo-limoneux", "limono-argileux"}:
+        return "Suspendre l irrigation et verifier les rigoles de drainage"
+    if soil == "sableux":
+        return "Suspendre l irrigation et recontroler le capteur; un exces durable est anormal sur sol sableux"
+    return "Suspendre l irrigation et ouvrir/entretenir les rigoles de drainage"
+
+
+def _soil_ec_action(issue: str, soil: str) -> str:
+    if issue == "low":
+        if soil == "calcaire":
+            return "Fractionner le prochain apport fertilisant et recontroler l EC apres irrigation"
+        return "Ajouter une fertilisation legere en petites doses puis re-mesurer l EC"
+
+    if soil in {"sableux", "sablo-limoneux"}:
+        return "Stopper la fertilisation, irriguer moderement et re-mesurer l EC apres drainage"
+    return "Stopper la fertilisation, faire un arrosage de lessivage controle et re-mesurer l EC"
 
 
 # JURY-FUNC: Recupere les donnees pour: get contextual thresholds.
@@ -188,61 +233,135 @@ def evaluate_rules(data: dict, culture_type: str | None = None, soil_type: str |
     Expected keys in data: temperature, humidity, soilHumidity, soilTemperature, soilEC, light, ppm
     """
     thresholds = get_contextual_thresholds(culture_type, soil_type)
+    soil = _normalize(soil_type, SOIL_ALIASES)
     recommendations = []
 
     temp = data.get("temperature")
     if temp is not None:
         if temp < (thresholds["temperature"]["min"] - ALERT_MARGINS["temperature"]):
-            recommendations.append({"parameter": "temperature", "issue": "Too low", "action": "Proteger la culture (paillage/voile) et privilegier un arrosage en milieu de journee", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Trop bas", "action": "Proteger la culture (paillage/voile) et privilegier un arrosage en milieu de journee", "criticality": "high"})
         elif temp > (thresholds["temperature"]["max"] + ALERT_MARGINS["temperature"]):
-            recommendations.append({"parameter": "temperature", "issue": "Too high", "action": "Arrosage d appoint tot le matin et ombrage temporaire (filet) sur la zone exposee", "criticality": "high"})
+            recommendations.append({"parameter": "temperature", "issue": "Trop eleve", "action": "Arrosage d appoint tot le matin et ombrage temporaire (filet) sur la zone exposee", "criticality": "high"})
 
     soil_hum = data.get("soilHumidity")
     if soil_hum is not None:
         if soil_hum < (thresholds["soilHumidity"]["min"] - ALERT_MARGINS["soilHumidity"]):
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too low", "action": "Irriguer 12 min puis re-mesurer", "criticality": "high"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Trop bas", "action": _soil_humidity_action("low", soil), "criticality": "high"})
         elif soil_hum > (thresholds["soilHumidity"]["max"] + ALERT_MARGINS["soilHumidity"]):
-            recommendations.append({"parameter": "soilHumidity", "issue": "Too high", "action": "Suspendre l irrigation et ouvrir/entretenir les rigoles de drainage", "criticality": "medium"})
+            recommendations.append({"parameter": "soilHumidity", "issue": "Trop eleve", "action": _soil_humidity_action("high", soil), "criticality": "medium"})
 
     hum = data.get("humidity")
     if hum is not None:
         if hum < (thresholds["humidity"]["min"] - ALERT_MARGINS["humidity"]):
-            recommendations.append({"parameter": "humidity", "issue": "Too low", "action": "Fractionner l irrigation en cycles courts (matin/soir) pour limiter le stress", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Trop bas", "action": "Fractionner l irrigation en cycles courts (matin/soir) pour limiter le stress", "criticality": "medium"})
         elif hum > (thresholds["humidity"]["max"] + ALERT_MARGINS["humidity"]):
-            recommendations.append({"parameter": "humidity", "issue": "Too high", "action": "Espacer les arrosages et eviter l arrosage nocturne", "criticality": "medium"})
+            recommendations.append({"parameter": "humidity", "issue": "Trop eleve", "action": "Espacer les arrosages et eviter l arrosage nocturne", "criticality": "medium"})
 
     ppm = data.get("ppm")
     ppm_min = thresholds["ppm"].get("min")
     ppm_max = thresholds["ppm"].get("max")
     if ppm is not None:
         if ppm_min is not None and ppm < (ppm_min - ALERT_MARGINS["ppm"]):
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Too low", "action": "Verifier la coherence capteur CO2 et les conditions de mesure sur parcelle", "criticality": "low"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Trop bas", "action": "Verifier la coherence capteur CO2 et les conditions de mesure sur parcelle", "criticality": "low"})
         elif ppm_max is not None and ppm > (ppm_max + ALERT_MARGINS["ppm"]):
-            recommendations.append({"parameter": "airQualityPPM", "issue": "Poor quality", "action": "Eloigner les sources de fumee/engins thermiques et recontroler sous 30 min", "criticality": "high"})
+            recommendations.append({"parameter": "airQualityPPM", "issue": "Qualite degradee", "action": "Eloigner les sources de fumee/engins thermiques et recontroler sous 30 min", "criticality": "high"})
 
     light = data.get("light")
     if light is not None:
         if light < (thresholds["light"]["min"] - ALERT_MARGINS["light"]):
-            recommendations.append({"parameter": "light", "issue": "Too low", "action": "Verifier l ombrage excessif (arbres/filets) et suivre l evolution sur 24h", "criticality": "low"})
+            recommendations.append({"parameter": "light", "issue": "Trop bas", "action": "Verifier l ombrage excessif (arbres/filets) et suivre l evolution sur 24h", "criticality": "low"})
         elif light > (thresholds["light"]["max"] + ALERT_MARGINS["light"]):
-            recommendations.append({"parameter": "light", "issue": "Too high", "action": "Deployer les filets d'ombrage", "criticality": "medium"})
+            recommendations.append({"parameter": "light", "issue": "Trop eleve", "action": "Deployer les filets d'ombrage", "criticality": "medium"})
 
     ec = data.get("soilEC")
     if ec is not None:
         if ec < (thresholds["soilEC"]["min"] - ALERT_MARGINS["soilEC"]):
-            recommendations.append({"parameter": "soilEC", "issue": "Too low", "action": "Ajouter fertilisant faible dose", "criticality": "medium"})
+            recommendations.append({"parameter": "soilEC", "issue": "Trop bas", "action": _soil_ec_action("low", soil), "criticality": "medium"})
         elif ec > (thresholds["soilEC"]["max"] + ALERT_MARGINS["soilEC"]):
-            recommendations.append({"parameter": "soilEC", "issue": "Too high", "action": "Rincer le sol (flushing)", "criticality": "high"})
+            recommendations.append({"parameter": "soilEC", "issue": "Trop eleve", "action": _soil_ec_action("high", soil), "criticality": "high"})
 
     soil_temp = data.get("soilTemperature")
     if soil_temp is not None:
         if soil_temp < (thresholds["soilTemperature"]["min"] - ALERT_MARGINS["soilTemperature"]):
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too low", "action": "Paillage organique pour proteger la zone racinaire du froid", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Trop bas", "action": "Paillage organique pour proteger la zone racinaire du froid", "criticality": "medium"})
         elif soil_temp > (thresholds["soilTemperature"]["max"] + ALERT_MARGINS["soilTemperature"]):
-            recommendations.append({"parameter": "soilTemperature", "issue": "Too high", "action": "Arrosage leger matinal + paillage pour limiter la surchauffe du sol", "criticality": "medium"})
+            recommendations.append({"parameter": "soilTemperature", "issue": "Trop eleve", "action": "Arrosage leger matinal + paillage pour limiter la surchauffe du sol", "criticality": "medium"})
 
     return recommendations
 
+
+
+def _score_between(value, low: float, high: float, points: float) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if numeric <= low:
+        return 0.0
+    if numeric >= high:
+        return points
+    return ((numeric - low) / (high - low)) * points
+
+
+def _as_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def evaluate_fire_risk(data: dict, threshold: int = 70) -> dict | None:
+    ppm = _as_float(data.get("firePPM") if data.get("firePPM") is not None else data.get("gasPPM"))
+    if ppm is None:
+        ppm = _as_float(data.get("ppm"))
+    temp = _as_float(data.get("temperature"))
+    hum_air = _as_float(data.get("humidity"))
+    ppm_delta = _as_float(data.get("ppm_delta"))
+
+    if ppm is None:
+        return None
+
+    # MQ135 needs warm-up/calibration. A high absolute value alone can be a boot
+    # baseline, so fire risk requires either a sharp rise or strong context.
+    rapid_gas_rise = ppm_delta is not None and ppm_delta >= 900.0
+    strong_heat_context = temp is not None and temp >= 38.0
+    dry_heat_context = strong_heat_context and hum_air is not None and hum_air <= 45.0
+    extreme_gas_rise = ppm >= 5500.0 and ppm_delta is not None and ppm_delta >= 350.0
+    if not (rapid_gas_rise or extreme_gas_rise or (ppm >= 4500.0 and dry_heat_context)):
+        return None
+
+    score = 0.0
+    score += _score_between(ppm, 1200.0, 4500.0, 45.0)
+    score += _score_between(temp, 32.0, 45.0, 20.0)
+
+    if hum_air is not None and hum_air < 45.0:
+        score += _score_between(45.0 - hum_air, 0.0, 30.0, 10.0)
+
+    score += _score_between(ppm_delta, 250.0, 1000.0, 35.0)
+    score = max(0, min(100, int(round(score))))
+    if score < threshold:
+        return None
+
+    details = []
+    details.append(f"gaz={ppm:.0f}ppm")
+    if temp is not None:
+        details.append(f"temp={temp:.1f}C")
+    if hum_air is not None:
+        details.append(f"hum={hum_air:.0f}%")
+    if ppm_delta is not None and ppm_delta > 0:
+        details.append(f"+{ppm_delta:.0f}ppm")
+
+    return {
+        "parameter": "fire_risk",
+        "issue": "Risque incendie",
+        "action": (
+            f"Risque incendie estime a {score}% ({', '.join(details)}). "
+            "Verifiez immediatement la zone et appelez les secours si fumee/flammes visibles."
+        ),
+        "criticality": "high",
+        "fire_risk_score": score,
+        "sms_required": True,
+    }
 
 
 
@@ -357,7 +476,7 @@ def detect_disease_risk(
 ) -> list[dict]:
     """
     Analyze sensor combinations and return simple disease/stress risks.
-    Output fields:
+    Champs retournes:
     - disease_name
     - risk_level: low | medium | high
     - symptoms

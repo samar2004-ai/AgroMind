@@ -17,6 +17,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import Dashboard from './src/screens/Dashboard';
 import Login from './src/screens/Login';
 import Signup from './src/screens/Signup';
+import ForgotPassword from './src/screens/ForgotPassword';
 import Alerts from './src/screens/Alerts';
 import Settings from './src/screens/Settings';
 import Reports from './src/screens/Reports';
@@ -1754,8 +1755,12 @@ function FarmerRoot() {
     );
   }
 
+  if (currentScreen === 'forgotPassword') {
+    return <ForgotPassword onBackToLogin={() => setCurrentScreen('login')} />;
+  }
+
   return currentScreen === 'login'
-    ? <Login onGoToSignup={() => setCurrentScreen('signup')} />
+    ? <Login onGoToSignup={() => setCurrentScreen('signup')} onForgotPassword={() => setCurrentScreen('forgotPassword')} />
     : <Signup onBackToLogin={() => setCurrentScreen('login')} />;
 }
 

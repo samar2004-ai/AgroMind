@@ -74,7 +74,7 @@ export default function RecCard({ rec }) {
         ) : null}
         {confidenceText ? (
           <div style={{ fontSize: 12, color: T.textSub }}>
-            Confiance AI: <span style={{ fontWeight: 800, color: T.text }}>{confidenceText}</span>
+            Confiance IA: <span style={{ fontWeight: 800, color: T.text }}>{confidenceText}</span>
           </div>
         ) : null}
       </div>

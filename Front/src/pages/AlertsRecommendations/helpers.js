@@ -10,6 +10,35 @@ const DEFAULT_PARAMS = [
   { label: 'Etat', val: 'A verifier', alert: false },
 ];
 
+const ISSUE_LABELS_FR = {
+  'too high': 'Trop eleve',
+  'too low': 'Trop bas',
+  'poor quality': 'Qualite degradee',
+  high: 'Trop eleve',
+  low: 'Trop bas',
+};
+
+// JURY-FUNC: Transforme/formate les donnees pour: issue label.
+function issueLabelFr(value) {
+  const raw = cleanBrokenText(value || '').trim();
+  const key = raw.toLowerCase();
+  return ISSUE_LABELS_FR[key] || raw || 'A verifier';
+}
+
+// JURY-FUNC: Transforme/formate les donnees pour: parameter label.
+function parameterLabelFr(value) {
+  const parameter = cleanBrokenText(value || 'Parametre');
+  const p = String(parameter || '').toLowerCase();
+  if (p.includes('temperature') && (p.includes('soil') || p.includes('sol'))) return 'Temperature du sol';
+  if (p.includes('temperature')) return 'Temperature';
+  if ((p.includes('humidity') || p.includes('humidite')) && (p.includes('soil') || p.includes('sol'))) return 'Humidite du sol';
+  if (p.includes('humidity') || p.includes('humidite')) return 'Humidite de l air';
+  if (p.includes('soil ec') || p.includes('soilec') || p.includes('ec')) return 'Salinite (EC)';
+  if (p.includes('light')) return 'Lumiere';
+  if (p.includes('ppm') || p.includes('airquality')) return 'Qualite de l air';
+  return parameter || 'Parametre';
+}
+
 // JURY-FUNC: Orchestre la logique metier pour: detect priority.
 function detectPriority(type, text) {
   if (type === 'danger') return 'critique';
@@ -75,29 +104,16 @@ export function buildRecommendationFromAlert(alert) {
       ? new Date(alert.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
       : 'Recent';
     const action = cleanBrokenText(alert.action || 'Verifier la zone');
-    const parameter = cleanBrokenText(alert.parameter || 'parametre');
-    const issue = cleanBrokenText(alert.issue || 'alerte');
-
-    // JURY-FUNC: Orchestre la logique metier pour: param label.
-    const paramLabel = (() => {
-      const p = String(parameter || '').toLowerCase();
-      if (p.includes('temperature') && p.includes('soil')) return 'Temperature du sol';
-      if (p.includes('temperature')) return 'Temperature';
-      if (p.includes('humidity') && p.includes('soil')) return 'Humidite du sol';
-      if (p.includes('humidity')) return 'Humidite de l air';
-      if (p.includes('soil ec') || p.includes('soilec') || p.includes('ec')) return 'Salinite (EC)';
-      if (p.includes('light')) return 'Lumiere';
-      if (p.includes('ppm') || p.includes('airquality')) return 'Qualite de l air';
-      return parameter || 'Parametre';
-    })();
+    const parameter = parameterLabelFr(alert.parameter || 'parametre');
+    const issue = issueLabelFr(alert.issue || 'alerte');
 
     // JURY-FUNC: Orchestre la logique metier pour: alert sentence.
     const alertSentence = (() => {
       const i = String(issue || '').toLowerCase();
-      if (i.includes('too high')) return `${paramLabel} au-dessus du seuil recommande.`;
-      if (i.includes('too low')) return `${paramLabel} en dessous du seuil recommande.`;
-      if (i.includes('poor quality')) return `${paramLabel} hors plage acceptable.`;
-      return `${paramLabel}: ${issue || 'valeur a verifier'}.`;
+      if (i.includes('trop eleve')) return `${parameter} au-dessus du seuil recommande.`;
+      if (i.includes('trop bas')) return `${parameter} en dessous du seuil recommande.`;
+      if (i.includes('qualite degradee')) return `${parameter} hors plage acceptable.`;
+      return `${parameter}: ${issue || 'valeur a verifier'}.`;
     })();
 
     return {
@@ -113,7 +129,7 @@ export function buildRecommendationFromAlert(alert) {
       confidence: typeof alert.aiConfidence === 'number' ? Math.round(alert.aiConfidence * 100) : null,
       valueText: alert.liveValue != null ? String(alert.liveValue) : null,
       thresholdText: alert.liveThreshold || null,
-      model: 'AI Rules Engine',
+      model: 'Moteur de regles IA',
       timestamp,
       params: [
         { label: 'Capteur', val: parameter || 'n/a', alert: true },

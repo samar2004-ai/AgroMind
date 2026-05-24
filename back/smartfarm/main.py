@@ -119,6 +119,18 @@ def _ensure_schema_migrations():
                 text("UPDATE users SET account_status = 'active' WHERE account_status IS NULL OR account_status = ''")
             )
 
+    if "measurements" in tables:
+        measurement_cols = {c["name"] for c in inspector.get_columns("measurements")}
+        measurement_migrations = []
+        if "air_gas_ppm" not in measurement_cols:
+            measurement_migrations.append("ALTER TABLE measurements ADD COLUMN air_gas_ppm DOUBLE PRECISION NULL")
+        if "mq135_raw" not in measurement_cols:
+            measurement_migrations.append("ALTER TABLE measurements ADD COLUMN mq135_raw DOUBLE PRECISION NULL")
+
+        with engine.begin() as conn:
+            for sql in measurement_migrations:
+                conn.execute(text(sql))
+
     # farm_change_logs table is created by SQLAlchemy metadata if missing.
     # Ensure add-only compatibility on existing tables is handled above.
 

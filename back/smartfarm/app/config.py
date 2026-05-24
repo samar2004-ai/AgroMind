@@ -52,8 +52,10 @@ _email_notifications_default_enabled = bool(
     and _smtp_password_raw
 )
 
-_default_plant_model_path = str((BASE_DIR / "app" / "services" / "models" / "plant_disease_model.h5").resolve())
-_default_plant_labels_path = str((BASE_DIR / "app" / "services" / "models" / "class_labels.json").resolve())
+_default_plant_model_path = str(
+    (BASE_DIR / "ai" / "models" / "plant_disease" / "plant_disease_model.h5").resolve()
+)
+_default_plant_labels_path = str((BASE_DIR / "ai" / "models" / "plant_disease" / "class_labels.json").resolve())
 
 
 # JURY-FUNC: Orchestre la logique metier pour: settings.
@@ -68,10 +70,10 @@ class Settings(BaseSettings):
 
     database_url: str = os.getenv(
         "DATABASE_URL",
-        "postgresql+psycopg://smartfarm_user:123456@127.0.0.1:5432/smartfarm_db",
+        "sqlite:///./smartfarm.db",
     )
 
-    secret_key: str = os.getenv("SECRET_KEY", "AgroMind_2026_Secure_Super_Secret_Key_99_STIP_Tunisia")
+    secret_key: str = os.getenv("SECRET_KEY", "CHANGE_ME_DEV_ONLY")
     algorithm: str = os.getenv("ALGORITHM", "HS256")
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
@@ -109,6 +111,16 @@ class Settings(BaseSettings):
     twilio_auth_token: Optional[str] = os.getenv("TWILIO_AUTH_TOKEN")
     twilio_from_number: Optional[str] = os.getenv("TWILIO_FROM_NUMBER")
     twilio_sms_timeout_seconds: int = int(os.getenv("TWILIO_SMS_TIMEOUT_SECONDS", "15"))
+    sms_default_country_code: str = os.getenv("SMS_DEFAULT_COUNTRY_CODE", "+216")
+    fire_alert_phone: Optional[str] = os.getenv("FIRE_ALERT_PHONE")
+    whatsapp_notifications_enabled: bool = _env_bool("WHATSAPP_NOTIFICATIONS_ENABLED", False)
+    whatsapp_api_key: Optional[str] = os.getenv("WHATSAPP_API_KEY")
+    whatsapp_alert_phone: Optional[str] = os.getenv("WHATSAPP_ALERT_PHONE")
+    whatsapp_timeout_seconds: int = int(os.getenv("WHATSAPP_TIMEOUT_SECONDS", "15"))
+    telegram_notifications_enabled: bool = _env_bool("TELEGRAM_NOTIFICATIONS_ENABLED", False)
+    telegram_bot_token: Optional[str] = os.getenv("TELEGRAM_BOT_TOKEN")
+    telegram_fire_alert_chat_id: Optional[str] = os.getenv("TELEGRAM_FIRE_ALERT_CHAT_ID")
+    telegram_timeout_seconds: int = int(os.getenv("TELEGRAM_TIMEOUT_SECONDS", "15"))
 
     admin_email: Optional[str] = os.getenv("ADMIN_EMAIL")
 

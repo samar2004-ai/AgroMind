@@ -962,7 +962,7 @@ export default function Nodes() {
                         {farm.farmName}
                       </div>
                       <div style={{ fontSize: 11, fontWeight: 800, color: farm.offlineNodes > 0 ? '#F87171' : '#4ADE80' }}>
-                        {farm.offlineNodes} off
+                        {farm.offlineNodes} hors ligne
                       </div>
                     </div>
                     <div style={{ fontSize: 12, color: T.textSub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

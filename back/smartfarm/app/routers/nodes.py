@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app import database, models, schemas
 from app.security import get_current_user
@@ -257,7 +257,11 @@ def get_node_health_summary(
 
 # JURY-FUNC: Orchestre la logique metier pour: iso.
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    if value.tzinfo is None:
+        return value.isoformat(timespec="seconds") + "Z"
+    return value.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
 
 
 @router.get("/admin/overview")

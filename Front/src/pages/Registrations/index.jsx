@@ -68,6 +68,46 @@ function todayInputDate() {
   return `${year}-${month}-${day}`;
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: open native date picker.
+function openDatePicker(input) {
+  if (!input || typeof input.showPicker !== 'function') return;
+  try {
+    input.showPicker();
+  } catch {
+    // Some browsers only allow showPicker from direct user gestures.
+  }
+}
+
+// JURY-FUNC: Orchestre la logique metier pour: calendar only date input.
+function CalendarOnlyDateInput({ value, onChange, min, ariaLabel }) {
+  return (
+    <input
+      type="date"
+      value={value}
+      min={min}
+      aria-label={ariaLabel}
+      inputMode="none"
+      onClick={(event) => openDatePicker(event.currentTarget)}
+      onFocus={(event) => openDatePicker(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') event.preventDefault();
+      }}
+      onPaste={(event) => event.preventDefault()}
+      onDrop={(event) => event.preventDefault()}
+      onChange={(event) => onChange(event.target.value)}
+      style={{
+        width: '100%',
+        borderRadius: 10,
+        border: `1px solid ${T.border}`,
+        background: T.inputBg,
+        color: T.text,
+        padding: 10,
+        cursor: 'pointer',
+      }}
+    />
+  );
+}
+
 // JURY-FUNC: Transforme/formate les donnees pour: format area.
 function formatArea(value) {
   const amount = Number(value);
@@ -363,38 +403,22 @@ function RegistrationDetailsModal({
               />
             ) : null}
             {showActionDate ? (
-              <input
-                type="date"
+              <CalendarOnlyDateInput
                 value={actionDate}
-                onChange={(event) => onActionDateChange(event.target.value)}
-                style={{
-                  width: '100%',
-                  borderRadius: 10,
-                  border: `1px solid ${T.border}`,
-                  background: T.inputBg,
-                  color: T.text,
-                  padding: 10,
-                }}
+                onChange={onActionDateChange}
+                ariaLabel="Date action admin"
               />
             ) : null}
             {confirmTargetAction === 'approve' ? (
               <>
-                <input
-                  type="date"
+                <CalendarOnlyDateInput
                   value={plannedInstallationAt}
-                  onChange={(event) => onPlannedInstallationAtChange(event.target.value)}
+                  onChange={onPlannedInstallationAtChange}
                   min={new Date().toISOString().slice(0, 10)}
-                  style={{
-                    width: '100%',
-                    borderRadius: 10,
-                    border: `1px solid ${T.border}`,
-                    background: T.inputBg,
-                    color: T.text,
-                    padding: 10,
-                  }}
+                  ariaLabel="Date prevue installation"
                 />
                 <div style={{ fontSize: 11, color: T.textMuted }}>
-                  Date prevue d'installation (obligatoire). Choix via calendrier puis envoi email au client.
+                  Date prevue d'installation (obligatoire). Selection via calendrier uniquement, puis envoi email au client.
                 </div>
               </>
             ) : null}

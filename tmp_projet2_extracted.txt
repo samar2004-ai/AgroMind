@@ -1,0 +1,1577 @@
+PAGES: 61
+
+
+
+===== PAGE 1 =====
+ 
+ 
+MINISTERE DE L’ENSEIGNEMENT SUPERIEUR ET DE LA RECHERCHE SCIENTIFIQUE 
+UNIVERSITE DE SOUSSE  
+INSTITUT SUPERIEUR D’INFORMATIQUE 
+ET DES TECHNOLOGIES DE COMMUNICATION  
+المعهدالعالي للإعلامية وتكنولوجيات الاتصال  
+ 
+ 
+Rapport de stage de fin d’études 
+Présenté en vue de l’obtention du diplôme de Licence en Ingénierie des 
+Systèmes Informatiques (Computer Engineering) 
+Spécialité : Systèmes Embarqués et Internet des Objets 
+ 
+ 
+ 
+ 
+ 
+ 
+Réalisé par : 
+Samar Ben Abderrahmen 
+ 
+ 
+ 
+Encadrant académique : M. Mouez Hachem  
+Encadrant professionnel : M. Mouez Hachem 
+ 
+ 
+ 
+Année universitaire : 2025/2026 
+Institut Supérieur d'Informatique et des Technologies  de Communication    ISITCOM 
+Tél/Fax : +216 73 37 15 71 / +216 73 36 44 11 
+……………………………………………………………………………………
+……………………………………………………………… 
+ 
+
+===== PAGE 2 =====
+Table des matières
+1 Cadre Général du Projet 9
+1.1 Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+1.2 Présentation de l’organisme d’accueil . . . . . . . . . . . . . . . . . . . 9
+1.3 Présentation du projet . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+1.3.1 Contexte du projet . . . . . . . . . . . . . . . . . . . . . . . . . 10
+1.3.2 Problématique . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+1.3.3 Étude de l’existant . . . . . . . . . . . . . . . . . . . . . . . . . 11
+1.3.4 Critique synthétique des solutions existantes . . . . . . . . . . . 13
+1.4 Présentation de la Solution . . . . . . . . . . . . . . . . . . . . . . . . . 13
+1.5 Conclusion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+2 Étude Préalable et Spécification des Besoins 15
+2.1 Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+2.2 Analyse et Spécification des Besoins . . . . . . . . . . . . . . . . . . . . 15
+2.3 Environnement de développement et outils . . . . . . . . . . . . . . . . 18
+2.3.1 Environnement matériel . . . . . . . . . . . . . . . . . . . . . . 18
+2.3.2 Étude et choix des technologies logicielles . . . . . . . . . . . . . 22
+2.4 Méthodologie de Développement . . . . . . . . . . . . . . . . . . . . . . 24
+2.4.1 Étude des modèles de développement . . . . . . . . . . . . . . . 24
+2.4.2 Comparaison des modèles . . . . . . . . . . . . . . . . . . . . . 25
+2.4.3 Justification du choix . . . . . . . . . . . . . . . . . . . . . . . . 25
+2.4.4 Application au Projet . . . . . . . . . . . . . . . . . . . . . . . . 25
+2.4.5 Architecture du Système . . . . . . . . . . . . . . . . . . . . . . 26
+2.5 Conclusion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 29
+3 Approche IA et Conception du Système 30
+3.1 Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 30
+3.2 Besoins fonctionnels liés à l’intelligence artificielle . . . . . . . . . . . . 30
+3.2.1 Collecte et préparation des données . . . . . . . . . . . . . . . . 31
+3.3 Choix des modèles IA et justification . . . . . . . . . . . . . . . . . . . 32
+3.3.1 Analyse des mesures capteurs . . . . . . . . . . . . . . . . . . . 33
+3.3.2 Diagnostic foliaire . . . . . . . . . . . . . . . . . . . . . . . . . 33
+3.3.3 Intégration avec la logique métier . . . . . . . . . . . . . . . . . 33
+3.4 Architecture du pipeline IA . . . . . . . . . . . . . . . . . . . . . . . . 34
+3.4.1 Étape 1 : Prétraitement . . . . . . . . . . . . . . . . . . . . . . 34
+3.4.2 Étape 2 : Prédiction IA . . . . . . . . . . . . . . . . . . . . . . . 34
+3.4.3 Étape 3 : Décision métier . . . . . . . . . . . . . . . . . . . . . 35
+3.4.4 Synthèse du flux . . . . . . . . . . . . . . . . . . . . . . . . . . 35
+2
+
+===== PAGE 3 =====
+3.5 Entraînement et validation . . . . . . . . . . . . . . . . . . . . . . . . . 36
+3.5.1 Entraînement des modèles . . . . . . . . . . . . . . . . . . . . . 36
+3.5.2 Validation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 36
+3.5.3 Métriques d’évaluation . . . . . . . . . . . . . . . . . . . . . . . 37
+3.6 Logique métier de décision . . . . . . . . . . . . . . . . . . . . . . . . . 38
+3.6.1 Seuils agronomiques par culture . . . . . . . . . . . . . . . . . . 38
+3.6.2 Gestion des cas non concluants . . . . . . . . . . . . . . . . . . 38
+3.6.3 Cohérence zone / culture . . . . . . . . . . . . . . . . . . . . . . 38
+3.7 Diagrammes de cas d’utilisation détaillés . . . . . . . . . . . . . . . . . 39
+3.7.1 Diagnostic foliaire (Agriculteur) . . . . . . . . . . . . . . . . . . 39
+3.7.2 Consultation de l’état global du système (Administrateur) . . . 40
+3.8 Diagrammes de séquence . . . . . . . . . . . . . . . . . . . . . . . . . . 42
+3.8.1 Diagrammes de séquence côté Agriculteur . . . . . . . . . . . . 42
+3.8.2 Diagrammes de séquence côté Administrateur . . . . . . . . . . 44
+3.8.3 Diagramme de classes . . . . . . . . . . . . . . . . . . . . . . . 46
+3.9 Conclusion du chapitre . . . . . . . . . . . . . . . . . . . . . . . . . . . 47
+4 Réalisation et Intégration 48
+4.1 Vue d’ensemble de l’implémentation . . . . . . . . . . . . . . . . . . . . 48
+4.1.1 Réalisation matérielle du nœud IoT . . . . . . . . . . . . . . . . 48
+4.1.2 Réalisation logicielle embarquée (firmware ESP32) . . . . . . . . 50
+4.1.3 Communication MQTT et format des données . . . . . . . . . . 50
+4.2 Implémentation du backend (FastAPI) . . . . . . . . . . . . . . . . . . 52
+4.2.1 Architecture logicielle . . . . . . . . . . . . . . . . . . . . . . . . 52
+4.2.2 Ingestion IoT via MQTT . . . . . . . . . . . . . . . . . . . . . . 52
+4.2.3 API métier exposées . . . . . . . . . . . . . . . . . . . . . . . . 53
+4.2.4 Workflow d’inscription actuel . . . . . . . . . . . . . . . . . . . 53
+4.2.5 Robustesse et validation . . . . . . . . . . . . . . . . . . . . . . 53
+4.3 Réalisation de l’interface web . . . . . . . . . . . . . . . . . . . . . . . 54
+4.4 Réalisation application mobile . . . . . . . . . . . . . . . . . . . . . . . 56
+3
+
+===== PAGE 4 =====
+Liste des tableaux
+1.1 Comparaison synthétique des solutions existantes . . . . . . . . . . . . 13
+2.1 Environnement matériel et système . . . . . . . . . . . . . . . . . . . . 19
+2.2 Comparatif des solutions microcontrôleurs étudiées . . . . . . . . . . . 20
+2.3 Stack Technique Frontend . . . . . . . . . . . . . . . . . . . . . . . . . 22
+2.4 Stack Technique Backend & Base de données . . . . . . . . . . . . . . . 23
+2.5 Outils de Développement & Hardware . . . . . . . . . . . . . . . . . . 24
+2.6 Comparaison des modèles de développement . . . . . . . . . . . . . . . 25
+3.1 Comparatif des algorithmes de classification capteurs . . . . . . . . . . 33
+3.2 Comparatif des architectures de classification foliaire . . . . . . . . . . 33
+3.3 Seuils agronomiques condensés par culture (plages normales) . . . . . . 38
+3.4 Description textuelle du cas d’utilisation : Diagnostic foliaire . . . . . . 40
+3.5 Description textuelle du cas d’utilisation : Consultation de l’état global
+du système . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 41
+4.1 Affectation des broches du nœud IoT . . . . . . . . . . . . . . . . . . . 49
+4
+
+===== PAGE 5 =====
+Table des figures
+1.1 ISITCOM . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+1.2 Méthode traditionnelle d’observation et de mesure. . . . . . . . . . . . 11
+1.3 Station météorologique Davis Vantage Pro2. . . . . . . . . . . . . . . . 12
+1.4 Système intelligent CropX. . . . . . . . . . . . . . . . . . . . . . . . . . 13
+2.1 Diagramme global de cas d’utilisation du système . . . . . . . . . . . . 16
+2.2 Carte Arduino Uno . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+2.3 Carte Raspberry Pi 4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+2.4 Carte ESP32 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+2.5 Figure 2.3 – Capteur DHT22 . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.6 Capteur BH1750 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.7 Capteur MQ-135 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.8 Capteur De Sol . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.9 Module MAX485 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+2.10 La Méthodologie En Spirale . . . . . . . . . . . . . . . . . . . . . . . . 26
+2.11 Architecture Physique . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+2.12 Architecture Logique . . . . . . . . . . . . . . . . . . . . . . . . . . . . 28
+3.1 Pipeline IA d’AgroMind . . . . . . . . . . . . . . . . . . . . . . . . . . 35
+3.2 Diagramme de cas d’utilisation du diagnostic foliaire . . . . . . . . . . 39
+3.3 Diagramme de cas d’utilisation de la consultation de l’état global du
+système . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 41
+3.4 Diagramme de séquence de la demande d’inscription . . . . . . . . . . . 42
+3.5 Diagramme de séquence du diagnostic foliaire IA . . . . . . . . . . . . 43
+3.6 Diagramme de séquence de la gestion du rapport mensuel . . . . . . . . 44
+3.7 Diagramme de séquence de la gestion d’une demande de service . . . . 45
+3.8 Diagramme de séquence de la supervision des nœuds IoT . . . . . . . . 46
+3.9 Diagramme de classes du système AgroMind . . . . . . . . . . . . . . . 46
+4.1 Schéma de câblage du nœud IoT . . . . . . . . . . . . . . . . . . . . . . 49
+4.2 Interface web d’inscription . . . . . . . . . . . . . . . . . . . . . . . . . 54
+4.3 Tableau de bord administrateur . . . . . . . . . . . . . . . . . . . . . . 54
+4.4 Interface de gestion des inscriptions . . . . . . . . . . . . . . . . . . . . 55
+4.5 Interface de supervision des nœuds IoT . . . . . . . . . . . . . . . . . . 55
+4.6 Interface des paramètres administrateur . . . . . . . . . . . . . . . . . 56
+4.7 Interfaces mobiles de connexion et d’inscription . . . . . . . . . . . . . 57
+4.8 Tableau de bord mobile . . . . . . . . . . . . . . . . . . . . . . . . . . . 57
+4.9 Interfaces mobiles des alertes, recommandations et diagnostic foliaire . 58
+4.10 Interface mobile des paramètres utilisateur . . . . . . . . . . . . . . . . 58
+4.11 Interfaces mobiles de l’historique et des recommandations . . . . . . . . 59
+5
+
+===== PAGE 6 =====
+Liste des Abréviations
+IoTInternet of Things
+ESP32Espressif Systems 32
+MQTTMessage Queuing Telemetry Transport
+FastAPIFast Application Programming Interface
+HTTPHypertext Transfer Protocol
+RESTRepresentational State Transfer
+JSONJavaScript Object Notation
+SQLStructured Query Language
+IAIntelligence Artificielle
+UI / UXUser Interface / User Experience
+
+===== PAGE 7 =====
+Introduction Générale
+L’agriculture occupe une place essentielle dans les sociétés humaines.
+Depuis des générations, les agriculteurs travaillent la terre en s’appuyant
+sur leur expérience et leur connaissance du terrain. Cependant, avec l’ac-
+célération des progrès technologiques, ce secteur connaît des transforma-
+tions majeures ouvrant de nouvelles perspectives.
+Il devient de plus en plus difficile de répondre aux besoins alimen-
+taires d’une population mondiale qui dépasse aujourd’hui les 8 milliards
+d’habitants. Les terres agricoles sont limitées, les ressources en eau se
+raréfient et le climat devient plus imprévisible. L’agriculture doit donc
+évoluer vers des approches plus intelligentes, capables de produire da-
+vantage tout en consommant moins de ressources.
+L’Internet des Objets (IoT) est le résultat d’une longue évolution
+technologique. Initialement centré sur la connexion de machines entre
+elles, il a connu un essor important grâce à la miniaturisation des com-
+posants électroniques et à la baisse des coûts. Il est désormais possible
+de déployer, directement en plein champ, de petits capteurs capables
+de fonctionner pendant de longues périodes. Ces capteurs mesurent des
+paramètres clés, tels que l’humidité du sol, la température ou encore
+certaines conditions météorologiques, puis transmettent ces informations
+vers des plateformes de gestion accessibles depuis un téléphone.
+Parallèlement, l’Intelligence Artificielle (IA) a connu une évolution
+remarquable. D’un concept théorique, elle est devenue une technologie
+capable d’apprendre, de s’adapter et de traiter des problèmes complexes
+avec précision. En agriculture, elle permet notamment de détecter des
+maladies sur les plantes, de prévoir des tendances de rendement et de
+proposer des actions d’irrigation au moment opportun.
+Ainsi, l’IoT et l’IA forment aujourd’hui un duo essentiel pour l’agri-
+culture moderne. L’IoT collecte et transmet les informations du terrain,
+tandisquel’IAlesinterprèteetenextraitdesconnaissancesutilesàladé-
+7
+
+===== PAGE 8 =====
+cision. Cette complémentarité aide les agriculteurs à mieux comprendre
+leur exploitation et à adopter des pratiques plus efficaces et plus raison-
+nées. L’agriculture s’inscrit ainsi dans une nouvelle ère, plus connectée,
+plus intelligente et davantage tournée vers l’avenir.
+Dans ce contexte, le présent projet s’inscrit dans cette dynamique en
+proposant une solution de Smart Farming adaptée aux besoins de suivi,
+d’analyse et d’aide à la décision en milieu agricole.
+8
+
+===== PAGE 9 =====
+Chapitre 1
+Cadre Général du Projet
+1.1 Introduction
+Ce chapitre introductif a pour objectif de définir le cadre général de
+notre étude. Il débute par une présentation de l’organisme d’accueil ainsi
+que du contexte global dans lequel s’inscrit le projet. Nous exposerons
+ensuite la problématique étudiée, avant d’analyser les approches actuel-
+lement utilisées dans le secteur agricole afin d’en souligner les limites.
+À l’issue de cette analyse, nous présenterons la solution proposée pour
+relever les défis identifiés et répondre aux besoins de modernisation des
+exploitations agricoles.
+1.2 Présentation de l’organisme d’accueil
+Ce Projet de Fin d’Études, marquant l’aboutissement de la Licence
+en Internet des Objets (IoT), est réalisé au sein de l’Institut Supérieur
+de l’Informatique et des Technologies de Communication (ISITCOM).
+Dans un contexte mondial marqué par l’essor duSmart Farminget
+la nécessité d’une transition numérique du secteur agricole, l’ISITCOM
+encourage le développement de projets innovants à fort impact sociétal,
+offrant ainsi le cadre académique et technique idéal pour l’émergence
+de solutions technologiques concrètes. C’est dans cette dynamique que
+s’inscrit notre travail, visant à concevoir un système de surveillance agri-
+cole intelligent, alliant l’efficacité des systèmes embarqués à la puissance
+des plateformes modernes de gestion et d’analyse des données.
+9
+
+===== PAGE 10 =====
+Figure 1.1– ISITCOM
+1.3 Présentation du projet
+1.3.1 Contexte du projet
+Ce projet répond à un besoin concret du secteur agricole, où de nom-
+breux agriculteurs manquent encore d’outils numériques adaptés pour
+suivre leurs cultures et gérer efficacement leurs ressources.
+Face à cette réalité,nous avons conçuAgroMind, une plateforme com-
+plète de Smart Farming qui combine l’Internet des Objets, l’Intelligence
+Artificielle et une interface de gestion centralisée. Cette solution permet
+de collecter et d’analyser en temps réel les données issues des capteurs
+de terrain, afin d’offrir à l’agriculteur et à l’administrateur une vision
+claire, structurée et unifiée de l’état des cultures et des installations.
+1.3.2 Problématique
+L’agriculture demeure un secteur vital, mais confronté à de nombreux
+défis liés à la gestion des ressources et aux conditions climatiques. Dans
+beaucoup d’exploitations, les décisions reposent encore sur l’expérience
+personnelle ou des observations ponctuelles, ce qui rend difficile une ré-
+action rapide face aux changements environnementaux.
+Cette situation engendre plusieurs difficultés concrètes :
+•La surveillance des paramètres agricoles reste limitée, car les va-
+riations rapides d’humidité, de température ou d’indicateurs du sol
+passent souvent inaperçues.
+•Le retard dans la détection des anomalies peut entraîner des pertes
+de production ou un stress des cultures.
+•Les informations collectées ne sont pas toujours transformées en
+10
+
+===== PAGE 11 =====
+recommandations exploitables, ce qui réduit leur valeur pour l’agri-
+culteur.
+À cela s’ajoutent d’autres contraintes importantes :
+•Une utilisation parfois inefficace des ressources, notamment l’eau et
+l’énergie, faute d’une gestion précise.
+•L’absence d’un suivi formalisé des demandes de maintenance, d’ins-
+tallation ou de modification de zones, ce qui engendre des délais
+d’intervention et un manque de traçabilité.
+•Des systèmes intelligents souvent coûteux ou complexes à déployer,
+constituant une barrière réelle pour les petites exploitations.
+Ces constats montrent l’importance de développer un système IoT
+intelligent, capable de surveiller en temps réel les conditions agricoles,
+d’analyser les données et de fournir des recommandations accessibles
+pour optimiser la production et économiser les ressources.
+Problématique :comment concevoir un système IoT intelligent,
+fiable et accessible, capable d’améliorer la surveillance agricole et l’aide
+à la décision en temps réel?
+1.3.3 Étude de l’existant
+a) Observation visuelle et mesure manuelle :
+Dans la majorité des exploitations, notamment familiales en Tunisie
+(95% du secteur), le suivi des conditions du sol et de l’air s’appuie en-
+core sur l’observation directe et des mesures ponctuelles avec des outils
+simples comme les thermomètres, hygromètres ou pH-mètres portables.
+Cette méthode, bien que peu coûteuse, présente des limites importantes :
+elle ne permet pas un suivi continu, ne fournit pas d’historique exploi-
+table et dépend fortement de l’expérience subjective de l’agriculteur.
+Figure 1.2– Méthode traditionnelle d’observation et de mesure.
+11
+
+===== PAGE 12 =====
+b)Stations météorologiques locales :
+Les stations météorologiques locales, comme la Davis Vantage Pro2
+[8] ou WeatherHawk, offrent une surveillance semi-automatisée en mesu-
+rant en continu la température, l’humidité, la pluviométrie et la vitesse
+du vent. Reliées à des logiciels de suivi, elles permettent de créer un his-
+torique de données pour faciliter l’analyse et la prise de décision. Leur
+coût élevé, leur portée limitée et l’absence d’informations directes sur le
+sol ou la santé des cultures restent néanmoins des contraintes.
+Figure 1.3– Station météorologique Davis Vantage Pro2.
+c)Capteurs IoT et systèmes intelligents existants :
+Les systèmes IoT modernes utilisent des capteurs pour suivre en
+temps réel le sol et l’air. Par exemple, CropX [7] déploie des capteurs
+dans le sol pour mesurer l’humidité et transmet les données à un tableau
+de bord connecté, offrant alertes et recommandations pour l’irrigation.
+Ces systèmes garantissent un suivi continu et précis, mais nécessitent
+un investissement initial, une installation technique et une connexion
+Internet fiable.
+12
+
+===== PAGE 13 =====
+Figure 1.4– Système intelligent CropX.
+1.3.4 Critique synthétique des solutions existantes
+Dans une logique de synthèse, les principales forces et limites des solu-
+tions existantes sont récapitulées dans le tableau comparatif ci-dessous.
+Table 1.1– Comparaison synthétique des solutions existantes
+Solution Avantages Limites
+Observation vi-
+suelle et mesures
+manuelles
+Faible coût, simplicité d’utili-
+sation, accessible aux petites
+exploitations.
+Mesures ponctuelles, forte dé-
+pendance à l’expérience de
+l’agriculteur, absence d’histo-
+rique exploitable, risque d’er-
+reurs humaines.
+Stations météorolo-
+giques locales
+Surveillance semi-
+automatisée, suivi régulier
+des paramètres atmosphé-
+riques, génération d’un
+historique de données.
+Coût d’acquisition élevé, cou-
+verture limitée, informations
+insuffisantes sur l’état du sol
+et la santé des cultures.
+Systèmes IoT intel-
+ligents existants
+Mesures en temps réel,
+meilleure précision, alertes
+et recommandations automa-
+tiques.
+Investissement initial impor-
+tant, installation technique
+plus complexe, dépendance à
+une connexion Internet fiable.
+Cette comparaison met en évidence la nécessité d’une solution inté-
+grée, plus accessible et adaptée au contexte local, combinant suivi en
+temps réel, aide à la décision et simplicité de déploiement.
+1.4 Présentation de la Solution
+Pourrépondreàl’ensembledeceslimites,nousavonsdéveloppéAgro-
+Mind, une plateforme de Smart Farming qui repose sur quatre compo-
+13
+
+===== PAGE 14 =====
+santes principales :
+•Un système de capteurs connectés :des capteurs déployés
+directement dans les champs mesurent en continu les paramètres
+essentiels tels que l’humidité du sol, la température de l’air et la
+qualité de l’environnement. Les données sont transmises automati-
+quement vers le serveur central via le protocole MQTT, sans aucune
+intervention humaine.
+•Une application dédiée à l’agriculteur :accessible depuis un
+téléphone ou un ordinateur, elle permet de visualiser les données
+en temps réel, de consulter les alertes actives, de soumettre des
+demandes opérationnelles et de télécharger des rapports mensuels .
+•Un espace de gestion administrateur :il centralise la supervi-
+sion de l’ensemble de la plateforme, permettant de valider les ins-
+criptions, de traiter les demandes, de surveiller l’état des nœuds et
+d’assurer une traçabilité complète des actions critiques.
+•Un module d’Intelligence Artificielle :il propose des recom-
+mandations agricoles basées sur l’analyse des données capteurs, et
+permet à l’agriculteur de soumettre une photo de feuille afin d’iden-
+tifier une maladie probable avec un niveau de confiance associé.
+En résumé, AgroMind permet à l’agriculteur de surveiller ses cultures à
+distance et de mieux gérer son exploitation, de manière simple et efficace.
+1.5 Conclusion
+Ce chapitre a posé les bases de notre projet en présentant le contexte,
+la problématique et les limites des solutions existantes. L’analyse de
+l’état de l’art a montré le manque de systèmes IoT accessibles et adaptés
+aux besoins agricoles, justifiant ainsi la solution proposée.
+14
+
+===== PAGE 15 =====
+Chapitre 2
+Étude Préalable et Spécification des
+Besoins
+2.1 Introduction
+Ce chapitre constitue la phase d’étude préliminaire de notre projet.
+Nous commençons par une analyse des besoins des utilisateurs et des
+spécifications techniques du système. Ensuite, nous justifions le choix
+des composants matériels et des technologies logicielles adoptées. Enfin,
+nous présentons la méthodologie de développement retenue ainsi que
+l’architecture globale du système.
+2.2 Analyse et Spécification des Besoins
+Identification des Acteurs
+A. Acteurs Humains
+•L’Agriculteur :Utilisateur principal du système. Il consulte les
+données des capteurs de sa ferme, reçoit des alertes, soumet des
+photos de feuilles pour diagnostic IA, gère ses demandes et accède
+à ses rapports.
+•L’Administrateur :Responsable de la supervision globale de la
+plateforme. Il gère les inscriptions, traite les demandes, surveille les
+nœuds IoT et configure le système.
+B. Acteurs Matériels et Systèmes
+•Le Boîtier de terrain :Appareil installé directement dans les
+champs. Il mesure en continu les conditions environnementales, puis
+transmet automatiquement ces données vers le serveur central via
+le protocole MQTT.
+15
+
+===== PAGE 16 =====
+•Le Service de notification :Système externe chargé d’acheminer
+les notifications aux utilisateurs, qu’il s’agisse d’alertes critiques, de
+mises à jour de demandes ou de décisions d’inscription.
+C. Module d’Intelligence Interne
+•Le Moteur de décision IA :Module interne au système. Il ana-
+lyse les données des capteurs pour générer des recommandations
+agricoles, et examine les images de feuilles soumises afin de détecter
+les maladies probables avec un niveau de confiance associé.
+Ce diagramme constitue une vue globale des interactions entre les
+acteurs identifiés et les principales fonctionnalités du système.
+Figure 2.1– Diagramme global de cas d’utilisation du système
+16
+
+===== PAGE 17 =====
+Besoins Fonctionnels
+Les besoins fonctionnels identifiés sont présentés ci-dessous, organisés
+par acteur.
+A. Côté Agriculteur
+1.Consultation des données :L’agriculteur peut consulter les don-
+nées des capteurs en temps réel ainsi que l’historique complet de sa
+ferme.
+2.Visualisation intuitive :Les données sont présentées sous forme
+de graphiques et de jauges, accessibles depuis tout type de terminal
+(smartphone, tablette, ordinateur).
+3.Gestion des alertes :Le système compare les valeurs mesurées
+aux seuils prédéfinis et notifie l’agriculteur en cas d’anomalie détec-
+tée.
+4.Gestion des demandes :L’agriculteur peut soumettre des de-
+mandes d’assistance et suivre leur statut en temps réel.
+5.Diagnostic IA de feuille :L’agriculteur soumet une photographie
+de feuille et reçoit en retour un diagnostic de maladie probable,
+accompagné d’un score de confiance et d’un conseil initial.
+6.Génération de rapports :Le système produit des résumés pério-
+diques téléchargeables synthétisant les données de la ferme sur une
+période donnée.
+B. Côté Administrateur
+1.Tableau de bord global :L’administrateur dispose d’une vue
+d’ensemble de l’état de la plateforme et de ses activités principales.
+2.Gestion des inscriptions :L’administrateur peut valider ou re-
+fuser les demandes d’inscription et activer les comptes utilisateurs
+après vérification.
+3.Traitement des demandes :L’administrateur filtre, approuve ou
+refuse les demandes soumises par les agriculteurs, avec une valida-
+tion sécurisée à chaque étape.
+4.Supervision des nœuds :L’administrateur suit l’état des nœuds
+IoT et peut détecter les éventuelles anomalies par ferme et par zone
+géographique.
+5.Journalisation :Le système enregistre toutes les actions critiques
+afin de garantir la traçabilité et de faciliter l’audit de la plateforme.
+17
+
+===== PAGE 18 =====
+C. Côté Système IoT (Boîtier de terrain)
+1.Acquisition des données :Le boîtier mesure en continu les condi-
+tions environnementales de la ferme grâce aux capteurs intégrés.
+2.Transmission automatique :Les mesures collectées sont trans-
+misesautomatiquementversleserveurcentralvialeprotocoleMQTT.
+Besoins Non Fonctionnels
+Les exigences de qualité du système sont les suivantes :
+1.Performance :Les données doivent être traitées et affichées avec
+une latence minimale afin de garantir un suivi fluide et en temps
+réel.
+2.Sécurité :Les accès sont protégés par authentification JWT, ha-
+chagedesmotsdepasseetcontrôled’accèsbasésurlesrôles(RBAC).
+3.Confidentialité :Chaque agriculteur n’accède qu’à ses propres
+données, grâce à des mécanismes de protection rigoureux appliqués
+aussi bien aux accès qu’au stockage.
+4.Ergonomie et mobilité :L’interface doit être simple à utiliser et
+s’adapter automatiquement à tous les types d’écrans : smartphone,
+tablette et ordinateur.
+5.Évolutivité :Le système doit pouvoir intégrer de nouvelles zones
+géographiques ou de nouveaux capteurs à tout moment, sans dégra-
+dation des performances.
+2.3 Environnement de développement et outils
+2.3.1 Environnement matériel
+Le choix des composants matériels a été effectué en comparant plu-
+sieursalternativesselondescritèresconcrets:précision,durabilité,consom-
+mation d’énergie et coût.
+Le tableau suivant présente la configuration de l’ordinateur utilisé
+pour le développement de notre projet.
+18
+
+===== PAGE 19 =====
+Composant Description
+Processeur AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx , 2.60 GHz
+Mémoire vive (RAM) 12.0 GB (9.94 GB utilisables)
+Système d’exploitationWindows 11 Home 25H2
+Mémoire de stockage 954 Go ( 1 To) SSD
+Table 2.1– Environnement matériel et système
+Choix du microcontrôleur
+A.Arduino Uno :L’Arduino Uno est basée sur le microcontrôleur AT-
+mega328P cadencé à 16 MHz. Elle est très utilisée dans les formations
+et projets simples grâce à sa facilité d’utilisation et son faible coût. Ce-
+pendant, elle ne possède pas de Wi-Fi intégré et sa puissance de calcul
+reste limitée pour une transmission continue en temps réel.
+Figure 2.2– Carte Arduino Uno
+B.Raspberry Pi 4 :Le Raspberry Pi 4 est un mini-ordinateur équipé
+d’un processeur quad-core Cortex-A72 à 1,5 GHz. Il intègre le Wi-Fi, le
+Bluetooth et plusieurs interfaces de communication. Sa consommation
+énergétique élevée et son coût le rendent moins adapté aux systèmes sur
+batterie et au déploiement à grande échelle.
+Figure 2.3– Carte Raspberry Pi 4
+19
+
+===== PAGE 20 =====
+C.ESP32 :L’ESP32 est un microcontrôleur dual-core Xtensa LX6 fonc-
+tionnant à 240 MHz [4]. Il intègre le Wi-Fi et le Bluetooth sans compo-
+sants externes et dispose d’un mode Deep Sleep à très faible consomma-
+tion ( 10µA). Il est donc adapté aux nœuds capteurs sur batterie et aux
+déploiements IoT à faible coût.
+Figure 2.4– Carte ESP32
+Table 2.2– Comparatif des solutions microcontrôleurs étudiées
+Critères Arduino Uno Raspberry Pi 4 ESP32
+Type Microcontrôleur
+basique
+Mini-ordinateur Microcontrôleur
+performant
+Processeur ATmega328P ’ 16
+MHz
+Cortex-A72 ’ 1.5
+GHz
+Xtensa LX6 dual-
+core ’ 240 MHz
+Mémoire 2 Ko SRAM / 32
+Ko Flash
+Jusqu’à 8 Go RAM520 Ko SRAM / 16
+Mo Flash
+Connectivité Inexistante (mo-
+dule requis)
+Wi-Fi dual-band +
+BT 5.0
+Wi-Fi + Bluetooth
+natifs
+Consommation ∼20-50 mA 2-7 W sous charge ∼10µA en Deep
+Sleep
+Coût Faible Élevé Faible
+À l’issue de cette comparaison, notre choix s’est porté sur l’ESP32
+DevKit V1 (ESP32-WROOM-32). Il offre un bon équilibre entre per-
+formance, connectivité et autonomie énergétique, tout en restant éco-
+nomique et adapté aux exigences d’un système de capteurs en milieu
+agricole.
+Choix des Capteurs
+Les capteurs constituent les éléments fondamentaux de notre système.
+Leur sélection repose sur un objectif principal : mesurer les paramètres
+20
+
+===== PAGE 21 =====
+essentiels à la santé des plantes et au bon fonctionnement de l’exploita-
+tion agricole.
+A. Capteur de Température et Humidité de l’air (DHT22)
+Le DHT22 mesure simultanément la température et l’hu-
+midité de l’air avec une précision de±0,5°C et±2%. Il a
+été retenu face au DHT11 pour sa meilleure précision et
+sa plage de mesure plus adaptée aux conditions agricoles
+extérieures.
+Figure 2.5– Figure 2.3
+– Capteur DHT22
+B.Capteur d’Intensité Lumineuse (BH1750)
+Figure 2.6–
+Capteur BH1750
+Le BH1750 mesure l’intensité lumineuse en lux réels
+via le protocole I2C, fournissant des données scientifi-
+quement exploitables pour le suivi de la photosynthèse,
+contrairement à une LDR qui ne retourne qu’une valeur
+relative.
+C.Capteur de Qualité de l’air (MQ-135)
+LeMQ-135détecteplusieursgaznocifs(CO 2,ammoniac,
+fumée), offrant une couverture plus large que le MQ-2,
+mieux adaptée à un environnement de serre agricole.
+Figure 2.7– Capteur
+MQ-135
+D.Capteur de Sol ( Température, Humidité et Conductivité Électrique) :
+Ce capteur 3-en-1 mesure simultanément la température, l’humidité
+et la conductivité électrique du sol via le protocole RS485, réduisant le
+câblage et les coûts par rapport à trois capteurs séparés.
+Figure 2.8– Capteur De Sol
+21
+
+===== PAGE 22 =====
+E. Module MAX485 (Convertisseur RS485/TTL)
+Le module MAX485 assure la conversion entre le protocole RS485 du
+capteur de sol et le protocole TTL de l’ESP32, avec une bonne immunité
+au bruit sur de longues distances.
+Figure 2.9– Module MAX485
+2.3.2 Étude et choix des technologies logicielles
+Pourconstruirenotresystème,nousavonssélectionnédestechnologies
+modernes et adaptées à chaque couche de l’application.
+Table 2.3– Stack Technique Frontend
+Logo Description
+Reactest une bibliothèque JavaScript développée par Meta, basée
+sur un système de composants réutilisables. Nous l’avons utilisée pour
+construire notre tableau de bord et afficher les données en temps réel.
+CSSest le langage de style natif du web. Nous avons choisi de ne pas
+utiliser de framework externe, ce qui nous a permis de créer un design
+entièrement personnalisé.
+Rechartsest une bibliothèque de graphiques pour React, utilisée pour
+visualiser les mesures des capteurs sous forme de courbes et de jauges.
+Leaflet(intégré via React-Leaflet) est une bibliothèque open-source de
+cartographie interactive, utilisée pour afficher la localisation de la ferme
+sur une carte.
+jsPDFethtml2canvassontdeuxbibliothèquesutiliséesensemblepour
+générer et exporter les rapports mensuels au format PDF.
+22
+
+===== PAGE 23 =====
+Table 2.4– Stack Technique Backend & Base de données
+Logo Description
+FastAPIest un framework Python moderne pour la création d’API
+performantes [6]. Il gère la réception des données de l’ESP32 et expose
+les endpoints consommés par l’interface.
+Pythonest un langage open-source reconnu pour sa simplicité. Il est
+le langage principal de notre backend et de nos modules d’intelligence
+artificielle.
+PostgreSQLest une base de données relationnelle open-source utilisée
+comme base principale pour stocker l’ensemble des données métier de
+la plateforme.
+Scikit-learnest une bibliothèque Python de machine learning, utilisée
+pour la détection des anomalies et la recommandation agricole [1].
+TensorFlowest une bibliothèque de deep learning utilisée pour la clas-
+sification des maladies des feuilles [2].
+Mosquittoest un broker MQTT open-source développé par Eclipse
+[5]. Il assure la réception et la distribution des messages entre les nœuds
+ESP32 et le backend FastAPI.
+23
+
+===== PAGE 24 =====
+Table 2.5– Outils de Développement & Hardware
+Logo Description
+Visual Studio Codeest un éditeur de code développé par Microsoft,
+utilisé comme environnement principal pour le frontend et le backend.
+Arduino IDEest un environnement dédié à la programmation des mi-
+crocontrôleurs, utilisé pour écrire et téléverser le firmware sur l’ESP32.
+GitHubest une plateforme de versioning basée sur Git, utilisée pour
+sauvegarder et suivre l’évolution du code source.
+PostmanPostman est un outil de test d’API, utilisé pour valider les
+endpoints du backend pendant le développement.
+draw.ioest un outil open-source de conception de diagrammes. Il a été
+utilisé pour réaliser les schémas d’architecture et les diagrammes UML
+du projet.
+2.4 Méthodologie de Développement
+Avant de démarrer le développement, nous avons pris le temps de ré-
+fléchir à l’organisation du travail. Un projet combinant du matériel, du
+logiciel et de l’intelligence artificielle nécessite une planification rigou-
+reuse. Trois approches ont été étudiées avant de faire un choix.
+2.4.1 Étude des modèles de développement
+Le Modèle en Cascade
+Le modèle en cascade est l’une des méthodes les plus anciennes et les
+plus connues. Son principe repose sur une succession de phases linéaires,
+où chaque étape doit être entièrement terminée avant de passer à la
+suivante.
+Cette approche convient aux projets dont les besoins sont clairement
+définis dès le départ. Cependant, dans notre cas, elle présente une limite
+majeure : en cas de problème détecté en phase de développement, il est
+difficile de revenir en arrière sans remettre en cause l’ensemble du projet.
+24
+
+===== PAGE 25 =====
+Le Cycle en V
+Le cycle en V reprend une logique séquentielle similaire au modèle
+en cascade, tout en intégrant une phase de test pour chaque étape de
+développement.
+Cetteméthodeaméliorelavalidationdusystème,maiselleresterigide
+face aux changements. De plus, elle peut devenir complexe à gérer dans
+un projet combinant à la fois matériel et logiciel.
+Le Modèle en Spirale
+Le modèle en spirale [3] organise le développement en cycles succes-
+sifs. Chaque cycle comprend plusieurs étapes : planification, analyse des
+risques, développement et évaluation. Contrairement aux deux modèles
+précédents, il offre une grande flexibilité et permet de tester chaque com-
+posant progressivement, ce qui réduit les risques et facilite l’intégration
+finale.
+2.4.2 Comparaison des modèles
+Critères Cascade Cycle en V Spirale
+Flexibilité Faible Faible Élevée
+Gestion des risques Absente Partielle Intégrée à chaque cycle
+Tests En fin de projet À chaque phase À chaque cycle
+Adapté à l’IoT Non Partiellement Oui
+Gestion des imprévus Difficile Difficile Naturelle
+Table 2.6– Comparaison des modèles de développement
+2.4.3 Justification du choix
+À l’issue de cette comparaison, notre choix s’est porté sur le modèle
+en spirale. Cette approche correspond parfaitement à la nature de notre
+projetquicombinematériel,logicieletintelligenceartificielle,nécessitant
+une validation progressive à chaque étape.
+2.4.4 Application au Projet
+Dans la pratique, notre projet s’est organisé en quatre cycles progres-
+sifs, chacun centré sur une couche du système. À la fin de chaque cycle,
+une évaluation a été réalisée afin d’ajuster les choix techniques avant de
+poursuivre.
+25
+
+===== PAGE 26 =====
+—Cycle 1 :Analyse des besoins et mise en place de la couche maté-
+rielle.
+—Cycle 2 :Développement de la couche serveur et configuration du
+stockage des données.
+—Cycle 3 :Développement de l’interface utilisateur et intégration
+des données en temps réel.
+—Cycle 4 :Intégration du module d’intelligence artificielle pour
+l’analyse et les recommandations.
+Figure 2.10– La Méthodologie En Spirale
+2.4.5 Architecture du Système
+Pour bien comprendre le fonctionnement global du système Agro-
+Mind, nous le présentons sous deux angles complémentaires : physique
+et logique. Cette architecture repose sur trois niveaux intégrant le proto-
+cole de messagerie MQTT, choisi pour sa légèreté et son efficacité dans
+les réseaux de capteurs IoT.
+Architecture Physique
+L’architecture physique décrit l’organisation des composants maté-
+riels sur le terrain.
+—Nœuds IoT :Le système est composé de plusieurs nœuds répartis
+dans la ferme. Chaque nœud utilise un ESP32 qui collecte les don-
+nées des capteurs et les publie vers le broker via le protocole MQTT.
+Chaque message inclut un identifiant unique (node_id) permettant
+d’identifier la zone source.
+26
+
+===== PAGE 27 =====
+—Passerelle Wi-Fi :Un routeur local assure la transmission des
+messages entre les nœuds et le serveur central.
+—Station de contrôle :Il s’agit d’un serveur central qui héberge
+le broker Mosquitto, le backend FastAPI, la base de données Post-
+greSQL ainsi que les modules d’intelligence artificielle.
+Figure 2.11– Architecture Physique
+Architecture Logique
+Nous avons adopté une architecture à trois niveaux intégrant un bro-
+ker de messagerie afin de garantir la fluidité des échanges entre les nœuds
+et le serveur.
+1.Couche d’acquisition (Niveau 1) :Chaque ESP32 agit comme
+un émetteur (publisher). Il publie les mesures de sa zone vers des
+topics MQTT spécifiques sur le broker, ce qui permet de réduire la
+consommation d’énergie et la latence.
+2.Couche de traitement (Niveau 2) :Le broker Mosquitto reçoit
+et organise les messages entrants. Le backend FastAPI agit comme
+27
+
+===== PAGE 28 =====
+un récepteur (subscriber) : il récupère les données du broker, les
+transmet au module Scikit-learn pour l’analyse des mesures cap-
+teurs et la génération de recommandations, puis les stocke dans
+PostgreSQL en les associant à l’identifiant de la zone correspon-
+dante. Le diagnostic des maladies foliaires suit un flux complémen-
+taire via TensorFlow, déclenché à partir des images soumises par
+l’utilisateur.
+3.Couche de présentation (Niveau 3) :L’interface utilisateur
+développée avec React assure l’interaction entre l’agriculteur et le
+système, en lui offrant une visualisation claire et intuitive des don-
+nées collectées.
+Figure 2.12– Architecture Logique
+Flux de Données
+Le système fonctionne en boucle continue :
+1. Chaque nœud publie ses mesures sur le broker MQTT avec son
+identifiant de zone.
+2. Le broker organise les messages et les transmet au backend FastAPI.
+3. FastAPI analyse les données via Scikit-learn et les stocke dans Post-
+greSQL.
+28
+
+===== PAGE 29 =====
+4. Pour le diagnostic foliaire, l’image soumise par l’agriculteur est ana-
+lysée via TensorFlow, qui retourne un diagnostic avec un score de
+confiance.
+5. Le tableau de bord se met à jour automatiquement et alerte l’agri-
+culteur en précisant la zone concernée.
+2.5 Conclusion
+Cette phase d’étude nous a permis de définir une architecture solide,
+de sélectionner des outils technologiques adaptés et de choisir une mé-
+thodologie de développement cohérente avec la nature du projet. Ces
+éléments constituent une base solide pour entamer la phase de concep-
+tion et de réalisation du système AgroMind.
+29
+
+===== PAGE 30 =====
+Chapitre 3
+Approche IA et Conception du
+Système
+3.1 Introduction
+Ce chapitre présente la conception du système AgroMind, avec un
+focus sur l’approche d’intelligence artificielle adoptée. Nous y détaillons
+les besoins fonctionnels IA, les données utilisées, le choix et la justifica-
+tion des modèles, l’architecture du pipeline de traitement, ainsi que la
+logique métier de décision. La seconde partie du chapitre est consacrée à
+la conception UML du système, à travers les diagrammes de cas d’utili-
+sation, de séquence et de classes, afin de formaliser les interactions entre
+acteurs et composants.
+Partie A : Conception du Module
+d’Intelligence Artificielle
+3.2 Besoins fonctionnels liés à l’intelligence artifi-
+cielle
+Le module d’intelligence artificielle d’AgroMind répond aux besoins
+fonctionnels suivants :
+•Détecter automatiquement les anomalies à partir des mesures des
+capteurs.
+•Estimer l’état global d’une zone agricole selon trois niveaux :Nor-
+mal,SurveillanceetCritique.
+•Générer des recommandations d’action adaptées au contexte de la
+zone (type de culture, type de sol ,conditions mesurées et contexte
+météorologique).
+30
+
+===== PAGE 31 =====
+•Analyser les images de feuilles soumises par l’agriculteur et retour-
+ner un diagnostic de maladie probable accompagné d’un score de
+confiance.
+•Gérer les cas non concluants (mesures insuffisantes ou image non
+exploitable) afin d’éviter des décisions erronées.
+•Assurer la cohérence des résultats générés par l’IA avec les données
+de la zone agricole et le type de culture déclaré.
+•Surveiller la fiabilité des nœuds IoT en détectant les mesures aber-
+rantes et les pannes probables.
+3.2.1 Collecte et préparation des données
+La qualité des performances du module IA d’AgroMind dépend direc-
+tement de la qualité des données exploitées. Dans cette étude, la collecte
+etlapréparationdesdonnéesontétéstructuréesselonlesbesoinsréelsdu
+système déployé : analyse des mesures IoT terrain et diagnostic foliaire
+par image.
+A. Données IoT terrain
+LesnœudsESP32déployésdansleschampscollectentpériodiquement
+les mesures suivantes :
+•Humidité du sol
+•Température du sol
+•Conductivité électrique (EC)
+•Température de l’air
+•Humidité de l’air
+•Luminosité
+•Indicateur de qualité d’air
+Ces données alimentent en temps réel les modules de suivi de l’état
+des zones agricoles, de détection d’anomalies et de génération de recom-
+mandations.
+B. Bases de données publiques (Internet) :Pour l’entraînement
+des modèles d’intelligence artificielle, trois bases de données publiques
+ont été utilisées :
+•une base agronomique pour la recommandation culturale (variables
+nutritives et climatiques),
+31
+
+===== PAGE 32 =====
+•Une base de données de mesures environnementales au format CSV,
+contenant des indicateurs de santé végétale utilisés pour la modéli-
+sation des états des zones agricoles.
+•Un corpus d’images foliaires issu de PlantVillage [9], enrichi par des
+classes adaptées au contexte local, notamment pour l’olivier [10], et
+extensible selon les besoins futurs.
+Les données tabulaires ont été filtrées pour conserver uniquement les
+attributs utiles au pipeline d’analyse. Afin de mieux couvrir les cas cri-
+tiques peu représentés dans les observations terrain, un jeu de données
+synthétiques a été généré selon des scénarios agronomiques contrôlés
+(Normal, Surveillance, Critique), incluant des situations de sécheresse,
+de stress hydrique et de chaleur excessive. Ce choix a permis d’amé-
+liorer la capacité du modèle à reconnaître les états de risque dans des
+conditions variées.
+Pour les images foliaires, le corpus principal repose sur un jeu de
+données de 26 classes (états sains et pathologiques), totalisant 33 420
+images réparties en ensembles d’entraînement et de validation. Ce jeu
+constitue la base du modèle déployé dans la version opérationnelle du
+système.
+Avant l’entraînement:
+Les images ont été redimensionnées à une taille standard et normali-
+sées selon les exigences de MobileNetV2; les données tabulaires ont été
+structurées et contrôlées pour garantir la cohérence des entrées. Aucune
+augmentation d’images (rotation, symétrie, zoom) n’a été appliquée dans
+la version finale, afin de garantir un entraînement stable et reproductible.
+Les variables N-P-K et pH sont utilisées pour la recommandation
+culturale, tandis que la surveillance terrain repose sur les mesures IoT
+directes .
+3.3 Choix des modèles IA et justification
+AgroMind repose sur une approche hybride combinant plusieurs mo-
+dèles complémentaires, chacun adapté à une tâche spécifique.
+32
+
+===== PAGE 33 =====
+3.3.1 Analyse des mesures capteurs
+Les approches comparées pour la classification de l’état de zone sont :
+RandomForest [11], SVM [12] et XGBoost [13]. L’analyse a porté sur
+la robustesse aux données hétérogènes, l’interprétabilité, la sensibilité à
+l’échelle des variables, le coût d’entraînement et la compatibilité avec le
+pipeline réel.
+Table 3.1– Comparatif des algorithmes de classification capteurs
+Critère RandomForest SVM XGBoost
+Interprétabilité Bonne Faible Moyenne
+Sensibilité à l’échelle Non Oui Non
+Temps d’entraînement Rapide Moyen Moyen
+Gestion données hétérogènes Excellente Moyenne Bonne
+Nécessite une normalisation Oui Non Oui
+À l’issue de cette comparaison, RandomForest [11] a été retenu pour
+la classification de l’état de zone, et IsolationForest [14] pour la détection
+d’anomalies.
+3.3.2 Diagnostic foliaire
+Pour la classification des maladies foliaires, trois architectures ont
+été considérées : MobileNetV2 [15], ResNet50 [16] et VGG16 [17]. La
+comparaison a été réalisée selon la précision, la taille du modèle, le temps
+d’inférence et le coût de calcul.
+Table 3.2– Comparatif des architectures de classification foliaire
+Critère MobileNetV2 ResNet50 VGG16
+Précision Légère Moyenne Lourde
+Taille du modèle Légère Moyenne Lourde
+Temps d’inférence Rapide Moyen Lent
+Coût de calcul Faible Moyen Élevé
+Adapté au déploiement Oui Partiellement Non
+Au terme de cette comparaison,MobileNetV2 [15] a été retenu pour
+sonmeilleurcompromisentreperformanceetlégèreté,adaptéauxcontraintes
+de déploiement applicatif.
+3.3.3 Intégration avec la logique métier
+Les prédictions sont combinées avec les règles agronomiques de la pla-
+teforme (seuils selon culture et type de sol, niveaux de criticité) afin de
+33
+
+===== PAGE 34 =====
+produire des recommandations opérationnelles exploitables par l’agricul-
+teur et l’administrateur.
+3.4 Architecture du pipeline IA
+Le pipeline IA d’AgroMind a été conçu comme une chaîne de trai-
+tement continue, depuis la réception des données jusqu’à la génération
+d’une décision exploitable par l’utilisateur. Il repose sur trois étapes prin-
+cipales : prétraitement, prédiction et décision.
+3.4.1 Étape 1 : Prétraitement
+Cette étape prépare les données avant leur passage dans les modèles :
+•validation de la structure des mesures reçues (format, champs at-
+tendus, cohérence minimale).
+•structuration des entrées capteurs (sol, air, luminosité)
+•préparation des images foliaires (redimensionnement et prétraite-
+ment compatible MobileNetV2) .
+•gestion des cas incomplets ou invalides (valeur absente, image non
+exploitable).
+L’objectif est de garantir des entrées fiables et homogènes pour éviter
+les décisions instables.
+3.4.2 Étape 2 : Prédiction IA
+Après prétraitement, les données sont analysées par les modèles :
+•RandomForest[11] : estimation de l’état de la zone (Normal, Sur-
+veillance, Critique).
+•IsolationForest[14] : détection d’anomalies atypiques dans les me-
+sures capteurs .
+•MobileNetV2[15] : classification des maladies foliaires à partir
+des images, avec score de confiance .
+•Module de recommandation culturale: estimation complé-
+mentaire basée sur des données agronomiques de référence.
+Les sorties deRandomForestet d’IsolationForestsont complémen-
+taires et sont ensuite consolidées dans la logique métier. Cette étape
+produit des sorties brutes (état estimé, score, anomalies, diagnostic) qui
+doivent être interprétées au niveau métier.
+34
+
+===== PAGE 35 =====
+3.4.3 Étape 3 : Décision métier
+Les sorties des modèles sont combinées avec les règles agronomiques
+de la plateforme (seuils culture/sol, criticité, règles de cohérence) afin de
+produire une décision exploitable.
+La décision finale prend la forme :
+•d’un état de zone , clair et interprétable par l’utilisateur .
+•d’alertes hiérarchisées par criticité .
+•de recommandations opérationnelles directement exploitables par
+l’agriculteur et l’administrateur.
+3.4.4 Synthèse du flux
+Le fonctionnement global suit la séquence suivante :
+Figure 3.1– Pipeline IA d’AgroMind
+Cette architecture permet d’assurer un compromis entre performance
+algorithmique,robustessemétieretlisibilitédesrésultatscôtéutilisateur.
+35
+
+===== PAGE 36 =====
+3.5 Entraînement et validation
+3.5.1 Entraînement des modèles
+L’entraînement repose sur trois blocs complémentaires :
+•Analyse capteurs :
+•RandomForestpour la classification de l’état global de zone
+(Normal,Surveillance,Critique);
+•IsolationForestpourladétectiond’anomaliesatypiquesdans
+les mesures.
+•Diagnostic foliaire :
+•MobileNetV2 a été utilisé avec une approche de transfert d’ap-
+prentissage. Le modèle pré-entraîné sur ImageNet a été adapté
+au diagnostic foliaire en ajoutant une nouvelle couche de clas-
+sification. Dans un premier temps, seule cette couche a été en-
+traînée, puis un ajustement partiel des dernières couches du
+réseau a été réalisé afin d’améliorer les performances, tout en
+conservant les couches initiales gelées pour préserver les carac-
+téristiques visuelles générales apprises auparavant.
+•Données utilisées :
+•Données tabulaires issues des capteurs IoT et de données syn-
+thétiques basées sur des scénarios agronomiques contrôlés.
+•Ensemble d’images de feuilles végétales séparé en données d’en-
+traînement et de validation pour le diagnostic foliaire.
+3.5.2 Validation
+La validation a été effectuée sur des données différentes de celles uti-
+lisées pendant l’entraînement. Cela permet de vérifier si le modèle est
+capable de faire de bonnes prédictions sur de nouvelles données qu’il n’a
+jamais vues.
+Afin d’améliorer la qualité de l’apprentissage et d’éviter que le mo-
+dèle mémorise simplement les données sans vraiment apprendre, trois
+techniques ont été utilisées :
+•L’arrêt anticipé: l’entraînement est stoppé automatiquement dès
+que les performances cessent de s’améliorer, pour éviter de continuer
+inutilement.
+36
+
+===== PAGE 37 =====
+•Laréductiondutauxd’apprentissage:lorsquelemodèlen’évo-
+lue plus, la vitesse d’apprentissage est diminuée pour lui permettre
+d’affiner ses résultats plus précisément.
+•La sélection automatique du meilleur modèle: tout au long
+de l’entraînement, la version du modèle ayant obtenu les meilleures
+performances sur les données de validation est automatiquement
+sauvegardée et retenue comme résultat final.
+3.5.3 Métriques d’évaluation
+Les métriques d’évaluation ont été choisies en fonction de la nature
+de chaque tâche de modélisation.
+Classification des états des capteurs (RandomForest)
+Les performances du modèle ont été évaluées à l’aide de plusieurs
+indicateurs :
+•Accuracy: pourcentage global de bonnes prédictions;
+•Précision: proportion de prédictions positives correctes;
+•Rappel: capacité du modèle à identifier correctement les instances
+de chaque classe;
+•F1-score: moyenne harmonique entre précision et rappel;
+•Matrice de confusion: visualisation détaillée des erreurs de clas-
+sification entre les classes.
+Détection des anomalies (IsolationForest)
+L’évaluationreposesurlacapacitédumodèleàidentifierlessituations
+anormales. Les alertes générées ont été comparées aux règles métier afin
+de vérifier leur cohérence avec les situations critiques observées.
+Classification des maladies foliaires (MobileNetV2)
+Les performances ont été mesurées avec :
+•Accuracy top-1: la première prédiction du modèle est correcte;
+•Accuracy top-3: la bonne réponse apparaît parmi les trois pre-
+mières propositions;
+•Perte de validation: indicateur utilisé pour vérifier la qualité de
+l’apprentissage et limiter le surapprentissage.
+37
+
+===== PAGE 38 =====
+3.6 Logique métier de décision
+Les prédictions issues des modèles IA sont combinées avec les règles
+agronomiques de la plateforme afin de produire des recommandations
+opérationnelles exploitables par l’agriculteur et l’administrateur.
+3.6.1 Seuils agronomiques par culture
+Les seuils de criticité sont définis selon le type de culture et le type
+de sol déclarés pour chaque zone. Le tableau suivant présente un extrait
+condensé des seuils retenus pour les principales cultures du système :
+Table 3.3– Seuils agronomiques condensés par culture (plages normales)
+Culture Hum. sol (%) Temp. air (°C) EC (mS/cm)
+Tomate 40–70 18–30 1.5–3.0
+Olivier 20–50 10–35 1.0–2.5
+Laitue 50–80 10–25 0.8–1.8
+Piment 40–70 20–32 1.5–3.0
+Source : seuils basés sur des références agronomiques, puis adaptés au contexte local
+tunisien.
+Toute mesure sortant de ces plages déclenche une transition vers l’état
+Surveillance(écart modéré : entre 10% et 25% hors plage) ouCri-
+tique(écart important : au-delà de 25% hors plage, ou combinaison de
+plusieurs variables simultanément hors plage).
+3.6.2 Gestion des cas non concluants
+Lorsque les données reçues sont insuffisantes ou non exploitables (me-
+sures manquantes, image de mauvaise qualité, transmission incomplète),
+le système ne produit pas de décision erronée.
+3.6.3 Cohérence zone / culture
+Les recommandations générées sont systématiquement vérifiées par
+rapport au type de culture et au type de sol déclarés pour la zone concer-
+née, afin d’éviter des recommandations contradictoires ou inadaptées au
+contexte réel du terrain.
+38
+
+===== PAGE 39 =====
+Partie B : Modélisation et Conception du
+Système
+Dans cette partie, nous présentons la conception UML du système Agro-
+Mind à travers ses diagrammes de cas d’utilisation, de séquence et de
+classes.
+3.7 Diagrammes de cas d’utilisation détaillés
+3.7.1 Diagnostic foliaire (Agriculteur)
+Ce diagramme décrit le fonctionnement du module de diagnostic fo-
+liaire côté agriculteur. Il présente les interactions principales du cas d’uti-
+lisation, tandis que la description textuelle détaillée est fournie dans le
+tableau ci-après.
+Figure 3.2– Diagramme de cas d’utilisation du diagnostic foliaire
+39
+
+===== PAGE 40 =====
+Titre Diagnostic foliaire assisté par IA
+Acteur Agriculteur
+Objectif Identifierunemaladieprobableàpartird’uneimagefoliaire
+et proposer une action.
+Préconditions Utilisateur authentifié, zone sélectionnable, image dispo-
+nible (caméra/galerie).
+Postconditions Résultat affiché (classe + confiance); scan enregistré si ré-
+sultat concluant.
+Scénario nominal 1. Accéder au module Scan Maladie.
+2. Choisir une image (caméra/galerie).
+3. Sélectionner la zone concernée.
+4. Lancer l’analyse IA.
+5. Consulter le résultat.
+6. Enregistrer le scan.
+Scénarios alterna-
+tifs
+A1 : image non exploitable→résultat non concluant, re-
+prise photo.
+A2 : confiance insuffisante→avertissement, non-
+enregistrement automatique.
+A3 : erreur technique→message d’erreur, scan non enre-
+gistré.
+Table 3.4– Description textuelle du cas d’utilisation : Diagnostic foliaire
+3.7.2 Consultation de l’état global du système (Administra-
+teur)
+Ce diagramme décrit la supervision globale assurée par l’administra-
+teur. Après authentification, il accède à une vue centralisée incluant les
+KPI de la plateforme, les inscriptions en attente, la carte des fermes et
+l’état de santé des nœuds IoT. Il peut ouvrir le détail d’une inscription ou
+consulter le diagnostic d’un nœud pour identifier un incident technique.
+40
+
+===== PAGE 41 =====
+Figure 3.3– Diagramme de cas d’utilisation de la consultation de l’état global du
+système
+Titre Consultation de l’état global du système
+Acteur Administrateur
+Objectif Superviser l’état global de la plateforme et accéder rapide-
+ment aux éléments critiques.
+Préconditions Administrateur authentifié; données système disponibles.
+Postconditions Vue globale affichée; consultation possible du détail d’une
+inscription ou du diagnostic d’un nœud.
+Scénario nominal 1. Accéder à la vue de supervision globale.
+2. Consulter les inscriptions en attente.
+3. Visualiser les indicateurs clés globaux.
+4. Visualiser la carte globale des fermes, incluant l’état de
+santé des nœuds IoT et les pannes éventuelles.
+5.Survoler un cercle sur la carte pour afficher les détails de
+la ferme.
+Scénarios alterna-
+tifs
+A1 : ouverture du détail d’une inscription depuis la liste
+d’attente.
+A2 : ouverture du diagnostic d’un nœud depuis la carte ou
+la vue de santé.
+A3 : indisponibilité partielle des données→affichage d’un
+message d’erreur et actualisation.
+Table 3.5– Description textuelle du cas d’utilisation : Consultation de l’état global
+du système
+41
+
+===== PAGE 42 =====
+3.8 Diagrammes de séquence
+Les diagrammes de séquence décrivent les interactions temporelles
+entre les acteurs et les composants du système pour chaque scénario
+métier. Ils sont organisés selon les deux acteurs principaux : l’agriculteur
+et l’administrateur.
+3.8.1 Diagrammes de séquence côté Agriculteur
+a) Demande d’inscription :L’agriculteur soumet sa demande via le for-
+mulaire dédié. Le système vérifie la validité des données et l’absence de
+doublons, puis enregistre la demande en attente et notifie l’administra-
+teur.
+Figure 3.4– Diagramme de séquence de la demande d’inscription
+b) Diagnostic foliaire IA :L’agriculteur sélectionne une zone, fournit une
+imagedefeuilleetlancel’analyse.Lesystèmeretourneundiagnosticavec
+un score de confiance; lorsque le résultat est exploitable, le scan peut
+être enregistré dans l’historique.
+42
+
+===== PAGE 43 =====
+Figure 3.5– Diagramme de séquence du diagnostic foliaire IA
+c) Gestion du rapport mensuel :L’agriculteur saisit les relevés de comp-
+teurs du mois, puis les valide. Le système recalcule automatiquement le
+rapport mensuel et met à jour les données. L’agriculteur peut ensuite
+télécharger le rapport.
+43
+
+===== PAGE 44 =====
+Figure 3.6– Diagramme de séquence de la gestion du rapport mensuel
+3.8.2 Diagrammes de séquence côté Administrateur
+a) Gestion d’une demande de service :Ce diagramme présente la ges-
+tion des demandes de service par l’administrateur, depuis la décision
+(validation ou refus) jusqu’à la mise à jour du statut et l’envoi des noti-
+fications. Il intègre également la finalisation automatique de la demande
+après installation, dès réception des premières données capteurs.
+44
+
+===== PAGE 45 =====
+Figure 3.7– Diagramme de séquence de la gestion d’une demande de service
+Le même principe s’applique aux inscriptions : après validation admi-
+nistrative et confirmation de l’installation, le compte agriculteur passe à
+l’état actif.
+b) Supervision des nœuds IoT :L’administrateur accède à la vue de
+supervision et consulte l’état de l’ensemble des nœuds déployés sur le
+terrain. Il peut cliquer sur un nœud spécifique pour afficher ses informa-
+tions détaillées, notamment son état de santé et ses dernières mesures
+enregistrées.
+45
+
+===== PAGE 46 =====
+Figure 3.8– Diagramme de séquence de la supervision des nœuds IoT
+3.8.3 Diagramme de classes
+Le diagramme de classes présente la structure statique du système
+AgroMind, en formalisant les entités principales et leurs relations.
+Figure 3.9– Diagramme de classes du système AgroMind
+46
+
+===== PAGE 47 =====
+3.9 Conclusion du chapitre
+Ce chapitre a présenté la conception complète du module d’intelli-
+gence artificielle d’AgroMind : sources de données, choix et justification
+des modèles, architecture du pipeline IA, protocole d’entraînement et
+logique métier de décision. Il a également présenté la conception UML
+du système à travers les diagrammes de cas d’utilisation, de séquence et
+de classes. Le chapitre suivant est consacré à la réalisation concrète de
+la plateforme et à la validation des résultats obtenus.
+47
+
+===== PAGE 48 =====
+Chapitre 4
+Réalisation et Intégration
+Introduction
+Ce chapitre présente la phase de réalisation et d’intégration du sys-
+tème AgroMind. Après l’étude des besoins et la conception détaillée,
+nous passons à la mise en œuvre concrète des différentes composantes :
+nœud IoT, firmware embarqué, communication MQTT, backend, inter-
+faces web/mobile et modules d’intelligence artificielle. L’objectif est de
+montrer comment les choix théoriques des chapitres précédents ont été
+traduits en une plateforme fonctionnelle, testable et cohérente de bout
+en bout.
+4.1 Vue d’ensemble de l’implémentation
+La réalisation du système s’est appuyée sur une démarche incrémen-
+tale, en intégrant progressivement les couches matérielle, embarquée et
+logicielle. Le nœud IoT constitue le point d’entrée de la chaîne de traite-
+ment : il collecte les mesures environnementales (air, sol, lumière, qualité
+d’air), puis les transmet vers la plateforme via MQTT. Dans cette sec-
+tion, nous détaillons d’abord la réalisation matérielle du nœud, notam-
+ment l’affectation des broches, le câblage des capteurs et les précautions
+prises pour garantir la fiabilité des mesures et la robustesse de la com-
+munication.
+4.1.1 Réalisation matérielle du nœud IoT
+Le nœud de terrain a été réalisé conformément à l’architecture maté-
+rielle définie au chapitre 2. Il repose sur une carteESP32-WROOM-
+32, chargée d’acquérir les mesures issues des capteurs et d’assurer leur
+transmission vers la plateforme.
+48
+
+===== PAGE 49 =====
+Le tableau suivant présente l’affectation finale des broches, vérifiée
+avec l’implémentation du firmware.
+Table 4.1– Affectation des broches du nœud IoT
+Capteur / Mo-
+dule
+Interface Broches ESP32-WROOM-32
+DHT22 Numérique (1-Wire) GPIO14
+BH1750 (GY-30) I2C GPIO21 (SDA), GPIO22 (SCL)
+MQ135 Analogique (ADC) GPIO34
+MAX485 + cap-
+teur sol RS-485
+UART (Serial2) +
+contrôle de direction
+GPIO16 (RX), GPIO17 (TX),
+GPIO18 (DE), GPIO19 (RE)
+Le capteurDHT22est câblé avec une résistance de4,7 kΩentre
+DATA et VCC (pull-up), afin d’assurer la stabilité du signal numérique.
+LeBH1750est raccordé au busI2Cpartagé (SDA/SCL), avec l’adresse
+par défaut0x23. LeMQ135fournit une sortie analogique lue par l’en-
+trée ADC de l’ESP32 (GPIO34). Le capteur de solRS-485est alimenté
+en externe (12 V) et relié à l’ESP32 via le transceiverMAX485; les
+lignesA/Bsont exploitées sur le bus différentiel.
+Une attention particulière a été portée à :
+•la masse commune (GND) entre les sous-systèmes;
+•la séparation des alimentations (5 V logiqueet12 V capteur
+sol);
+•la robustesse de la communicationRS-485(pilotageDE/RE);
+•la réduction du bruit pour améliorer la stabilité des mesures.
+La Figure 4.1 illustre le schéma de câblage du nœud IoT.
+Figure 4.1– Schéma de câblage du nœud IoT
+49
+
+===== PAGE 50 =====
+4.1.2 Réalisation logicielle embarquée (firmware ESP32)
+Lefirmware (micrologiciel) embarquédu nœud IoT, développé
+pour la carte ESP32-WROOM-32, assure l’acquisition des mesures, le
+suivi de l’alimentation et la transmission des données vers la plateforme
+AgroMind. Au démarrage, il initialise les capteurs (DHT22, BH1750,
+MQ135 et capteur de sol RS-485 via MAX485), la lecture de batterie
+(ADC), puis les services de communication Wi-Fi et MQTT.
+En conditions réelles de terrain, le fonctionnement repose sur un cycle
+périodique de30 minutes. À chaque cycle, le nœud exécute les étapes
+suivantes :
+1. Réveil de l’ESP32 depuis le mode Deep Sleep.
+2. Initialisation des interfaces nécessaires (capteurs, bus de communi-
+cation et réseau).
+3. Stabilisation du capteur MQ135 (temps de chauffe).
+4. Lecture des capteurs environnementaux (air, sol, luminosité, qualité
+de l’air).
+5. Mesure de la tension batterie et calcul des indicateurs énergétiques.
+6. Structuration des mesures dans un message JSON horodaté.
+7. Publication des données vers la plateforme via MQTT.
+8. Retour en mode Deep Sleep jusqu’au cycle suivant.
+Le message transmis inclut l’identifiant du nœud, l’horodatage, les
+mesures capteurs ainsi que les indicateurs d’énergie (battery_voltage,
+battery_percent). Cette organisation garantit une acquisition fiable,
+une communication claire avec le backend et une consommation énergé-
+tique optimisée pour un déploiement agricole prolongé.
+4.1.3 Communication MQTT et format des données
+La communication entre le nœud IoT et la plateforme AgroMind re-
+pose sur le protocole MQTT, choisi pour sa légèreté et sa bonne adap-
+tation aux environnements contraints en énergie et en bande passante.
+Dans l’architecture retenue, l’ESP32 agit commepublisher, tandis que le
+backend FastAPI agit commesubscribervia le broker Mosquitto.
+Le nœud publie les mesures sur un topic de la forme :
+smartfarm/{device_id}/sensors
+50
+
+===== PAGE 51 =====
+où{device_id}représente l’identifiant unique du nœud. Ce schéma
+permet de distinguer clairement les flux de données par nœud et facilite
+l’extension du système à plusieurs zones de culture.
+En complément du topic principal de mesures, deux topics de service
+sont exploités :
+•smartfarm/{device_id}/status:étatdunœud(STARTUP,ONLINE,
+SLEEPING);
+•smartfarm/{device_id}/command: réception de commandes dis-
+tantes (ex.RESET).
+Les données sont transmises sous format JSON structuré, incluant :
+•l’identification du nœud;
+•l’horodatage;
+•les mesures air/sol/luminosité;
+•les indicateurs batterie.
+Exemple de charge utile JSON publiée :
+{
+"device": {
+"id": "ESP32-GREENHOUSE-AB12CD34",
+"location": "zone_1"
+},
+"soil": {
+"humidity": 41.2,
+"temperature": 23.8,
+"ec": 1.7
+},
+"air": {
+"temperature": 29.1,
+"humidity": 56.4,
+"ppm": 620,
+"co2_ppm": 620
+},
+"light": {
+"lux": 12450
+},
+"battery_voltage": 3.92,
+"battery_percent": 69,
+51
+
+===== PAGE 52 =====
+"timestamp": "2026-05-14T10:30:00Z"
+}
+Ce format normalisé garantit l’interopérabilité entre la couche em-
+barquée et le backend. Il simplifie également l’exploitation des données
+pour l’affichage temps réel, l’historisation et l’analyse intelligente. Ainsi,
+la couche MQTT constitue le lien central de la chaîne IoT d’AgroMind,
+en assurant une transmission fiable et extensible des informations de
+terrain.
+4.2 Implémentation du backend (FastAPI)
+Le backend d’AgroMind est implémenté avecFastAPIet constitue
+la couche centrale entre les nœuds IoT et les interfaces web/mobile. Il
+assure la réception des données, leur persistance en base, l’exécution de
+la logique métier et l’exposition des API REST.
+4.2.1 Architecture logicielle
+L’application backend est organisée en modules :
+•routers: endpoints REST (authentification, fermes, zones, nœuds,
+mesures, alertes, recommandations, demandes, scans maladies).
+•services: logique métier (ingestion MQTT, IA/règles, monitoring
+des nœuds, rapports, notifications).
+•modelsetschemas:structuredesdonnées(SQLAlchemy/Pydantic).
+•security: authentification, JWT et contrôle d’accès.
+4.2.2 Ingestion IoT via MQTT
+LebackendseconnecteaubrokerMosquittoets’abonneàsmartfarm/+/sensors.
+À la réception d’un message :
+1. le JSON est validé;
+2. le nœud est identifié (ou auto-provisionné);
+3. la mesure est enregistrée en base;
+4. l’analyse IA est déclenchée.
+52
+
+===== PAGE 53 =====
+4.2.3 API métier exposées
+Le backend fournit des API pour :
+•l’authentification et la gestion des comptes;
+•la gestion des fermes, zones et nœuds;
+•les mesures temps réel et historiques;
+•les alertes et recommandations;
+•les rapports mensuels;
+•les scans de maladies foliaires;
+•les demandes de service agriculteur/admin.
+4.2.4 Workflow d’inscription actuel
+Le flux d’inscription est contrôlé :
+1. création d’une demande enpending_review;
+2. validation/rejet par administrateur;
+3. activation selon le workflow d’installation.
+Ce mécanisme remplace l’ancien modèle de création directe de ferme
+à l’inscription.
+4.2.5 Robustesse et validation
+Le backend inclut :
+•desmigrationsadd-onlyaudémarrage(_ensure_schema_migrations);
+•la gestion des erreurs et la journalisation;
+•la reconnexion MQTT automatique;
+•le monitoring d’état des nœuds;
+•un script de validationpre_demo_healthcheck.py(aligné avec le
+workflowpending_review).
+En cas d’indisponibilité du broker MQTT, les API REST restent ac-
+cessibles, mais l’ingestion temps réel des mesures est suspendue tempo-
+rairement. L’interface web d’AgroMind a été développée comme poste
+de supervision centralisé, principalement destiné à l’administrateur. Elle
+permet une vision globale du système, la gestion des comptes et des de-
+mandes, ainsi que le suivi de l’état technique des fermes et des nœuds
+IoT.
+53
+
+===== PAGE 54 =====
+4.3 Réalisation de l’interface web
+L’interface web d’AgroMind a été développée comme poste de super-
+vision centralisé, principalement destiné à l’administrateur. Elle permet
+une vision globale du système, la gestion des comptes et des demandes,
+ainsi que le suivi de l’état technique des fermes et des nœuds IoT.
+Les principaux modules réalisés dans l’interface web sont : L’interface
+web de connexion d’AgroMind permet à l’utilisateur de s’authentifier de
+manière simple et sécurisée afin d’accéder à son espace de gestion et aux
+fonctionnalités de la plateforme.
+Figure 4.2– Interface web d’inscription
+La figure suivante présente le tableau de bord administrateur, qui
+centralise une vue globale du système à travers les indicateurs clés, la
+carte de localisation et l’état opérationnel des fermes.
+Figure 4.3– Tableau de bord administrateur
+54
+
+===== PAGE 55 =====
+La figure suivante illustre l’interface de gestion des inscriptions, per-
+mettant à l’administrateur de traiter les demandes des agriculteurs via
+la validation, le refus et la planification des installations.
+Figure 4.4– Interface de gestion des inscriptions
+La figure suivante présente l’interface de supervision des nœuds, qui
+permet de visualiser l’état en ligne/hors ligne et d’effectuer un diagnostic
+détaillé par ferme et par zone.
+Figure 4.5– Interface de supervision des nœuds IoT
+La figure suivante montre l’interface des paramètres système, dédiée
+au pilotage des règles administratives et des options de sécurité de la
+plateforme.
+55
+
+===== PAGE 56 =====
+Figure 4.6– Interface des paramètres administrateur
+4.4 Réalisation application mobile
+L’interface mobile d’AgroMind a été développée comme outil opéra-
+tionnel destiné principalement à l’agriculteur. Elle permet un suivi en
+temps réel de l’état de la ferme, la consultation des alertes et recomman-
+dations IA, ainsi que l’accès aux rapports et diagnostics directement
+depuis le terrain.
+Les principaux modules réalisés dans l’interface mobile sont :
+La figure suivante présente les interfaces mobiles de connexion et
+d’inscription (étapes 1 et 2), illustrant le parcours complet d’accès à la
+plateforme, depuis l’authentification utilisateur jusqu’à la configuration
+initiale de la ferme.
+56
+
+===== PAGE 57 =====
+Figure 4.7– Interfaces mobiles de connexion et d’inscription
+La figure ci-contre illustre le tableau de bord mo-
+bile, permettant à l’utilisateur de visualiser rapi-
+dement l’état global de la ferme ainsi que l’état de
+santé des zones en temps réel.
+Figure 4.8– Tableau de bord mobile
+La figure suivante présente l’interface mobile des alertes et recom-
+mandations, permettant de visualiser rapidement les anomalies détectées
+et les conseils associés. Elle est complétée par l’interface de diagnostic
+foliaire et l’historique des diagnostics, qui permettent d’analyser l’état
+sanitaire des cultures et d’en suivre l’évolution dans le temps.
+57
+
+===== PAGE 58 =====
+Figure 4.9– Interfaces mobiles des alertes, recommandations et diagnostic foliaire
+La figure ci-contre présente l’interface des para-
+mètres utilisateur, permettant la gestion du profil,
+des préférences et des options de l’application.
+Figure 4.10– Interface mobile des paramètres utilisateur
+La figure suivante présente les interfaces mobiles du module Rapports
+Historique, où le contenu du rapport est généré selon la période sélec-
+tionnée et regroupe les indicateurs de la ferme, les alertes détectées et
+les recommandations associées.
+58
+
+===== PAGE 59 =====
+Figure 4.11– Interfaces mobiles de l’historique et des recommandations
+59
+
+===== PAGE 60 =====
+Bibliographie
+[1] Scikit-learn,Documentation officielle,https://scikit-learn.
+org/stable/
+[2] TensorFlow,Documentation officielle,https://www.tensorflow.
+org
+[3] Boehm, B.W.,A Spiral Model of Software Development, IEEE Com-
+puter, 1988.https://ieeexplore.ieee.org/document/59
+[4] Espressif Systems,ESP32 Series Datasheet,https://www.
+espressif.com/sites/default/files/documentation/esp32_
+datasheet_en.pdf
+[5] Eclipse Foundation,Eclipse Mosquitto : An open source MQTT bro-
+ker,https://mosquitto.org
+[6] Ramírez, S.,FastAPI Documentation,https://fastapi.
+tiangolo.com
+[7] CropX,CropX Soil Intelligence System,https://cropx.com
+[8] Davis Instruments,Vantage Pro2 Weather Station,https://www.
+davisinstruments.com/pages/vantage-pro2
+[9] Hughes, D. P. et Salathé, M.,An Open Access Repository of Images
+on Plant Health to Enable the Development of Mobile Disease Diag-
+nostics, arXiv preprint arXiv :1511.08060, 2015.https://arxiv.
+org/abs/1511.08060
+[10] Basher, M. H. S.,Olive Leaf Image Dataset, Kaggle Dataset,
+2024.https://www.kaggle.com/datasets/habibulbasher01644/
+olive-leaf-image-datasetConsulté le 9 mai 2026.
+[11] Breiman, L.,Random Forests, Machine Learning, vol. 45, no. 1,
+pp. 5–32, 2001.https://link.springer.com/article/10.1023/
+A:1010933404324
+[12] Cortes, C. et Vapnik, V.,Support-vector Networks, Machine Lear-
+ning, vol. 20, pp. 273–297, 1995.https://link.springer.com/
+article/10.1007/BF00994018
+60
+
+===== PAGE 61 =====
+[13] Chen, T. et Guestrin, C.,XGBoost : A Scalable Tree Boosting Sys-
+tem, Proceedings of the 22nd ACM SIGKDD International Confe-
+rence on Knowledge Discovery and Data Mining, pp. 785–794, 2016.
+https://dl.acm.org/doi/10.1145/2939672.2939785
+[14] Liu, F. T., Ting, K. M. et Zhou, Z.-H.,Isolation Forest, 2008 Eighth
+IEEE International Conference on Data Mining, pp. 413–422, 2008.
+https://ieeexplore.ieee.org/document/4781136
+[15] Sandler, M., Howard, A., Zhu, M., Zhmoginov, A. et Chen,
+L.-C.,MobileNetV2 : Inverted Residuals and Linear Bottle-
+necks, Proceedings of the IEEE/CVF Conference on Computer
+Vision and Pattern Recognition, pp. 4510–4520, 2018.https:
+//openaccess.thecvf.com/content_cvpr_2018/html/Sandler_
+MobileNetV2_Inverted_Residuals_CVPR_2018_paper.html
+[16] He, K., Zhang, X., Ren, S. et Sun, J.,Deep Residual Learning
+for Image Recognition, Proceedings of the IEEE Conference on
+Computer Vision and Pattern Recognition, pp. 770–778, 2016.
+https://openaccess.thecvf.com/content_cvpr_2016/html/
+He_Deep_Residual_Learning_CVPR_2016_paper.html
+[17] Simonyan, K. et Zisserman, A.,Very Deep Convolutional Networks
+for Large-Scale Image Recognition, International Conference on
+Learning Representations, 2015.https://arxiv.org/abs/1409.
+1556
+61

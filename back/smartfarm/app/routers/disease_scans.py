@@ -26,6 +26,7 @@ DISEASE_SCAN_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # Business thresholds for scan quality
 SCAN_CONFIDENCE_MIN = float(getattr(settings, "plant_disease_confidence_min", 70.0))
 SCAN_CONFIDENCE_HIGH = float(getattr(settings, "plant_disease_confidence_high", 85.0))
+SCAN_AUTO_SAVE_CONFIDENCE = float(os.getenv("SCAN_AUTO_SAVE_CONFIDENCE", "85"))
 DEMO_RELAXED_SCAN_SAVE = str(os.getenv("DEMO_RELAXED_SCAN_SAVE", "0")).strip().lower() in {"1", "true", "yes", "on"}
 DEMO_SCAN_MIN_CONFIDENCE = float(os.getenv("DEMO_SCAN_MIN_CONFIDENCE", "15"))
 DEMO_DISABLE_ZONE_CROP_GUARD = str(os.getenv("DEMO_DISABLE_ZONE_CROP_GUARD", "0")).strip().lower() in {"1", "true", "yes", "on"}
@@ -125,6 +126,26 @@ def _normalize_disease_key(name: str) -> str:
 # JURY: Fonction metier `_is_unknown_disease` utilisee dans le workflow API.
 def _is_unknown_disease(name: str) -> bool:
     return _normalize_disease_key(name) in UNKNOWN_DISEASE_KEYS
+
+
+# JURY: Normalise top3 prediction vers un JSON compact pour persistence.
+def _build_top3_json(raw_top3) -> list[dict] | None:
+    if not isinstance(raw_top3, list):
+        return None
+    top3_json: list[dict] = []
+    for item in raw_top3[:3]:
+        if not isinstance(item, dict):
+            continue
+        item_name = str(item.get("name") or item.get("class_name") or "").strip()
+        if not item_name:
+            continue
+        raw_conf = item.get("confidence", 0)
+        try:
+            item_conf = _normalize_confidence(float(raw_conf))
+        except Exception:
+            item_conf = 0.0
+        top3_json.append({"name": item_name, "confidence": item_conf})
+    return top3_json or None
 
 
 # JURY: Transforme les donnees pour rendre `_normalize_text` stable et reutilisable.
@@ -407,6 +428,7 @@ async def predict_disease_from_image(
     saved_image_url = _build_scan_image_url(request, saved_image_name)
 
     prediction = PlantDiseaseService.predict_from_bytes(data)
+    zone = None
     if zone_id is not None:
         zone = _resolve_zone_for_predict(db, current_user, int(zone_id))
         prediction = _apply_zone_crop_preference(prediction, zone)
@@ -416,6 +438,59 @@ async def predict_disease_from_image(
     prediction["image_url"] = saved_image_url
     prediction["image_name"] = saved_image_name
     prediction["uploaded"] = True
+
+    # Auto-save high-confidence scans for farmers (draft mode: confirmed=False).
+    try:
+        confidence_value = _normalize_confidence(float(prediction.get("confidence") or 0))
+    except Exception:
+        confidence_value = 0.0
+
+    predicted_disease = str(prediction.get("disease") or prediction.get("disease_key") or "").strip()
+    auto_save_eligible = (
+        (not _is_admin(current_user))
+        and (zone is not None)
+        and bool(predicted_disease)
+        and (not _is_unknown_disease(predicted_disease))
+        and (confidence_value >= SCAN_AUTO_SAVE_CONFIDENCE)
+    )
+
+    if auto_save_eligible:
+        existing_auto = (
+            db.query(models.DiseaseScan)
+            .filter(
+                models.DiseaseScan.farmer_id == current_user.id,
+                models.DiseaseScan.zone_id == zone.id,
+                models.DiseaseScan.image_name == saved_image_name,
+            )
+            .order_by(models.DiseaseScan.id.desc())
+            .first()
+        )
+        if existing_auto:
+            prediction["auto_saved"] = True
+            prediction["auto_saved_scan_id"] = existing_auto.id
+        else:
+            auto_scan = models.DiseaseScan(
+                farmer_id=current_user.id,
+                farm_id=zone.farm_id,
+                zone_id=zone.id,
+                image_url=saved_image_url,
+                image_name=saved_image_name,
+                predicted_disease=predicted_disease,
+                confidence=confidence_value,
+                top3_json=_build_top3_json(prediction.get("top3")),
+                recommended_action=str(
+                    prediction.get("recommended_action") or prediction.get("treatment") or ""
+                ).strip()
+                or None,
+                source="auto_scan",
+                confirmed=False,
+            )
+            db.add(auto_scan)
+            db.commit()
+            db.refresh(auto_scan)
+            prediction["auto_saved"] = True
+            prediction["auto_saved_scan_id"] = auto_scan.id
+
     return prediction
 
 
@@ -463,6 +538,49 @@ def create_disease_scan(
                     "confidence": _normalize_confidence(item.confidence),
                 }
             )
+
+    # Upgrade existing auto-saved draft if the same image is manually saved.
+    image_name = str(payload.image_name or "").strip() or None
+    existing_auto = None
+    if image_name:
+        existing_auto = (
+            db.query(models.DiseaseScan)
+            .filter(
+                models.DiseaseScan.farmer_id == current_user.id,
+                models.DiseaseScan.farm_id == farm.id,
+                models.DiseaseScan.zone_id == zone.id,
+                models.DiseaseScan.image_name == image_name,
+            )
+            .order_by(models.DiseaseScan.id.desc())
+            .first()
+        )
+    if existing_auto:
+        existing_auto.image_url = str(payload.image_url or "").strip() or existing_auto.image_url
+        existing_auto.predicted_disease = predicted_disease
+        existing_auto.confidence = confidence_value
+        existing_auto.top3_json = top3_json
+        existing_auto.recommended_action = str(payload.recommended_action or "").strip() or existing_auto.recommended_action
+        existing_auto.source = str(payload.source or "manual_scan").strip()[:50] or "manual_scan"
+        existing_auto.confirmed = payload.confirmed if payload.confirmed is not None else True
+        db.commit()
+        db.refresh(existing_auto)
+        return schemas.DiseaseScanResponse(
+            id=existing_auto.id,
+            farmer_id=existing_auto.farmer_id,
+            farm_id=existing_auto.farm_id,
+            farm_name=farm.farm_name,
+            zone_id=existing_auto.zone_id,
+            zone_name=zone.name,
+            image_url=existing_auto.image_url,
+            image_name=existing_auto.image_name,
+            predicted_disease=existing_auto.predicted_disease,
+            confidence=existing_auto.confidence,
+            top3_json=existing_auto.top3_json,
+            recommended_action=existing_auto.recommended_action,
+            source=existing_auto.source,
+            confirmed=existing_auto.confirmed,
+            created_at=existing_auto.created_at,
+        )
 
     scan = models.DiseaseScan(
         farmer_id=current_user.id,

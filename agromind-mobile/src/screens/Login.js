@@ -7,10 +7,83 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { Leaf, Eye, EyeOff, LogIn } from 'lucide-react-native';
+import { Leaf, Eye, EyeOff, LogIn, Clock3, ShieldAlert } from 'lucide-react-native';
 import { COLORS } from '../utils/constants';
 
 const { width } = Dimensions.get('window');
+
+// JURY-FUNC: Transforme/formate les donnees pour: login notice.
+const buildLoginNotice = (result) => {
+  const reason = String(result?.reason || '').toLowerCase();
+  const message = result?.message || 'Email ou mot de passe incorrect.';
+
+  if (reason === 'pending_review') {
+    return {
+      type: 'warning',
+      title: 'Compte en attente de validation',
+      message: message || "Votre demande est enregistree. Un administrateur doit valider votre compte avant la connexion.",
+    };
+  }
+
+  if (reason === 'approved_waiting_installation') {
+    return {
+      type: 'warning',
+      title: 'Installation en attente',
+      message: message || "Votre compte est valide, mais l'installation du materiel n'est pas encore terminee.",
+    };
+  }
+
+  if (reason === 'rejected') {
+    return {
+      type: 'error',
+      title: 'Demande refusee',
+      message,
+    };
+  }
+
+  if (reason === 'network') {
+    return {
+      type: 'error',
+      title: 'Serveur inaccessible',
+      message,
+    };
+  }
+
+  return {
+    type: 'error',
+    title: 'Connexion impossible',
+    message,
+  };
+};
+
+// JURY-FUNC: Orchestre la logique metier pour: login notice card.
+const LoginNotice = ({ notice }) => {
+  if (!notice) return null;
+  const isWarning = notice.type === 'warning';
+  const containerClass = isWarning
+    ? 'bg-smartWarn/10 border border-smartWarn/40 p-4 rounded-2xl mb-6 flex-row'
+    : 'bg-smartDangerDim border border-smartDangerBorder p-4 rounded-2xl mb-6 flex-row';
+  const titleClass = isWarning
+    ? 'text-smartWarn text-xs font-black uppercase tracking-[1px]'
+    : 'text-smartDanger text-xs font-black uppercase tracking-[1px]';
+  const bodyClass = isWarning
+    ? 'text-smartTextSub text-xs font-semibold mt-1 leading-5'
+    : 'text-smartDanger text-xs font-bold mt-1 leading-5';
+  const Icon = isWarning ? Clock3 : ShieldAlert;
+  const iconColor = isWarning ? COLORS.warn : COLORS.danger;
+
+  return (
+    <View className={containerClass}>
+      <View className="mt-0.5 mr-3">
+        <Icon size={18} color={iconColor} />
+      </View>
+      <View className="flex-1">
+        <Text className={titleClass}>{notice.title}</Text>
+        <Text className={bodyClass}>{notice.message}</Text>
+      </View>
+    </View>
+  );
+};
 
 // JURY-FUNC: Orchestre la logique metier pour: input field.
 const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, onToggle, isPassword }) => (
@@ -36,27 +109,35 @@ const InputField = ({ label, value, onChangeText, placeholder, secureTextEntry, 
 );
 
 // JURY-FUNC: Orchestre la logique metier pour: login.
-export default function Login({ onGoToSignup }) {
+export default function Login({ onGoToSignup, onForgotPassword }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [error, setError] = useState('');
+  const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
 
   // JURY-FUNC: Orchestre la logique metier pour: handle login.
   const handleLogin = async () => {
     if (!identifier || !password) {
-      setError('Veuillez remplir tous les champs.');
+      setNotice({
+        type: 'error',
+        title: 'Champs obligatoires',
+        message: 'Veuillez remplir tous les champs.',
+      });
       return;
     }
-    setError('');
+    setNotice(null);
     setLoading(true);
     try {
-      const success = await login(identifier, password);
-      if (!success) setError('Email ou mot de passe incorrect.');
+      const result = await login(identifier, password);
+      if (!result?.success) setNotice(buildLoginNotice(result));
     } catch {
-      setError('Erreur de connexion au serveur.');
+      setNotice({
+        type: 'error',
+        title: 'Serveur inaccessible',
+        message: 'Erreur de connexion au serveur.',
+      });
     } finally {
       setLoading(false);
     }
@@ -92,11 +173,7 @@ export default function Login({ onGoToSignup }) {
               <Text className="text-smartTextSub text-sm mt-1">Accedez a votre ferme AgroMind</Text>
             </View>
 
-            {error ? (
-              <View className="bg-smartDangerDim border border-smartDangerBorder p-4 rounded-2xl mb-6">
-                <Text className="text-smartDanger text-xs font-bold">{error}</Text>
-              </View>
-            ) : null}
+            <LoginNotice notice={notice} />
 
             <InputField label="Adresse Email" placeholder="votre@email.com" value={identifier} onChangeText={setIdentifier} />
 
@@ -109,6 +186,10 @@ export default function Login({ onGoToSignup }) {
               isPassword
               onToggle={() => setShowPass(!showPass)}
             />
+
+            <TouchableOpacity onPress={onForgotPassword} className="self-end">
+              <Text className="text-smartGold font-bold text-xs">Mot de passe oublie ?</Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               onPress={handleLogin}

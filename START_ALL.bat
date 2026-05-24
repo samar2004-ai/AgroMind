@@ -12,7 +12,8 @@ echo    AgroMind - Demarrage Automatique
 echo ========================================
 echo.
 
-set "projectPath=c:\Users\samar\OneDrive\Desktop\AgroMind"
+set "projectPath=%~dp0"
+if "%projectPath:~-1%"=="\" set "projectPath=%projectPath:~0,-1%"
 set "DC=docker-compose"
 docker compose version >nul 2>&1
 if %ERRORLEVEL% equ 0 set "DC=docker compose"
@@ -44,7 +45,7 @@ if %ERRORLEVEL% equ 0 (
 timeout /t 3 /nobreak >nul
 
 echo [3/4] Demarrage du Backend Python...
-start "Backend Python" powershell -NoExit -ExecutionPolicy Bypass -Command "cd '%projectPath%\back'; .\.venv\Scripts\Activate.ps1; cd smartfarm; python main.py"
+start "Backend Python" powershell -NoExit -ExecutionPolicy Bypass -Command "cd '%projectPath%'; .\.venv\Scripts\Activate.ps1; cd back\smartfarm; python main.py"
 timeout /t 3 /nobreak >nul
 
 echo [4/4] Demarrage du Frontend React...

@@ -17,6 +17,74 @@ const normalizeAirMetric = (value) => {
   return parsed > 0 ? parsed : null;
 };
 
+const METRIC_KEYS = ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'];
+
+const hasSensorValue = (item) =>
+  METRIC_KEYS.some((key) => item[key] != null && Number.isFinite(Number(item[key])) && Number(item[key]) !== 0);
+
+const makeAggregate = (zoneId) => ({
+  zoneId,
+  rows: 0,
+  sums: {},
+  counts: {},
+  latestTimestampMs: null,
+  latestTime: '',
+  latestFullDate: '',
+});
+
+const addToAggregate = (aggregate, data) => {
+  aggregate.rows += 1;
+
+  METRIC_KEYS.forEach((key) => {
+    const value = Number(data[key]);
+    if (!Number.isFinite(value)) return;
+    aggregate.sums[key] = (aggregate.sums[key] ?? 0) + value;
+    aggregate.counts[key] = (aggregate.counts[key] ?? 0) + 1;
+  });
+
+  if (
+    Number.isFinite(data.timestampMs) &&
+    (aggregate.latestTimestampMs === null || data.timestampMs > aggregate.latestTimestampMs)
+  ) {
+    aggregate.latestTimestampMs = data.timestampMs;
+    aggregate.latestTime = data.time;
+    aggregate.latestFullDate = data.fullDate;
+  }
+};
+
+const aggregateToData = (aggregate) => {
+  const result = {
+    zoneId: aggregate.zoneId,
+    timestampMs: aggregate.latestTimestampMs,
+    timestamp: Number.isFinite(aggregate.latestTimestampMs)
+      ? new Date(aggregate.latestTimestampMs).toISOString()
+      : null,
+    time: aggregate.latestTime,
+    fullDate: aggregate.latestFullDate,
+  };
+
+  METRIC_KEYS.forEach((key) => {
+    result[key] = aggregate.counts[key] ? aggregate.sums[key] / aggregate.counts[key] : null;
+  });
+
+  return result;
+};
+
+const mergeHistoryEntries = (previous, entries) => {
+  if (!entries.length) return previous;
+
+  const byKey = new Map();
+  [...previous, ...entries]
+    .filter((entry) => entry?.zoneId != null && Number.isFinite(entry?.timestampMs) && hasSensorValue(entry))
+    .forEach((entry) => {
+      byKey.set(`${entry.zoneId}|${entry.timestampMs}`, entry);
+    });
+
+  return Array.from(byKey.values())
+    .sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0))
+    .slice(-120);
+};
+
 // JURY-FUNC: Transforme/formate les donnees pour: format data.
 const formatData = (raw) => {
   // JURY-FUNC: Recupere les donnees pour: get field.
@@ -36,23 +104,28 @@ const formatData = (raw) => {
     return null;
   };
 
-  const timestamp = raw.timestamp ? new Date(raw.timestamp) : new Date();
+  const timestamp = raw.timestamp ? new Date(raw.timestamp) : null;
+  const timestampMs = timestamp && Number.isFinite(timestamp.getTime()) ? timestamp.getTime() : null;
 
   return {
-    time: timestamp.toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }),
-    fullDate: timestamp.toLocaleString('fr-FR'),
+    timestamp: raw.timestamp ?? null,
+    timestampMs,
+    time: timestampMs
+      ? timestamp.toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      : '',
+    fullDate: timestampMs ? timestamp.toLocaleString('fr-FR') : '',
     temperature: getField('temperature', 'temp_air', 'tempAir'),
     humiditeAir: getField('humidity', 'hum_air', 'humiditeAir'),
     humiditeSol: getField('soilHumidity', 'hum_sol', 'humiditeSol'),
     soilTemperature: getField('soilTemperature', 'soil_temperature', 'temp_sol', 'soilTemp'),
     soilEC: getField('soilEC', 'ec_sol', 'ecSol'),
     luminosite: getField('light', 'light_lux', 'luminosite'),
-    qualiteAir: normalizeAirMetric(getField('airQuality', 'air_quality', 'qualiteAir')),
-    ppm: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'ppm')),
+    qualiteAir: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'co2PPM', 'co2_ppm', 'airQuality', 'air_quality', 'qualiteAir')),
+    ppm: normalizeAirMetric(getField('gasPPM', 'air_gas_ppm', 'gas_ppm', 'mq135_ppm', 'smoke_ppm', 'gaz_ppm', 'ppm')),
     nodeId: raw.node_id ?? raw.nodeId ?? null,
     zoneId: raw.zone_id ?? raw.zoneId ?? null,
     uptime: raw.uptime ?? 0,
@@ -113,7 +186,7 @@ export function useLiveData(onNewAlert) {
         return;
       }
       if (!response.ok) {
-        throw new Error(`Backend responded with ${response.status}`);
+        throw new Error(`Reponse backend ${response.status}`);
       }
 
       const data = await response.json();
@@ -135,11 +208,17 @@ export function useLiveData(onNewAlert) {
       setZones(formattedZones);
     } catch (err) {
       console.error('Erreur lors du chargement des zones:', err);
-      setError(`Zone loading failed: ${err.message}`);
+      setError(`Chargement des zones impossible: ${err.message}`);
     }
   }, [farmId]);
 
   useEffect(() => {
+    setHistory([]);
+    setCurrent(null);
+    setLastMeasurementTime(null);
+    setConnected(false);
+    activeAlertKeysRef.current = new Set();
+    alertStateRef.current = new Map();
     loadUserZones();
   }, [loadUserZones]);
 
@@ -170,7 +249,7 @@ export function useLiveData(onNewAlert) {
           window.dispatchEvent(new Event('sf-auth-expired'));
         }
         const errorText = await response.text();
-        throw new Error(`API Error ${response.status}: ${errorText}`);
+        throw new Error(`Erreur API ${response.status}: ${errorText}`);
       }
 
       const rawArray = await response.json();
@@ -178,26 +257,48 @@ export function useLiveData(onNewAlert) {
         setConnected(false);
         setCurrent(null);
         setLastMeasurementTime(null);
+        setHistory([]);
+        setZones((previous) =>
+          previous.map((zone) => ({
+            ...zone,
+            status: 'no_data',
+            color: '#9CA3AF',
+            aiStatus: 'NO_DATA',
+            aiColor: '#9CA3AF',
+            healthScore: null,
+            recommendedAction: 'Aucune donnee disponible',
+            capteurs: {},
+          }))
+        );
         setError('Waiting for sensor data...');
         return;
       }
 
       const allData = rawArray
         .map(formatData)
-        .filter((item) => {
-          const keys = ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'];
-          return keys.some((k) => item[k] != null && Number(item[k]) !== 0);
-        });
+        .filter((item) => Number.isFinite(item.timestampMs) && hasSensorValue(item));
       if (allData.length === 0) {
         setConnected(false);
         setCurrent(null);
         setLastMeasurementTime(null);
+        setHistory([]);
+        setZones((previous) =>
+          previous.map((zone) => ({
+            ...zone,
+            status: 'no_data',
+            color: '#9CA3AF',
+            aiStatus: 'NO_DATA',
+            aiColor: '#9CA3AF',
+            healthScore: null,
+            recommendedAction: 'Aucune donnee disponible',
+            capteurs: {},
+          }))
+        );
         setError('Aucune donnee capteur reelle disponible.');
         return;
       }
-      const latestMeasurementMs = rawArray
-        .map((item) => (item?.timestamp ? new Date(item.timestamp).getTime() : NaN))
-        .filter((ms) => Number.isFinite(ms))
+      const latestMeasurementMs = allData
+        .map((item) => item.timestampMs)
         .reduce((max, ms) => Math.max(max, ms), Number.NEGATIVE_INFINITY);
       const isOnline = Number.isFinite(latestMeasurementMs) && Date.now() - latestMeasurementMs < 5 * 60 * 1000;
 
@@ -206,30 +307,20 @@ export function useLiveData(onNewAlert) {
       allData.forEach(data => {
         const zId = data.zoneId;
         if (!zoneAggregates[zId]) {
-          zoneAggregates[zId] = { count: 1, sums: { ...data }, latestTime: data.time };
-        } else {
-          zoneAggregates[zId].count++;
-          ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-            zoneAggregates[zId].sums[key] += (data[key] ?? 0);
-          });
+          zoneAggregates[zId] = makeAggregate(zId);
         }
+        addToAggregate(zoneAggregates[zId], data);
       });
 
       const zoneAverages = {};
       Object.keys(zoneAggregates).forEach(zId => {
-        const agg = zoneAggregates[zId];
-        const avg = { ...agg.sums, time: agg.latestTime }; // copy to keep non-numeric fields like time
-        ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-          avg[key] = agg.sums[key] / agg.count;
-        });
-        zoneAverages[zId] = avg;
+        zoneAverages[zId] = aggregateToData(zoneAggregates[zId]);
       });
 
       // Global average for 'current'
-      const globalAvg = { ...allData[0], zoneId: 'global' };
-      ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'].forEach(key => {
-        globalAvg[key] = allData.reduce((sum, d) => sum + (d[key] ?? 0), 0) / allData.length;
-      });
+      const globalAggregate = makeAggregate('global');
+      allData.forEach((data) => addToAggregate(globalAggregate, data));
+      const globalAvg = aggregateToData(globalAggregate);
 
       setConnected(isOnline);
       setError(null);
@@ -237,20 +328,29 @@ export function useLiveData(onNewAlert) {
       setLastMeasurementTime(Number.isFinite(latestMeasurementMs) ? new Date(latestMeasurementMs) : null);
       setCurrent(globalAvg);
       
-      // Update history with individual zone averages so the dashboard can filter by active zone
-      const fetchTimeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const newHistoryEntries = Object.keys(zoneAverages).map(zId => ({
-        ...zoneAverages[zId],
-        zoneId: zId,
-        time: fetchTimeStr // Use fetch time so chart scrolls even if backend data is stale
-      }));
-      setHistory((previous) => [...previous.slice(-100), ...newHistoryEntries]);
+      // Update history only when a real backend measurement timestamp changes.
+      const newHistoryEntries = [
+        globalAvg,
+        ...Object.keys(zoneAverages).map((zId) => ({ ...zoneAverages[zId], zoneId: String(zId) })),
+      ];
+      setHistory((previous) => mergeHistoryEntries(previous, newHistoryEntries));
 
       // --- 2. Update Zones with Aggregated Data ---
       setZones((previous) =>
         previous.map((zone) => {
           const avgData = zoneAverages[zone.id];
-          if (!avgData) return zone; // No data for this zone
+          if (!avgData) {
+            return {
+              ...zone,
+              status: 'no_data',
+              color: '#9CA3AF',
+              aiStatus: 'NO_DATA',
+              aiColor: '#9CA3AF',
+              healthScore: null,
+              recommendedAction: 'Aucune donnee disponible',
+              capteurs: {},
+            };
+          }
 
           const { status, color } = computeZoneStatus({
             temperature: avgData.temperature,
@@ -451,6 +551,10 @@ export function useLiveData(onNewAlert) {
 
     // JURY-FUNC: Orchestre la logique metier pour: handle config changed.
     const handleConfigChanged = () => {
+      setHistory([]);
+      setCurrent(null);
+      setLastMeasurementTime(null);
+      setConnected(false);
       loadUserZones();
       fetchLatest();
     };

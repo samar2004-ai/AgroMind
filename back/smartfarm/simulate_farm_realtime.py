@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from app.database import SessionLocal
 from app.models import Farm, Measurement, Node, User, Zone
 from app.services.ai_rules import get_contextual_thresholds
+from app.services.installation_activation_service import maybe_auto_activate_registration_on_telemetry
 
 
 SCENARIOS = ("normal", "danger_progressive")
@@ -337,6 +338,11 @@ def run(
                         light_lux=round(ctx.state["light_lux"], 1),
                         air_quality_ppm=round(ctx.state["air_quality_ppm"], 1),
                     )
+                )
+                maybe_auto_activate_registration_on_telemetry(
+                    db,
+                    zone_id=ctx.zone.id,
+                    node_public_id=ctx.node.node_id,
                 )
 
             db.commit()

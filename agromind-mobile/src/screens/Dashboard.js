@@ -135,7 +135,9 @@ export default function Dashboard() {
     soilEC: connected ? (zoneData.soilEC ?? current?.soilEC ?? null) : null,
     luminosite: connected ? (zoneData.luminosite ?? current?.luminosite ?? null) : null,
     ppm: connected ? (zoneData.ppm ?? current?.ppm ?? null) : null,
-    airQuality: connected ? (zoneData.qualiteAir ?? current?.airQuality ?? null) : null,
+    gaz: connected ? (zoneData.gaz ?? current?.gaz ?? null) : null,
+    mq135Raw: connected ? (zoneData.mq135Raw ?? current?.mq135Raw ?? null) : null,
+    airQuality: connected ? (zoneData.qualiteAir ?? zoneData.ppm ?? current?.qualiteAir ?? current?.ppm ?? current?.airQuality ?? null) : null,
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: weather code to text.
@@ -209,6 +211,7 @@ export default function Dashboard() {
     if (v === null || v === undefined) return '--';
     const n = Number(v);
     if (Number.isNaN(n)) return '--';
+    if (Math.abs(n) < 1000) return `${n.toFixed(0)} lux`;
     return `${(n / 1000).toFixed(1)}k`;
   };
 
@@ -216,10 +219,56 @@ export default function Dashboard() {
     activeZone ? String(h.zoneId) === String(activeZone.id) : false
   );
   const hasAirQualityData =
-    [metrics.airQuality, metrics.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0) ||
+    [metrics.airQuality, metrics.ppm, metrics.gaz, metrics.mq135Raw].some((value) => Number.isFinite(Number(value)) && Number(value) > 0) ||
     activeHistory.some((h) => (
-      [h?.qualiteAir, h?.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0)
+      [h?.qualiteAir, h?.ppm, h?.gaz, h?.mq135Raw].some((value) => Number.isFinite(Number(value)) && Number(value) > 0)
     ));
+
+  const buildChartData = (values, fallbackValue = null) => {
+    const cleaned = values
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value));
+    const fallback = Number(fallbackValue);
+    const source = cleaned.length > 0
+      ? cleaned
+      : (Number.isFinite(fallback) ? [fallback] : []);
+    const limited = source.slice(-24);
+    if (limited.length === 1) {
+      return [{ value: 50 }, { value: 50 }];
+    }
+    if (limited.length === 0) return [];
+
+    const min = Math.min(...limited);
+    const max = Math.max(...limited);
+    const spread = max - min;
+    if (spread <= 0) {
+      return limited.map(() => ({ value: 50 }));
+    }
+
+    return limited.map((value) => ({
+      value: 18 + ((value - min) / spread) * 64,
+    }));
+  };
+
+  const chartSpread = (values) => {
+    const cleaned = values
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value));
+    if (cleaned.length < 2) return 0;
+    return Math.max(...cleaned) - Math.min(...cleaned);
+  };
+
+  const chooseMovingSeries = (primaryValues, primaryFallback, secondaryValues, secondaryFallback) => {
+    const primarySpread = chartSpread(primaryValues);
+    const secondarySpread = chartSpread(secondaryValues);
+    if (primarySpread < 0.2 && secondarySpread > primarySpread) {
+      return buildChartData(secondaryValues, secondaryFallback);
+    }
+    return buildChartData(primaryValues, primaryFallback);
+  };
+
+  const co2Value = metrics.ppm ?? metrics.airQuality;
+  const gasValue = metrics.gaz ?? metrics.airQuality ?? metrics.ppm;
   // JURY-FUNC: Orchestre la logique metier pour: open global nodes modal.
   const openGlobalNodesModal = async () => {
     setNodesModalVisible(true);
@@ -244,10 +293,12 @@ export default function Dashboard() {
         { label: 'Air', value: fmtNum(metrics.temperature, 1, 'C'), color: COLORS.warn },
         { label: 'Hum.', value: fmtNum(metrics.humiditeAir, 0, '%'), color: COLORS.info },
       ],
-      chartData: activeHistory
-        .map((h) => Number(h?.temperature))
-        .filter((v) => Number.isFinite(v))
-        .map((value) => ({ value })),
+      chartData: chooseMovingSeries(
+        activeHistory.map((h) => h?.temperature),
+        metrics.temperature,
+        activeHistory.map((h) => h?.humiditeAir),
+        metrics.humiditeAir
+      ),
     },
     {
       title: 'Sol',
@@ -257,20 +308,14 @@ export default function Dashboard() {
         { label: 'Hum.', value: fmtNum(metrics.humiditeSol, 1, '%'), color: COLORS.green },
         { label: 'EC', value: fmtNum(metrics.soilEC, 2, ''), color: COLORS.gold },
       ],
-      chartData: activeHistory
-        .map((h) => Number(h?.humiditeSol))
-        .filter((v) => Number.isFinite(v))
-        .map((value) => ({ value })),
+      chartData: buildChartData(activeHistory.map((h) => h?.humiditeSol), metrics.humiditeSol),
     },
     {
       title: 'Lumiere',
       icon: <Sun size={20} color={COLORS.gold} />,
       color: COLORS.gold,
       metrics: [{ label: 'Int.', value: fmtLum(metrics.luminosite), color: COLORS.gold }],
-      chartData: activeHistory
-        .map((h) => Number(h?.luminosite))
-        .filter((v) => Number.isFinite(v))
-        .map((value) => ({ value: value / 1000 })),
+      chartData: buildChartData(activeHistory.map((h) => h?.luminosite), metrics.luminosite),
     },
     hasAirQualityData
       ? {
@@ -278,13 +323,13 @@ export default function Dashboard() {
           icon: <Activity size={20} color="#6EE7B7" />,
           color: '#6EE7B7',
           metrics: [
-            { label: 'CO2', value: fmtNum(metrics.airQuality, 0, ''), color: '#6EE7B7' },
-            { label: 'Gaz', value: fmtNum(metrics.ppm, 0, ''), color: COLORS.green },
+            { label: 'CO2', value: fmtNum(co2Value, 0, ' ppm'), color: '#6EE7B7' },
+            { label: 'Gaz', value: fmtNum(gasValue, 0, ' ppm'), color: COLORS.gold },
           ],
-          chartData: activeHistory
-            .map((h) => Number(h?.ppm))
-            .filter((v) => Number.isFinite(v))
-            .map((value) => ({ value })),
+          chartData: buildChartData(
+            activeHistory.map((h) => h?.gaz ?? h?.ppm ?? h?.qualiteAir),
+            gasValue
+          ),
         }
       : null,
   ].filter(Boolean);
@@ -438,7 +483,7 @@ export default function Dashboard() {
                     {`Total: ${nodesSummary?.total_nodes ?? 0} | En ligne: ${nodesSummary?.online_nodes ?? 0} | Hors ligne: ${nodesSummary?.offline_nodes ?? 0}`}
                   </Text>
                   <Text className="text-smartTextSub text-[11px] mt-1">
-                    {`Issues techniques: ${nodesSummary?.technical_issues ?? 0}`}
+                    {`Problemes techniques: ${nodesSummary?.technical_issues ?? 0}`}
                   </Text>
                 </View>
 

@@ -4,6 +4,8 @@ Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux
 """
 
 import datetime
+import secrets
+from threading import Thread
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -19,6 +21,8 @@ from app.services.notification_service import (
     EVENT_RECEIVED,
     EVENT_REJECTED,
     notify_registration_status_async,
+    send_password_reset_code_email,
+    send_signup_email_verification_code,
 )
 
 router = APIRouter()
@@ -35,6 +39,10 @@ REGISTRATION_MODE_RESTRICTED = "restricted"
 ALLOWED_REGISTRATION_MODES = {REGISTRATION_MODE_OPEN, REGISTRATION_MODE_RESTRICTED}
 CULTURES_KEY = "global_cultures"
 DEFAULT_CULTURES = ["tomate", "pomme_de_terre", "poivron", "olivier", "laitue", "piment"]
+PASSWORD_RESET_CODE_MINUTES = 10
+PASSWORD_RESET_MAX_ATTEMPTS = 5
+SIGNUP_EMAIL_CODE_MINUTES = 10
+SIGNUP_EMAIL_MAX_ATTEMPTS = 5
 
 
 # JURY: Normalise l'email (trim + lower) pour eviter les doublons dus a la casse.
@@ -46,6 +54,11 @@ def _normalize_email(value: str) -> str:
 def _normalize_phone(value: Optional[str]) -> Optional[str]:
     cleaned = StringOrEmpty(value).strip()
     return cleaned or None
+
+
+# JURY: Nettoie le code de reinitialisation pour accepter seulement 6 chiffres.
+def _normalize_reset_code(value: str) -> str:
+    return "".join(ch for ch in StringOrEmpty(value).strip() if ch.isdigit())
 
 
 # JURY: Helper defensif pour convertir une valeur nullable en chaine exploitable.
@@ -189,6 +202,46 @@ def _has_blocking_registration(
     if exclude_id is not None:
         query = query.filter(models.RegistrationRequest.id != exclude_id)
     return query.first() is not None
+
+
+def _get_latest_signup_email_code(db: Session, email: str) -> Optional[models.SignupEmailVerificationCode]:
+    return (
+        db.query(models.SignupEmailVerificationCode)
+        .filter(
+            models.SignupEmailVerificationCode.email == email,
+            models.SignupEmailVerificationCode.consumed_at.is_(None),
+        )
+        .order_by(models.SignupEmailVerificationCode.created_at.desc())
+        .first()
+    )
+
+
+def _ensure_signup_email_code_valid(
+    db: Session,
+    email: str,
+    code: str,
+    mark_verified: bool = False,
+) -> models.SignupEmailVerificationCode:
+    normalized_code = _normalize_reset_code(code)
+    if len(normalized_code) != 6:
+        raise HTTPException(status_code=400, detail="Code de verification email invalide.")
+
+    now = datetime.datetime.utcnow()
+    entry = _get_latest_signup_email_code(db, email)
+    if not entry or entry.expires_at < now:
+        raise HTTPException(status_code=400, detail="Code de verification email invalide ou expire.")
+    if entry.attempts >= SIGNUP_EMAIL_MAX_ATTEMPTS:
+        entry.consumed_at = now
+        db.commit()
+        raise HTTPException(status_code=400, detail="Trop de tentatives. Demandez un nouveau code.")
+    if not verify_password(normalized_code, entry.code_hash):
+        entry.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="Code de verification email invalide ou expire.")
+    if mark_verified and entry.verified_at is None:
+        entry.verified_at = now
+        db.commit()
+    return entry
 
 
 # JURY: Normalise les zones envoyees par le front avant persistance.
@@ -336,6 +389,7 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Une demande d inscription est deja en cours pour ces informations.",
         )
+    verification_entry = _ensure_signup_email_code_valid(db, email, user_data.emailVerificationCode or "")
 
     if user_data.gpsLat is None or user_data.gpsLng is None:
         raise HTTPException(
@@ -397,6 +451,7 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
             created_user_id=pending_user.id,
         )
         db.add(registration)
+        verification_entry.consumed_at = datetime.datetime.utcnow()
         db.commit()
         db.refresh(registration)
         notify_registration_status_async(registration, EVENT_RECEIVED)
@@ -519,6 +574,130 @@ def update_admin_system_settings(
 # JURY: Expose la liste globale des cultures pour les ecrans inscription/configuration.
 def get_system_cultures(db: Session = Depends(database.get_db)):
     return {"cultures": _get_global_cultures(db)}
+
+
+@router.post("/signup-email-code")
+# JURY: Envoie un code email avant inscription pour verifier que l'adresse existe.
+def send_signup_email_code(payload: schemas.SignupEmailCodeRequest, db: Session = Depends(database.get_db)):
+    email = _normalize_email(payload.email)
+    if _find_user_by_email_or_phone(db, email, None):
+        raise HTTPException(status_code=400, detail="Email deja utilise.")
+    if _has_blocking_registration(db, email, None):
+        raise HTTPException(status_code=400, detail="Une demande d inscription est deja en cours pour cet email.")
+
+    now = datetime.datetime.utcnow()
+    db.query(models.SignupEmailVerificationCode).filter(
+        models.SignupEmailVerificationCode.email == email,
+        models.SignupEmailVerificationCode.consumed_at.is_(None),
+    ).update({"consumed_at": now})
+
+    code = f"{secrets.randbelow(1000000):06d}"
+    entry = models.SignupEmailVerificationCode(
+        email=email,
+        code_hash=hash_password(code),
+        expires_at=now + datetime.timedelta(minutes=SIGNUP_EMAIL_CODE_MINUTES),
+    )
+    db.add(entry)
+    db.commit()
+
+    Thread(
+        target=send_signup_email_verification_code,
+        args=(email, code, SIGNUP_EMAIL_CODE_MINUTES),
+        daemon=True,
+    ).start()
+    return {"status": "success", "message": "Code de verification envoye par email."}
+
+
+@router.post("/verify-signup-email")
+# JURY: Verifie le code email avant de passer aux etapes suivantes de l'inscription.
+def verify_signup_email(payload: schemas.VerifySignupEmailCodeRequest, db: Session = Depends(database.get_db)):
+    email = _normalize_email(payload.email)
+    _ensure_signup_email_code_valid(db, email, payload.code, mark_verified=True)
+    return {"status": "success", "message": "Email verifie avec succes."}
+
+
+@router.post("/forgot-password")
+# JURY: Genere un code temporaire et l'envoie par email pour reinitialiser le mot de passe.
+def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depends(database.get_db)):
+    email = _normalize_email(payload.email)
+    generic_response = {
+        "status": "success",
+        "message": "Si cet email existe, un code de reinitialisation a ete envoye.",
+    }
+
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if not user:
+        return generic_response
+
+    now = datetime.datetime.utcnow()
+    db.query(models.PasswordResetCode).filter(
+        models.PasswordResetCode.user_id == user.id,
+        models.PasswordResetCode.consumed_at.is_(None),
+    ).update({"consumed_at": now})
+
+    code = f"{secrets.randbelow(1000000):06d}"
+    reset_entry = models.PasswordResetCode(
+        user_id=user.id,
+        email=email,
+        code_hash=hash_password(code),
+        expires_at=now + datetime.timedelta(minutes=PASSWORD_RESET_CODE_MINUTES),
+    )
+    db.add(reset_entry)
+    db.commit()
+
+    Thread(
+        target=send_password_reset_code_email,
+        args=(email, code, PASSWORD_RESET_CODE_MINUTES),
+        daemon=True,
+    ).start()
+    return generic_response
+
+
+@router.post("/reset-password")
+# JURY: Verifie le code recu par email puis remplace le mot de passe.
+def reset_password(payload: schemas.ResetPasswordRequest, db: Session = Depends(database.get_db)):
+    email = _normalize_email(payload.email)
+    code = _normalize_reset_code(payload.code)
+    new_password = StringOrEmpty(payload.new_password)
+
+    if len(code) != 6:
+        raise HTTPException(status_code=400, detail="Code de verification invalide.")
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit contenir au moins 6 caracteres.")
+
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=400, detail="Code de verification invalide ou expire.")
+
+    now = datetime.datetime.utcnow()
+    reset_entry = (
+        db.query(models.PasswordResetCode)
+        .filter(
+            models.PasswordResetCode.user_id == user.id,
+            models.PasswordResetCode.consumed_at.is_(None),
+        )
+        .order_by(models.PasswordResetCode.created_at.desc())
+        .first()
+    )
+    if not reset_entry or reset_entry.expires_at < now:
+        raise HTTPException(status_code=400, detail="Code de verification invalide ou expire.")
+    if reset_entry.attempts >= PASSWORD_RESET_MAX_ATTEMPTS:
+        reset_entry.consumed_at = now
+        db.commit()
+        raise HTTPException(status_code=400, detail="Trop de tentatives. Demandez un nouveau code.")
+
+    if not verify_password(code, reset_entry.code_hash):
+        reset_entry.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="Code de verification invalide ou expire.")
+
+    if verify_password(new_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Le nouveau mot de passe doit etre different de l ancien.")
+
+    user.hashed_password = hash_password(new_password)
+    reset_entry.consumed_at = now
+    db.commit()
+    return {"status": "success", "message": "Mot de passe reinitialise avec succes."}
 
 
 @router.patch("/registrations/{request_id}/review", response_model=schemas.RegistrationRequestResponse)

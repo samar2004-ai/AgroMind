@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import * as Location from 'expo-location';
-import { Leaf, ArrowRight, ArrowLeft, CheckCircle2, LocateFixed, Eye, EyeOff } from 'lucide-react-native';
+import { Leaf, ArrowRight, ArrowLeft, CheckCircle2, LocateFixed, Eye, EyeOff, Mail } from 'lucide-react-native';
 import { COLORS } from '../utils/constants';
 import { SOIL_TYPES } from '../utils/signupConstants';
 
@@ -78,6 +78,7 @@ export default function Signup({ onBackToLogin }) {
     phone: '',
     password: '',
     confirmPassword: '',
+    emailVerificationCode: '',
     farmName: '',
     totalSurface: '',
     soilType: '',
@@ -95,9 +96,15 @@ export default function Signup({ onBackToLogin }) {
   const [systemCultures, setSystemCultures] = useState([]);
   const [loadingCultures, setLoadingCultures] = useState(false);
   const [culturesError, setCulturesError] = useState('');
+  const [emailVerification, setEmailVerification] = useState({
+    sent: false,
+    verified: false,
+    loading: false,
+    message: '',
+  });
   const [error, setError] = useState('');
   const [successInfo, setSuccessInfo] = useState('');
-  const { signup } = useAuth();
+  const { signup, sendSignupEmailCode, verifySignupEmail } = useAuth();
 
   const availableCrops = useMemo(() => {
     const cleaned = systemCultures
@@ -139,6 +146,57 @@ export default function Signup({ onBackToLogin }) {
   // JURY-FUNC: Met a jour les donnees pour: set field.
   const setField = (name, value) => {
     setFormData((current) => ({ ...current, [name]: value }));
+    if (name === 'email') {
+      setEmailVerification({ sent: false, verified: false, loading: false, message: '' });
+      setFormData((current) => ({ ...current, emailVerificationCode: '' }));
+    }
+  };
+
+  // JURY-FUNC: Orchestre la logique metier pour: send signup email code.
+  const handleSendEmailCode = async ({ goToEmailStep = false } = {}) => {
+    const email = String(formData.email || '').trim();
+    if (!email) {
+      setError('Veuillez saisir votre email avant de demander le code.');
+      return;
+    }
+    setError('');
+    setEmailVerification((current) => ({ ...current, loading: true, message: '' }));
+    try {
+      const result = await sendSignupEmailCode(email);
+      if (result?.success) {
+        setEmailVerification({ sent: true, verified: false, loading: false, message: result.message || 'Code envoye par email.' });
+        if (goToEmailStep) setStep(2);
+      } else {
+        setEmailVerification({ sent: false, verified: false, loading: false, message: '' });
+        setError(result?.message || "Impossible d'envoyer le code email.");
+      }
+    } finally {
+      setEmailVerification((current) => ({ ...current, loading: false }));
+    }
+  };
+
+  // JURY-FUNC: Orchestre la logique metier pour: verify signup email code.
+  const handleVerifyEmailCode = async () => {
+    const email = String(formData.email || '').trim();
+    const code = String(formData.emailVerificationCode || '').trim();
+    if (!email || !code) {
+      setError('Veuillez saisir email et code de verification.');
+      return;
+    }
+    setError('');
+    setEmailVerification((current) => ({ ...current, loading: true }));
+    try {
+      const result = await verifySignupEmail({ email, code });
+      if (result?.success) {
+        setEmailVerification({ sent: true, verified: true, loading: false, message: result.message || 'Email verifie.' });
+        setStep(3);
+      } else {
+        setEmailVerification((current) => ({ ...current, verified: false, message: '' }));
+        setError(result?.message || 'Code email invalide ou expire.');
+      }
+    } finally {
+      setEmailVerification((current) => ({ ...current, loading: false }));
+    }
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: toggle crop.
@@ -213,7 +271,7 @@ export default function Signup({ onBackToLogin }) {
       return;
     }
     setError('');
-    setStep(2);
+    handleSendEmailCode({ goToEmailStep: true });
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: handle step2 next.
@@ -243,7 +301,7 @@ export default function Signup({ onBackToLogin }) {
       zones: autoZones.length ? autoZones : prev.zones,
     }));
     setError('');
-    setStep(3);
+    setStep(4);
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: handle submit.
@@ -302,7 +360,7 @@ export default function Signup({ onBackToLogin }) {
               <View>
                 <Text className="text-smartGold text-lg font-black uppercase tracking-tight">Inscription</Text>
                 <Text className="text-smartTextSub text-[10px] uppercase tracking-widest">
-                  Etape {step}/3
+                  Etape {step}/4
                 </Text>
               </View>
             </View>
@@ -349,14 +407,74 @@ export default function Signup({ onBackToLogin }) {
                   isPassword
                   onToggleVisibility={() => setHideConfirmPassword((s) => !s)}
                 />
-                <TouchableOpacity onPress={handleStep1Next} className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6">
+                <TouchableOpacity
+                  onPress={handleStep1Next}
+                  disabled={emailVerification.loading}
+                  className="bg-smartGold py-5 rounded-2xl items-center flex-row justify-center mt-6"
+                  style={{ opacity: emailVerification.loading ? 0.6 : 1 }}
+                >
                   <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">Suivant</Text>
-                  <ArrowRight size={20} color="#050B07" />
+                  {emailVerification.loading ? <Mail size={20} color="#050B07" /> : <ArrowRight size={20} color="#050B07" />}
                 </TouchableOpacity>
               </View>
             ) : null}
 
             {step === 2 ? (
+              <View>
+                <Text className="text-smartText text-2xl font-black mb-1">Confirmer l'email</Text>
+                <Text className="text-smartTextSub text-xs mb-8">
+                  Un code a ete envoye a {String(formData.email || '').trim()}. Entrez le code recu pour continuer.
+                </Text>
+
+                <View className="bg-smartText/5 border border-smartText/10 rounded-2xl p-4 mb-5">
+                  <View className="flex-row items-center mb-4">
+                    <View className="w-10 h-10 rounded-2xl bg-smartGold/10 border border-smartGold/20 items-center justify-center mr-3">
+                      <Mail size={18} color={COLORS.gold} />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-smartGold text-[10px] font-black uppercase tracking-[2px]">Code envoye</Text>
+                      <Text className="text-smartTextMuted text-[10px] mt-1">Verifiez votre boite mail puis saisissez le code.</Text>
+                    </View>
+                  </View>
+                  <InputField
+                    label="Code recu par email"
+                    placeholder="123456"
+                    value={formData.emailVerificationCode}
+                    onChangeText={(v) => setField('emailVerificationCode', v)}
+                    keyboardType="number-pad"
+                  />
+                  {emailVerification.message ? (
+                    <Text className="text-smartTextSub text-[10px] font-bold mb-3">{emailVerification.message}</Text>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={() => handleSendEmailCode()}
+                    disabled={emailVerification.loading}
+                    className="border border-smartGold bg-smartGold/10 py-3 rounded-xl items-center flex-row justify-center"
+                    style={{ opacity: emailVerification.loading ? 0.6 : 1 }}
+                  >
+                    <Mail size={15} color={COLORS.gold} />
+                    <Text className="text-smartGold text-xs font-black uppercase tracking-widest ml-2">Renvoyer le code</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View className="flex-row gap-4 mt-2">
+                  <TouchableOpacity onPress={() => setStep(1)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
+                    <ArrowLeft size={24} color={COLORS.textSub} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={handleVerifyEmailCode}
+                    disabled={emailVerification.loading}
+                    className="bg-smartGold flex-1 py-5 rounded-2xl items-center flex-row justify-center shadow-lg shadow-smartGold/20"
+                    style={{ opacity: emailVerification.loading ? 0.6 : 1 }}
+                  >
+                    <Text className="text-smartDark font-black text-base uppercase tracking-widest mr-2">Continuer</Text>
+                    <CheckCircle2 size={20} color="#050B07" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            {step === 3 ? (
               <View>
                 <Text className="text-smartText text-2xl font-black mb-1">Votre Ferme</Text>
                 <Text className="text-smartTextSub text-xs mb-8">Configuration generale</Text>
@@ -410,7 +528,7 @@ export default function Signup({ onBackToLogin }) {
                 </View>
 
                 <View className="flex-row gap-4 mt-2">
-                  <TouchableOpacity onPress={() => setStep(1)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
+                  <TouchableOpacity onPress={() => setStep(2)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
                     <ArrowLeft size={24} color={COLORS.textSub} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={handleStep2Next} className="bg-smartGold flex-1 py-5 rounded-2xl items-center flex-row justify-center shadow-lg shadow-smartGold/20">
@@ -421,7 +539,7 @@ export default function Signup({ onBackToLogin }) {
               </View>
             ) : null}
 
-            {step === 3 ? (
+            {step === 4 ? (
               <View>
                 <Text className="text-smartText text-2xl font-black mb-1">Zones</Text>
                 <Text className="text-smartTextSub text-xs mb-8">
@@ -445,7 +563,7 @@ export default function Signup({ onBackToLogin }) {
                 ))}
 
                 <View className="flex-row gap-4 mt-2">
-                  <TouchableOpacity onPress={() => setStep(2)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
+                  <TouchableOpacity onPress={() => setStep(3)} className="bg-smartText/5 border border-smartText/10 w-16 h-16 rounded-2xl items-center justify-center">
                     <ArrowLeft size={24} color={COLORS.textSub} />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={handleSubmit} disabled={loading} className="bg-smartGold flex-1 py-5 rounded-2xl items-center flex-row justify-center shadow-lg shadow-smartGold/20">

@@ -7,14 +7,6 @@ export const LOCATIONS = ['Tunis', 'Nabeul', 'Sfax', 'Sousse', 'Kairouan', 'Beja
 export const SOIL_TYPES = ['Sableux', 'Limoneux', 'Argileux', 'Sablo-limoneux', 'Calcaire'];
 export const CROPS_LIST = ['Tomate', 'Pomme de terre', 'Poivron', 'Olivier', 'Laitue', 'Piment'];
 
-export const SOIL_CROPS = {
-  Sableux: ['Pomme de terre', 'Laitue'],
-  Limoneux: ['Tomate', 'Pomme de terre', 'Poivron', 'Laitue', 'Piment'],
-  Argileux: ['Tomate', 'Poivron', 'Piment'],
-  'Sablo-limoneux': ['Tomate', 'Pomme de terre', 'Poivron', 'Laitue', 'Piment'],
-  Calcaire: ['Olivier'],
-};
-
 export const CROP_THRESHOLDS = {
   Tomate: { tempAirDay: '18-27', tempAirNight: '16-20', humAir: '60-85', humSol: '60-80', tempSol: '18-25', lux: '20000-40000', ecSol: '1.5-2.5', co2: '400-1000' },
   'Pomme de terre': { tempAirDay: '15-25', tempAirNight: '10-18', humAir: '80-85', humSol: '60-80', tempSol: '8-20', lux: '10000-20000', ecSol: '0.5-1.5', co2: '300-800' },

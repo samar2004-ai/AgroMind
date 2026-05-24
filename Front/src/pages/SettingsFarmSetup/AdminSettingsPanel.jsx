@@ -30,12 +30,14 @@ const formatDate = (value) => {
 
 // JURY-FUNC: Orchestre la logique metier pour: admin settings panel.
 export default function AdminSettingsPanel() {
+  const REQUIRED_CULTURES = ['pomme_de_terre'];
   const [loading, setLoading] = useState(false);
   const [savingMode, setSavingMode] = useState(false);
   const [savingCultures, setSavingCultures] = useState(false);
   const [registrationMode, setRegistrationMode] = useState('open');
   const [savedMode, setSavedMode] = useState('open');
   const [cultures, setCultures] = useState([]);
+  const [lockedCultures, setLockedCultures] = useState([]);
   const [newCulture, setNewCulture] = useState('');
   const [updatedAt, setUpdatedAt] = useState(null);
   const [modePassword, setModePassword] = useState('');
@@ -70,9 +72,11 @@ export default function AdminSettingsPanel() {
       const data = await api(`${API_URL}/api/auth/admin/system-settings`);
       const mode = String(data?.registration_mode || 'open').toLowerCase() === 'restricted' ? 'restricted' : 'open';
       const systemCultures = Array.isArray(data?.cultures) ? data.cultures : [];
+      const enforcedCultures = enforceCultures(systemCultures, systemCultures);
       setRegistrationMode(mode);
       setSavedMode(mode);
-      setCultures(systemCultures);
+      setCultures(enforcedCultures);
+      setLockedCultures(enforcedCultures);
       setUpdatedAt(data?.updated_at || null);
     } catch (e) {
       setError(e.message || 'Impossible de charger les parametres admin.');
@@ -94,6 +98,13 @@ export default function AdminSettingsPanel() {
   const normalizeCulture = (value) => {
     const raw = String(value || '').trim().toLowerCase().replace(/[-\s]+/g, '_');
     return raw.replace(/[^a-z0-9_]/g, '').replace(/^_+|_+$/g, '').replace(/_+/g, '_');
+  };
+
+  const enforceCultures = (list, locked = lockedCultures) => {
+    const normalizedList = Array.isArray(list) ? list.map(normalizeCulture) : [];
+    const normalizedLocked = Array.isArray(locked) ? locked.map(normalizeCulture) : [];
+    const normalizedRequired = REQUIRED_CULTURES.map(normalizeCulture);
+    return Array.from(new Set([...normalizedList, ...normalizedLocked, ...normalizedRequired].filter(Boolean)));
   };
 
   const cultureLabel = (value) => {
@@ -148,10 +159,6 @@ export default function AdminSettingsPanel() {
     setNewCulture('');
   };
 
-  const removeCulture = (value) => {
-    setCultures((prev) => prev.filter((item) => item !== value));
-  };
-
   const saveCultures = async () => {
     setError('');
     setSuccessMsg('');
@@ -159,24 +166,33 @@ export default function AdminSettingsPanel() {
       setError('Mot de passe obligatoire pour confirmer.');
       return;
     }
-    if (!cultures.length) {
+    const finalCultures = enforceCultures(cultures);
+    if (!finalCultures.length) {
       setError('La liste des cultures ne peut pas etre vide.');
       return;
     }
+    const hadAutoRestore = finalCultures.length !== cultures.length;
+    setCultures(finalCultures);
     setSavingCultures(true);
     try {
       const data = await api(`${API_URL}/api/auth/admin/system-settings`, {
         method: 'PATCH',
         body: JSON.stringify({
-          cultures,
+          cultures: finalCultures,
           admin_password: modePassword,
         }),
       });
       const nextCultures = Array.isArray(data?.cultures) ? data.cultures : [];
-      setCultures(nextCultures);
+      const enforcedNext = enforceCultures(nextCultures, nextCultures);
+      setCultures(enforcedNext);
+      setLockedCultures(enforcedNext);
       setUpdatedAt(data?.updated_at || null);
       setModePassword('');
-      setSuccessMsg('Cultures globales mises a jour.');
+      setSuccessMsg(
+        hadAutoRestore
+          ? 'Cultures mises a jour (suppression desactivee, liste restauree automatiquement).'
+          : 'Cultures globales mises a jour.'
+      );
     } catch (e) {
       setError(e.message || 'Echec de mise a jour des cultures.');
     } finally {
@@ -357,14 +373,13 @@ export default function AdminSettingsPanel() {
         <div style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: T.text }}>Cultures globales</h3>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>
-            Ajoutez des cultures disponibles pour tous les utilisateurs.
+            Ajoutez des cultures disponibles pour tous les utilisateurs. Suppression desactivee.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           {cultures.map((item) => (
             <div key={item} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 999, border: '1px solid rgba(201,168,76,0.25)', background: 'rgba(201,168,76,0.12)' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{cultureLabel(item)}</span>
-              <button type="button" onClick={() => removeCulture(item)} style={{ border: 'none', background: 'transparent', color: '#F87171', cursor: 'pointer', fontWeight: 800 }}>x</button>
             </div>
           ))}
         </div>

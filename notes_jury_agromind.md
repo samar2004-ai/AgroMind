@@ -9,6 +9,18 @@
 ### Reponse type devant le jury
 "Dans notre systeme, l'inscription est reservee aux agriculteurs. Les comptes administrateurs ne sont pas auto-crees pour des raisons de securite et de gouvernance. L'administrateur existe deja dans le systeme via un processus controle, puis il s'authentifie pour gerer la plateforme."
 
+### Reponse complete devant le jury
+Dans notre architecture, l'inscription publique est volontairement limitee aux agriculteurs.
+Un compte administrateur ne peut pas etre cree depuis l'interface publique pour eviter qu'un utilisateur externe puisse s'attribuer le role admin.
+L'admin est cree par une procedure interne cote backend, executee une seule fois lors de l'installation du systeme.
+Cette procedure insere l'utilisateur avec le role "admin" dans la base de donnees et stocke uniquement le mot de passe hashe, jamais le mot de passe en clair.
+Ensuite, l'admin peut se connecter depuis la meme page de login, mais il aura des droits differents grace au champ "role".
+
+C'est une decision de securite: le role admin est sensible, donc il ne doit pas etre accessible par le formulaire public.
+
+Farmer: inscription publique -> pending_review -> validation admin -> active
+Admin: provisioning interne serveur -> role admin -> acces dashboard admin
+
 ### Justification courte
 1. Securite: eviter qu'un utilisateur non autorise obtienne des privileges admin.
 2. Controle d'acces: les droits admin sont critiques (utilisateurs, noeuds, configuration).

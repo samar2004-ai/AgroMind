@@ -1,0 +1,24 @@
+Les cultures configurées par défaut dans notre système sont :
+
+
+1. Tomate
+2. Pomme de terre
+3. Poivron
+4. Piment
+5. Laitue
+6. Olivier
+
+Pour le scan des feuilles / maladies, le modèle est surtout prévu pour :
+
+
+Tomate
+Pomme de terre
+Poivron
+Olivier
+
+Exemples de maladies détectables selon le modèle :
+
+Tomate : mildiou précoce, mildiou tardif, tache bactérienne, moisissure des feuilles, septoriose, virus mosaïque, feuille saine
+Pomme de terre : mildiou précoce, mildiou tardif, feuille saine
+Poivron : tache bactérienne, feuille saine
+Olivier : oeil de paon, Aculus olearius, feuille saine

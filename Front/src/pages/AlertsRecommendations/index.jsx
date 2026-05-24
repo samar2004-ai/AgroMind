@@ -172,13 +172,12 @@ export default function AlertsRecommendations() {
             ? `${thresholds.min != null ? Number(thresholds.min).toFixed(1) : '--'} - ${thresholds.max != null ? Number(thresholds.max).toFixed(1) : '--'}${unit ? ` ${unit}` : ''}`
             : null;
           const urgency = a.type === 'danger' ? 'A faire maintenant' : a.type === 'warning' ? "A faire aujourd'hui" : 'Surveiller';
-          const confidence = analysis?.ml_analysis?.confidence;
           return {
             ...a,
             liveValue: Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}${unit ? ` ${unit}` : ''}` : null,
             liveThreshold: thresholdText,
             urgency,
-            aiConfidence: Number.isFinite(Number(confidence)) ? Number(confidence) : null,
+            aiConfidence: null,
           };
         });
 

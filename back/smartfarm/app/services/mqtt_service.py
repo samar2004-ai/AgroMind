@@ -20,12 +20,16 @@ from app.routers.requests import (
     maybe_auto_mark_extension_installed_on_node_create,
 )
 from app.services.ai_service import run_ai_analysis
+from app.services.installation_activation_service import maybe_auto_activate_registration_on_telemetry
 
 logger = logging.getLogger(__name__)
 
 # Extracts numeric id from values like "zone_1"
 ZONE_PATTERN = re.compile(r"\d+")
 FUTURE_TIMESTAMP_TOLERANCE_MINUTES = 2
+CO2_KEYS = ("co2_ppm", "co2", "air_quality_ppm", "airQualityPPM", "ppm")
+GAS_KEYS = ("gas_ppm", "mq135_ppm", "smoke_ppm", "gaz_ppm")
+MQ135_RAW_KEYS = ("mq135_raw", "mq135Raw", "gas_raw", "raw")
 
 
 # JURY-FUNC: Orchestre la logique metier pour: extract zone id.
@@ -34,6 +38,40 @@ def extract_zone_id(location: str) -> int:
     if match:
         return int(match.group())
     return 1
+
+
+def _first_numeric(source: dict, keys: tuple[str, ...]):
+    for key in keys:
+        value = source.get(key)
+        if value is None:
+            continue
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            logger.warning("Ignored non-numeric MQTT field %s=%r", key, value)
+    return None
+
+
+def _first_int(source: dict, keys: tuple[str, ...]):
+    for key in keys:
+        value = source.get(key)
+        if value is None:
+            continue
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            logger.warning("Ignored non-integer MQTT field %s=%r", key, value)
+    return None
+
+
+def _mq135_raw_to_gas_ppm(raw):
+    if raw is None:
+        return None
+    try:
+        ppm = 400.0 + (float(raw) * 12.0)
+    except (TypeError, ValueError):
+        return None
+    return max(400.0, min(ppm, 10000.0))
 
 
 # JURY-FUNC: Orchestre la logique metier pour: on connect.
@@ -74,7 +112,7 @@ def on_message(client, userdata, msg):
             logger.warning("Ignored message: missing device.id")
             return
 
-        zone_id_parsed = extract_zone_id(location)
+        zone_id_parsed = _first_int(device_data, ("zone_id", "zoneId")) or extract_zone_id(location)
 
         db = SessionLocal()
         try:
@@ -112,6 +150,16 @@ def on_message(client, userdata, msg):
                 )
                 db.commit()
 
+            payload_zone = db.query(Zone).filter(Zone.id == zone_id_parsed).first()
+            if payload_zone and node.zone_id != zone_id_parsed:
+                logger.info(
+                    "Updating node %s zone from %s to payload zone %s",
+                    node_id,
+                    node.zone_id,
+                    zone_id_parsed,
+                )
+                node.zone_id = zone_id_parsed
+
             actual_zone_id = node.zone_id if node else zone_id_parsed
             if (node.status or "").lower() != "active":
                 node.status = "active"
@@ -143,7 +191,12 @@ def on_message(client, userdata, msg):
                 temp_sol=soil_data.get("temperature"),
                 ec_sol=soil_data.get("ec"),
                 light_lux=light_data.get("lux"),
-                air_quality_ppm=air_data.get("co2_ppm"),
+                air_quality_ppm=_first_numeric(air_data, CO2_KEYS),
+                air_gas_ppm=(
+                    _first_numeric(air_data, GAS_KEYS)
+                    or _mq135_raw_to_gas_ppm(_first_numeric(air_data, MQ135_RAW_KEYS))
+                ),
+                mq135_raw=_first_numeric(air_data, MQ135_RAW_KEYS),
             )
 
             if timestamp:
@@ -160,6 +213,11 @@ def on_message(client, userdata, msg):
                 db,
                 node_public_id=node_id,
                 zone_id=actual_zone_id,
+            )
+            maybe_auto_activate_registration_on_telemetry(
+                db,
+                zone_id=actual_zone_id,
+                node_public_id=node_id,
             )
             db.commit()
             logger.debug("Measurement saved for node %s (zone %s)", node_id, actual_zone_id)
@@ -181,7 +239,7 @@ def on_message(client, userdata, msg):
 # JURY-FUNC: Recupere les donnees pour: get mqtt client.
 def get_mqtt_client():
     # Keep VERSION1 for paho-mqtt 2.x compatibility with existing callbacks.
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id="AgroMindBackend")
     if settings.mqtt_username and settings.mqtt_password:
         client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
 
@@ -199,13 +257,14 @@ def start_mqtt_client():
     client = get_mqtt_client()
     try:
         logger.info(
-            "Starting async MQTT connection to %s:%s with auto-reconnect",
+            "Starting MQTT connection to %s:%s with auto-reconnect",
             settings.mqtt_broker,
             settings.mqtt_port,
         )
-        # Important: connect_async keeps retrying in background once loop_start runs.
-        client.connect_async(settings.mqtt_broker, settings.mqtt_port, 60)
+        client.connect(settings.mqtt_broker, settings.mqtt_port, 60)
         client.loop_start()
+        client.subscribe("smartfarm/+/sensors")
+        logger.info("Subscribed to topic: smartfarm/+/sensors")
         return client
     except Exception as e:
         logger.error("Failed to start MQTT client: %s", e)

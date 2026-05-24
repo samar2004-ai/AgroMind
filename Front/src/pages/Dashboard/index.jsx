@@ -27,6 +27,12 @@ const toNumber = (value, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+const LIVE_SIGNAL_MS = 5 * 60 * 1000;
+const SENSOR_KEYS = ['temperature', 'humiditeAir', 'humiditeSol', 'soilTemperature', 'soilEC', 'luminosite', 'qualiteAir', 'ppm'];
+
+const hasRealSensorData = (data) =>
+  SENSOR_KEYS.some((key) => data?.[key] != null && Number.isFinite(Number(data[key])) && Number(data[key]) !== 0);
+
 // JURY-FUNC: Transforme/formate les donnees pour: format date.
 const formatDate = (value) => {
   if (!value) return '--';
@@ -272,6 +278,13 @@ export default function Dashboard() {
     ? null
     : liveZones.find((zone) => String(zone.id) === String(selectedZoneId)) ?? null;
   const zoneData = activeZone?.capteurs ?? {};
+  const zoneLastMeasurementMs = Number(zoneData.timestampMs);
+  const activeZoneHasSignal =
+    !isGeneralView &&
+    hasRealSensorData(zoneData) &&
+    Number.isFinite(zoneLastMeasurementMs) &&
+    Date.now() - zoneLastMeasurementMs < LIVE_SIGNAL_MS;
+  const viewHasSignal = isGeneralView ? isOnline : activeZoneHasSignal;
   const zoneScores = liveZones
     .map((zone) => Number(zone.healthScore))
     .filter((score) => Number.isFinite(score));
@@ -291,15 +304,15 @@ export default function Dashboard() {
           ? 'WARNING'
           : 'CRITICAL';
 
-  const zoneHealthScore = !isOnline
+  const zoneHealthScore = !viewHasSignal
     ? null
     : isGeneralView
       ? globalHealthScore
       : Number.isFinite(Number(activeZone?.healthScore))
         ? Number(activeZone.healthScore)
-        : health;
-  const zoneHealthStatus = !isOnline
-    ? 'Aucune donnee'
+        : null;
+  const zoneHealthStatus = !viewHasSignal
+    ? 'Pas de signal'
     : isGeneralView
       ? globalHealthStatus
       : String(
@@ -324,20 +337,32 @@ export default function Dashboard() {
   // Prefer zone-specific measurements (zoneData) over global `current` values.
   // JURY-FUNC: Transforme/formate les donnees pour: format metric.
   const formatMetric = (v, digits = 0) => (v != null && Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : '--');
+  const metricSource = isGeneralView ? current : (activeZoneHasSignal ? zoneData : null);
 
   const metrics = {
-    temperature: toNumber((isGeneralView ? null : zoneData.temperature) ?? current?.temperature, null),
-    humiditeAir: toNumber((isGeneralView ? null : (zoneData.humiditeAir ?? zoneData.humidity)) ?? current?.humiditeAir, null),
-    humiditeSol: toNumber((isGeneralView ? null : (zoneData.humiditeSol ?? zoneData.soilHumidity)) ?? current?.humiditeSol, null),
-    soilTemperature: toNumber((isGeneralView ? null : zoneData.soilTemperature) ?? current?.soilTemperature, null),
-    soilEC: toNumber((isGeneralView ? null : zoneData.soilEC) ?? current?.soilEC, null),
-    luminosite: toNumber((isGeneralView ? null : (zoneData.luminosite ?? zoneData.light)) ?? current?.luminosite, null),
-    qualiteAir: toNumber((isGeneralView ? null : (zoneData.qualiteAir ?? zoneData.airQuality)) ?? current?.qualiteAir, null),
-    ppm: toNumber((isGeneralView ? null : (zoneData.ppm ?? zoneData.airQualityPPM)) ?? current?.ppm, null),
+    temperature: toNumber(metricSource?.temperature, null),
+    humiditeAir: toNumber(metricSource?.humiditeAir ?? metricSource?.humidity, null),
+    humiditeSol: toNumber(metricSource?.humiditeSol ?? metricSource?.soilHumidity, null),
+    soilTemperature: toNumber(metricSource?.soilTemperature, null),
+    soilEC: toNumber(metricSource?.soilEC, null),
+    luminosite: toNumber(metricSource?.luminosite ?? metricSource?.light, null),
+    qualiteAir: toNumber(metricSource?.qualiteAir ?? metricSource?.airQualityPPM ?? metricSource?.co2PPM ?? metricSource?.airQuality, null),
+    ppm: toNumber(metricSource?.ppm ?? metricSource?.gasPPM ?? metricSource?.airGasPPM, null),
   };
+  const chartHistory = useMemo(
+    () =>
+      viewHasSignal
+        ? history.filter((h) =>
+            isGeneralView
+              ? String(h.zoneId) === 'global'
+              : String(h.zoneId) === String(activeZone?.id)
+          )
+        : [],
+    [history, isGeneralView, activeZone?.id, viewHasSignal]
+  );
   const hasAirQualityData =
     [metrics.qualiteAir, metrics.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0) ||
-    history.some((row) => [row?.qualiteAir, row?.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0));
+    chartHistory.some((row) => [row?.qualiteAir, row?.ppm].some((value) => Number.isFinite(Number(value)) && Number(value) > 0));
 
   const summaryCards = [
     {
@@ -855,8 +880,8 @@ export default function Dashboard() {
               <div style={{ fontSize: 12, color: C.textMuted, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 2 }}>
                 {isGeneralView ? 'Sante globale ferme' : 'Sante zone selectionnee'}
               </div>
-              <div style={{ fontSize: 20, fontWeight: 900, color: !isOnline ? '#9CA3AF' : zoneHealthStatus === 'NORMAL' ? C.green : zoneHealthStatus === 'WARNING' ? C.warn : C.danger }}>
-                {isOnline ? `${zoneHealthStatus} (${zoneHealthScore}/100)` : 'Aucune donnee'}
+              <div style={{ fontSize: 20, fontWeight: 900, color: !viewHasSignal ? '#9CA3AF' : zoneHealthStatus === 'NORMAL' ? C.green : zoneHealthStatus === 'WARNING' ? C.warn : C.danger }}>
+                {viewHasSignal ? `${zoneHealthStatus} (${zoneHealthScore}/100)` : 'Pas de signal'}
               </div>
               <div style={{ fontSize: 12, color: C.textSub, marginTop: 4 }}>
                 {isOnline ? `Global ferme: ${globalHealthStatus} (${globalHealthScore}/100)` : 'Global ferme: Aucune donnee'}
@@ -950,27 +975,34 @@ export default function Dashboard() {
               >
                 Vue generale
               </button>
-              {liveZones.map((zone) => (
-                <button
-                  key={zone.id}
-                  onClick={() => setSelectedZoneId(zone.id)}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: 999,
-                    border: `1px solid ${activeZone?.id === zone.id ? C.gold : 'rgba(255,255,255,0.08)'}`,
-                    background: activeZone?.id === zone.id ? 'rgba(201,168,76,0.12)' : 'rgba(255,255,255,0.03)',
-                    color: activeZone?.id === zone.id ? C.accentLight ?? '#E8D080' : C.textSub,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span>{zone.name || 'Zone'}</span>
-                  {Number.isFinite(Number(zone.healthScore)) ? (
-                    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: zone.aiColor || C.textSub }}>
-                      {Math.round(Number(zone.healthScore))} {String(zone.aiStatus || '').toUpperCase()}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
+              {liveZones.map((zone) => {
+                const zoneHasData = hasRealSensorData(zone.capteurs);
+                return (
+                  <button
+                    key={zone.id}
+                    onClick={() => setSelectedZoneId(zone.id)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 999,
+                      border: `1px solid ${activeZone?.id === zone.id ? C.gold : 'rgba(255,255,255,0.08)'}`,
+                      background: activeZone?.id === zone.id ? 'rgba(201,168,76,0.12)' : 'rgba(255,255,255,0.03)',
+                      color: activeZone?.id === zone.id ? C.accentLight ?? '#E8D080' : C.textSub,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>{zone.name || 'Zone'}</span>
+                    {zoneHasData && Number.isFinite(Number(zone.healthScore)) ? (
+                      <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: zone.aiColor || C.textSub }}>
+                        {Math.round(Number(zone.healthScore))} {String(zone.aiStatus || '').toUpperCase()}
+                      </span>
+                    ) : (
+                      <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: '#9CA3AF' }}>
+                        Pas de signal
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
           {!liveZones.length ? (
@@ -1012,9 +1044,8 @@ export default function Dashboard() {
                 </div>
 
                 <div style={{ flex: 1, minHeight: 200, padding: '12px 16px 12px 10px' }}>
-                  {/* Filter history to the active zone so curves reflect selected zone */}
                   <MultiLineCurve
-                    data={history.filter((h) => (isGeneralView ? true : String(h.zoneId) === String(activeZone?.id)))}
+                    data={chartHistory}
                     lines={card.lines}
                     height="100%"
                   />

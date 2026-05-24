@@ -20,7 +20,7 @@ CONTEXTE PROJET :
 - Les alertes sont generees automatiquement par regles agronomiques
   adaptees a la culture et au type de sol
 - Cultures supportees : tomate, ble, mais, olivier, piment
-- Types de sol : argileux, sableux, limoneux, mixte
+- Types de sol suivis : sableux, limoneux, argileux, sablo-limoneux, argilo-limoneux, limono-argileux, calcaire
 
 REGLES DE REDACTION :
 - Langue : francais simple, clair, sans jargon
@@ -142,4 +142,3 @@ def build_monthly_report_text(data: dict) -> str:
         "RECOMMANDATIONS POUR LE MOIS PROCHAIN\n"
         f"{chr(10).join(rec_lines)}"
     )
-

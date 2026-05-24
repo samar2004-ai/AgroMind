@@ -1,8 +1,3 @@
-"""JURY-OVERVIEW
-File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/schemas.py
-Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
-"""
-
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -11,13 +6,13 @@ from datetime import datetime
 # ==========================================
 # USER SCHEMAS
 # ==========================================
-# JURY-FUNC: Orchestre la logique metier pour: zone sub create.
+#  Orchestre la logique metier pour: zone sub create.
 class ZoneSubCreate(BaseModel):
     name: str
     culture: str
     surface: float
 
-# JURY-FUNC: Orchestre la logique metier pour: user create.
+#  Orchestre la logique metier pour: user create.
 class UserCreate(BaseModel):
     firstName: str
     lastName: str
@@ -37,26 +32,50 @@ class UserCreate(BaseModel):
     zones: Optional[List[ZoneSubCreate]] = []
     thresholds: Optional[Dict] = None
     farmerNote: Optional[str] = None
+    emailVerificationCode: Optional[str] = None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: user login.
+#  Orchestre la logique metier pour: user login.
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
 
-# JURY-FUNC: Orchestre la logique metier pour: reauth request.
+# Orchestre la logique metier pour: reauth request.
 class ReauthRequest(BaseModel):
     password: str
 
 
-# JURY-FUNC: Orchestre la logique metier pour: change password request.
+#  Orchestre la logique metier pour: change password request.
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
 
 
-# JURY-FUNC: Orchestre la logique metier pour: user response.
+#  Orchestre la logique metier pour: forgot password request.
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+# : Orchestre la logique metier pour: reset password request.
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    code: str
+    new_password: str
+
+
+#  Orchestre la logique metier pour: signup email code request.
+class SignupEmailCodeRequest(BaseModel):
+    email: EmailStr
+
+
+#  Orchestre la logique metier pour: signup email verify request.
+class VerifySignupEmailCodeRequest(BaseModel):
+    email: EmailStr
+    code: str
+
+
+#  Orchestre la logique metier pour: user response.
 class UserResponse(BaseModel):
     id: int
     email: str
@@ -64,12 +83,12 @@ class UserResponse(BaseModel):
     last_name: str
     role: str
 
-    # JURY-FUNC: Orchestre la logique metier pour: config.
+    #  Orchestre la logique metier pour: config.
     class Config:
         from_attributes = True
 
 
-# JURY-FUNC: Orchestre la logique metier pour: registration request response.
+#  Orchestre la logique metier pour: registration request response.
 class RegistrationRequestResponse(BaseModel):
     id: int
     status: str
@@ -96,12 +115,12 @@ class RegistrationRequestResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    # JURY-FUNC: Orchestre la logique metier pour: config.
+    #  Orchestre la logique metier pour: config.
     class Config:
         from_attributes = True
 
 
-# JURY-FUNC: Orchestre la logique metier pour: registration review payload.
+# Orchestre la logique metier pour: registration review payload.
 class RegistrationReviewPayload(BaseModel):
     action: str
     note: Optional[str] = None
@@ -109,20 +128,20 @@ class RegistrationReviewPayload(BaseModel):
     planned_installation_at: Optional[datetime] = None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: registration activation payload.
+#  Orchestre la logique metier pour: registration activation payload.
 class RegistrationActivationPayload(BaseModel):
     note: Optional[str] = None
     admin_password: Optional[str] = None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: admin system settings response.
+#  Orchestre la logique metier pour: admin system settings response.
 class AdminSystemSettingsResponse(BaseModel):
     registration_mode: str = "open"
     cultures: List[str] = []
     updated_at: Optional[datetime] = None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: admin system settings update payload.
+#  Orchestre la logique metier pour: admin system settings update payload.
 class AdminSystemSettingsUpdatePayload(BaseModel):
     registration_mode: Optional[str] = None
     cultures: Optional[List[str]] = None
@@ -132,7 +151,7 @@ class AdminSystemSettingsUpdatePayload(BaseModel):
 # ==========================================
 # FARM SCHEMAS (NEW)
 # ==========================================
-# JURY-FUNC: Orchestre la logique metier pour: farm create.
+#  Orchestre la logique metier pour: farm create.
 class FarmCreate(BaseModel):
     farm_name: str
     location: Optional[str] = None
@@ -140,7 +159,7 @@ class FarmCreate(BaseModel):
     total_surface: Optional[float] = None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: farm response.
+#  Orchestre la logique metier pour: farm response.
 class FarmResponse(BaseModel):
     id: int
     user_id: int
@@ -278,6 +297,8 @@ class MeasurementResponse(BaseModel):
     soilEC: Optional[float] = None  # was ec_sol (electrical conductivity)
     light: Optional[float] = None  # was light_lux
     airQualityPPM: Optional[float] = None  # was air_quality_ppm
+    gasPPM: Optional[float] = None
+    mq135Raw: Optional[float] = None
     timestamp: datetime
     node_id: Optional[str] = None
     zone_id: Optional[int] = None
@@ -298,6 +319,8 @@ class MeasurementCreate(BaseModel):
     light: Optional[float] = None
     airQuality: Optional[int] = None
     airQualityPPM: Optional[float] = None
+    gasPPM: Optional[float] = None
+    mq135Raw: Optional[float] = None
     node_id: str
     zone_id: int
     uptime: Optional[int] = None

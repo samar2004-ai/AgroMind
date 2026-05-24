@@ -36,6 +36,14 @@ yarn-error.log*
 build/
 dist/
 web-build/
+.pio/
+.vercel/
+.netlify/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
 
 # OS / editors
 .DS_Store
@@ -52,3 +60,16 @@ Thumbs.db
 # AI local artifacts
 back/smartfarm/ai/.keras_cache/
 back/smartfarm/ai/models/agromind_scan_smoke*
+
+# Heavy local image datasets
+back/smartfarm/ai/datasets/raw/
+back/smartfarm/ai/datasets/processed/
+back/smartfarm/uploads/
+back/smartfarm/app/services/ml_data/
+agromind-mobile/dist_check*/
+agromind-mobile/.expo/
+back/smartfarm/.venv/
+**/__pycache__/
+*.pyc
+node_modules/
+

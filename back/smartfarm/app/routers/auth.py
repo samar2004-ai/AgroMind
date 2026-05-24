@@ -5,7 +5,6 @@ Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux
 
 import datetime
 import secrets
-from threading import Thread
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -668,11 +667,14 @@ def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depend
     db.add(reset_entry)
     db.commit()
 
-    Thread(
-        target=send_password_reset_code_email,
-        args=(email, code, PASSWORD_RESET_CODE_MINUTES),
-        daemon=True,
-    ).start()
+    sent = send_password_reset_code_email(email, code, PASSWORD_RESET_CODE_MINUTES)
+    if not sent:
+        reset_entry.consumed_at = datetime.datetime.utcnow()
+        db.commit()
+        raise HTTPException(
+            status_code=500,
+            detail="Envoi du code impossible. Verifiez la configuration SMTP sur Render.",
+        )
     return generic_response
 
 

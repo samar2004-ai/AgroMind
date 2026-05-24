@@ -305,7 +305,7 @@ def _compose_request_admin_message(request, event: str) -> tuple[str, str]:
 
 
 # JURY-FUNC: Orchestre la logique metier pour: send password reset code email.
-def send_password_reset_code_email(to_email: str, code: str, minutes_valid: int = 10) -> None:
+def send_password_reset_code_email(to_email: str, code: str, minutes_valid: int = 10) -> bool:
     subject = "AgroMind | Code de reinitialisation du mot de passe"
     body = (
         "Bonjour,\n\n"
@@ -315,7 +315,7 @@ def send_password_reset_code_email(to_email: str, code: str, minutes_valid: int 
         "Si vous n'etes pas a l'origine de cette demande, ignorez ce message.\n\n"
         f"{_footer()}"
     )
-    _send_email(to_email, subject, body)
+    return _send_email(to_email, subject, body)
 
 
 # JURY-FUNC: Orchestre la logique metier pour: send signup email verification code.

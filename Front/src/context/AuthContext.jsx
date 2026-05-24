@@ -308,6 +308,42 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const forgotPassword = useCallback(async (email) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/auth/forgot-password`, {
+        email: String(email || '').trim(),
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Si cet email existe, un code de reinitialisation a ete envoye.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: getErrorMessage(error),
+      };
+    }
+  }, []);
+
+  const resetPassword = useCallback(async ({ email, code, newPassword }) => {
+    try {
+      const response = await axios.post(`${API_URL}/api/auth/reset-password`, {
+        email: String(email || '').trim(),
+        code: String(code || '').trim(),
+        new_password: newPassword,
+      });
+      return {
+        success: true,
+        message: response.data?.message || 'Mot de passe reinitialise.',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: getErrorMessage(error) || 'Code invalide ou expire.',
+      };
+    }
+  }, []);
+
   const updateUser = useCallback((patch) => {
     setUser((currentUser) => {
       const nextUser = normalizeUser({
@@ -336,12 +372,14 @@ export function AuthProvider({ children }) {
     signup,
     sendSignupEmailCode,
     verifySignupEmail,
+    forgotPassword,
+    resetPassword,
     checkPhone,
     checkEmail,
     loading,
     updateUser,
     apiUrl: API_URL,
-  }), [user, login, demoLogin, logout, signup, sendSignupEmailCode, verifySignupEmail, checkPhone, checkEmail, loading, updateUser]);
+  }), [user, login, demoLogin, logout, signup, sendSignupEmailCode, verifySignupEmail, forgotPassword, resetPassword, checkPhone, checkEmail, loading, updateUser]);
 
   return (
     <AuthContext.Provider value={authValue}>

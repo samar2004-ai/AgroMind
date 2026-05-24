@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { GLOBAL_STYLES, SHARED_FORM_STYLES, T } from './utils/helpers';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import AlertsRecommendations from './pages/AlertsRecommendations';
 import History from './pages/History';
@@ -219,6 +220,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
       <Route path="/alerts" element={<Layout><AlertsRecommendations /></Layout>} />

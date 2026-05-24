@@ -261,6 +261,11 @@ export default function Login() {
                     {showPass ? <EyeOff /> : <EyeOpen />}
                   </button>
                 </div>
+                <div style={{ marginTop: 10, textAlign: 'right' }}>
+                  <Link to="/forgot-password" style={{ fontSize: 14, color: '#C9A84C', fontWeight: 800 }}>
+                    Mot de passe oublie ?
+                  </Link>
+                </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>

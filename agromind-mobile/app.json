@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "agromind-mobile",
+    "name": "AgroMind",
     "slug": "agromind-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,6 +13,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.samar2004ai.agromind",
       "infoPlist": {
         "NSCameraUsageDescription": "AgroMind utilise la camera pour scanner les feuilles et detecter les maladies.",
         "NSPhotoLibraryUsageDescription": "AgroMind utilise la galerie pour analyser une photo de feuille.",
@@ -20,6 +21,7 @@
       }
     },
     "android": {
+      "package": "com.samar2004ai.agromind",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"

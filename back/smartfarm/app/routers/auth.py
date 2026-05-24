@@ -47,7 +47,7 @@ SIGNUP_EMAIL_MAX_ATTEMPTS = 5
 
 
 def _signup_email_verification_required() -> bool:
-    return bool(settings.notifications_enabled and settings.email_notifications_enabled)
+    return bool(settings.email_notifications_enabled)
 
 
 # JURY: Normalise l'email (trim + lower) pour eviter les doublons dus a la casse.
@@ -614,11 +614,14 @@ def send_signup_email_code(payload: schemas.SignupEmailCodeRequest, db: Session 
     db.add(entry)
     db.commit()
 
-    Thread(
-        target=send_signup_email_verification_code,
-        args=(email, code, SIGNUP_EMAIL_CODE_MINUTES),
-        daemon=True,
-    ).start()
+    sent = send_signup_email_verification_code(email, code, SIGNUP_EMAIL_CODE_MINUTES)
+    if not sent:
+        entry.consumed_at = datetime.datetime.utcnow()
+        db.commit()
+        raise HTTPException(
+            status_code=500,
+            detail="Email verification activee, mais l envoi SMTP a echoue. Verifiez SMTP_USERNAME/SMTP_PASSWORD sur Render.",
+        )
     return {"status": "success", "message": "Code de verification envoye par email."}
 
 

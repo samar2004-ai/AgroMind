@@ -319,7 +319,7 @@ def send_password_reset_code_email(to_email: str, code: str, minutes_valid: int 
 
 
 # JURY-FUNC: Orchestre la logique metier pour: send signup email verification code.
-def send_signup_email_verification_code(to_email: str, code: str, minutes_valid: int = 10) -> None:
+def send_signup_email_verification_code(to_email: str, code: str, minutes_valid: int = 10) -> bool:
     subject = "AgroMind | Code de verification email"
     body = (
         "Bonjour,\n\n"
@@ -329,22 +329,22 @@ def send_signup_email_verification_code(to_email: str, code: str, minutes_valid:
         "Si vous n'etes pas a l'origine de cette demande, ignorez ce message.\n\n"
         f"{_footer()}"
     )
-    _send_email(to_email, subject, body)
+    return _send_email(to_email, subject, body)
 
 
 # JURY-FUNC: Orchestre la logique metier pour: send email.
-def _send_email(to_email: str, subject: str, body: str) -> None:
+def _send_email(to_email: str, subject: str, body: str) -> bool:
     if not settings.notifications_enabled:
-        return
+        return False
     if not settings.email_notifications_enabled:
         logger.info("Email notification skipped: EMAIL_NOTIFICATIONS_ENABLED is false.")
-        return
+        return False
     if not to_email:
         logger.info("Email notification skipped: missing recipient.")
-        return
+        return False
     if not settings.smtp_host or not settings.smtp_from_email:
         logger.warning("Email notification skipped: SMTP_HOST/SMTP_FROM_EMAIL not configured.")
-        return
+        return False
 
     msg = EmailMessage()
     msg["Subject"] = subject
@@ -375,8 +375,10 @@ def _send_email(to_email: str, subject: str, body: str) -> None:
                     smtp.login(settings.smtp_username, settings.smtp_password)
                 smtp.send_message(msg)
         logger.info("Email notification sent to %s (subject=%s).", to_email, subject)
+        return True
     except Exception:
         logger.exception("Failed to send email notification to %s.", to_email)
+        return False
 
 
 # JURY-FUNC: Orchestre la logique metier pour: send sms.

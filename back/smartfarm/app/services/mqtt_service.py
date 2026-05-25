@@ -6,6 +6,7 @@ Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux
 import json
 import logging
 import re
+import ssl
 from datetime import datetime, timedelta
 from threading import Thread
 
@@ -242,6 +243,9 @@ def get_mqtt_client():
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1, client_id="AgroMindBackend")
     if settings.mqtt_username and settings.mqtt_password:
         client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
+    if settings.mqtt_use_tls:
+        client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS_CLIENT)
+        client.tls_insecure_set(False)
 
     client.on_connect = on_connect
     client.on_message = on_message

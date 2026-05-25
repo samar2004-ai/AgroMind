@@ -1,4 +1,5 @@
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <ModbusMaster.h>
 #include <Wire.h>
@@ -15,8 +16,11 @@
 // -----------------------------------------------------------------------------
 const char* ssid = "TOPNET_80D0";
 const char* password = "7r97fju3ik";
-const char* mqtt_server = "192.168.1.14";
-const int mqtt_port = 1883;
+const char* mqtt_server = "YOUR_CLUSTER.s1.eu.hivemq.cloud";
+const int mqtt_port = 8883;
+const bool MQTT_USE_TLS = true;
+const char* mqtt_user = "YOUR_MQTT_USERNAME";
+const char* mqtt_password = "YOUR_MQTT_PASSWORD";
 
 const int FARM_ID = 4;
 const int ZONE_ID = 6; // Zone A dans le dashboard
@@ -42,8 +46,13 @@ BH1750 lightMeter;
 // CLIENTS WiFi + MQTT
 
 
-WiFiClient espClient;
-PubSubClient client(espClient);
+WiFiClient plainClient;
+WiFiClientSecure secureClient;
+PubSubClient client(plainClient);
+
+Client& mqttNetworkClient() {
+ return MQTT_USE_TLS ? (Client&)secureClient : (Client&)plainClient;
+}
 
 
 // VARIABLES GLOBALES
@@ -283,13 +292,13 @@ void reconnectMQTT() {
  lastMQTTReconnect = millis();
  
  if (!client.connected()) {
- Serial.print("Test TCP Mosquitto ");
+ Serial.print("Test TCP MQTT ");
  Serial.print(mqtt_server);
  Serial.print(":");
  Serial.print(mqtt_port);
  Serial.print(" ... ");
 
- WiFiClient testClient;
+ Client& testClient = mqttNetworkClient();
  if (testClient.connect(mqtt_server, mqtt_port)) {
  Serial.println("OK");
  testClient.stop();
@@ -303,7 +312,7 @@ void reconnectMQTT() {
  }
 
  client.disconnect();
- espClient.stop();
+ mqttNetworkClient().stop();
  delay(200);
 
  Serial.print("Tentative MQTT vers ");
@@ -315,7 +324,14 @@ void reconnectMQTT() {
  
  String topicStatus = baseTopic + "/status";
 
- if (client.connect(clientID.c_str(), topicStatus.c_str(), 0, true, "OFFLINE")) {
+ bool connected;
+ if (strlen(mqtt_user) > 0 && strlen(mqtt_password) > 0) {
+ connected = client.connect(clientID.c_str(), mqtt_user, mqtt_password, topicStatus.c_str(), 0, true, "OFFLINE");
+ } else {
+ connected = client.connect(clientID.c_str(), topicStatus.c_str(), 0, true, "OFFLINE");
+ }
+
+ if (connected) {
  Serial.println("MQTT Connecte!");
  
  // S'abonner aux commandes
@@ -339,10 +355,10 @@ void connectWiFi() {
  Serial.println("Connexion WiFi...");
 
  WiFi.mode(WIFI_STA);
- WiFi.setSleep(true);
+ WiFi.setSleep(false);
  WiFi.setAutoReconnect(true);
  WiFi.persistent(false);
- WiFi.setTxPower(WIFI_POWER_2dBm);
+ WiFi.setTxPower(WIFI_POWER_19_5dBm);
  delay(1000);
  WiFi.begin(ssid, password);
 
@@ -370,25 +386,25 @@ void connectWiFi() {
 }
 
 // -----------------------------------------------------------------------------
-// FONCTION: Tester si Mosquitto est accessible depuis ESP32
+// FONCTION: Tester si le broker MQTT est accessible depuis ESP32
 // -----------------------------------------------------------------------------
 void testMosquittoPort() {
  if (WiFi.status() != WL_CONNECTED) {
- Serial.println("Test Mosquitto impossible: WiFi non connecte");
+ Serial.println("Test MQTT impossible: WiFi non connecte");
  return;
  }
 
- Serial.print("Test TCP vers Mosquitto ");
+ Serial.print("Test TCP vers MQTT ");
  Serial.print(mqtt_server);
  Serial.print(":");
  Serial.println(mqtt_port);
 
- WiFiClient testClient;
+ Client& testClient = mqttNetworkClient();
  if (testClient.connect(mqtt_server, mqtt_port)) {
- Serial.println("OK: port Mosquitto accessible depuis ESP32");
+ Serial.println("OK: broker MQTT accessible depuis ESP32");
  testClient.stop();
  } else {
- Serial.println("ERREUR: port Mosquitto inaccessible depuis ESP32");
+ Serial.println("ERREUR: broker MQTT inaccessible depuis ESP32");
  }
 }
 
@@ -476,6 +492,12 @@ void setup() {
  Serial.println();
  
  Serial.println("Connexion MQTT...");
+ if (MQTT_USE_TLS) {
+ secureClient.setInsecure();
+ client.setClient(secureClient);
+ } else {
+ client.setClient(plainClient);
+ }
  client.setServer(mqtt_server, mqtt_port);
  client.setCallback(callback);
  client.setKeepAlive(60);

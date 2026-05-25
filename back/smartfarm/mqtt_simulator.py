@@ -7,6 +7,7 @@ import argparse
 import json
 import logging
 import random
+import ssl
 import time
 from datetime import datetime
 
@@ -109,6 +110,9 @@ class MQTTSimulator:
         scenario="normal",
         zone_ids: list[int] | None = None,
         node_map: list[tuple[int, str]] | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        use_tls: bool = False,
     ):
         self.broker_host = broker_host
         self.broker_port = broker_port
@@ -117,8 +121,16 @@ class MQTTSimulator:
         self.scenario = scenario if scenario in SCENARIOS else "normal"
         self.zone_ids = zone_ids or []
         self.node_map = node_map or []
+        self.username = username
+        self.password = password
+        self.use_tls = use_tls
 
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+        if self.username and self.password:
+            self.client.username_pw_set(self.username, self.password)
+        if self.use_tls:
+            self.client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS_CLIENT)
+            self.client.tls_insecure_set(False)
         self.client.on_connect = self.on_connect
         self.is_connected = False
 
@@ -245,6 +257,9 @@ def main():
     parser = argparse.ArgumentParser(description="AgroMind MQTT simulator with demo scenarios")
     parser.add_argument("--host", default="localhost", help="MQTT broker host")
     parser.add_argument("--port", type=int, default=1883, help="MQTT broker port")
+    parser.add_argument("--username", default=None, help="MQTT username")
+    parser.add_argument("--password", default=None, help="MQTT password")
+    parser.add_argument("--tls", action="store_true", help="Use MQTT over TLS")
     parser.add_argument("--zones", type=int, default=2, help="Number of zones")
     parser.add_argument("--nodes", type=int, default=2, help="Number of nodes per zone")
     parser.add_argument(
@@ -279,6 +294,9 @@ def main():
         scenario=args.scenario,
         zone_ids=zone_ids,
         node_map=node_map,
+        username=args.username,
+        password=args.password,
+        use_tls=args.tls,
     )
 
     if simulator.connect():

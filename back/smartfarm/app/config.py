@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     mqtt_port: int = int(os.getenv("MQTT_PORT", "1883"))
     mqtt_username: Optional[str] = os.getenv("MQTT_USERNAME")
     mqtt_password: Optional[str] = os.getenv("MQTT_PASSWORD")
+    mqtt_use_tls: bool = _env_bool("MQTT_USE_TLS", False)
     weather_enabled: bool = _env_bool("WEATHER_ENABLED", True)
 
     server_host: str = os.getenv("SERVER_HOST", "0.0.0.0")

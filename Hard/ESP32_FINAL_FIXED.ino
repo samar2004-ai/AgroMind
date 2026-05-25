@@ -14,13 +14,15 @@
 // -----------------------------------------------------------------------------
 // CONFIGURATION WiFi + MQTT
 // -----------------------------------------------------------------------------
+// JURY: Le PC n'est pas necessaire apres l'upload. L'ESP32 peut etre alimente
+// par powerbank, se connecter au WiFi, puis publier vers HiveMQ Cloud.
 const char* ssid = "TOPNET_80D0";
 const char* password = "7r97fju3ik";
-const char* mqtt_server = "YOUR_CLUSTER.s1.eu.hivemq.cloud";
+const char* mqtt_server = "3c0624706f164ab3bb17a965ade1a8ca.s1.eu.hivemq.cloud";
 const int mqtt_port = 8883;
 const bool MQTT_USE_TLS = true;
-const char* mqtt_user = "YOUR_MQTT_USERNAME";
-const char* mqtt_password = "YOUR_MQTT_PASSWORD";
+const char* mqtt_user = "agromind-device";
+const char* mqtt_password = "password_hivemq_mte3ek";
 
 const int FARM_ID = 4;
 const int ZONE_ID = 6; // Zone A dans le dashboard
@@ -238,6 +240,8 @@ void publishSensorData() {
  doc["timestamp"] = timestamp;
  }
  
+ // JURY: Topic unique par noeud. Le backend ecoute smartfarm/+/sensors,
+ // donc il recoit automatiquement tous les ESP32 sans configuration par noeud.
  // Publier sur smartfarm/{clientID}/sensors
  char buffer[512];
  serializeJson(doc, buffer);

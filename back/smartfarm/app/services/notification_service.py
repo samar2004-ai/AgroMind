@@ -344,6 +344,8 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
         logger.info("Email notification skipped: missing recipient.")
         return False
     if settings.brevo_api_key:
+        # JURY: En production on privilegie Brevo API (HTTPS) au lieu de SMTP,
+        # car certains hebergeurs free bloquent les ports SMTP.
         return _send_email_brevo(to_email, subject, body)
     if not settings.smtp_host or not settings.smtp_from_email:
         logger.warning("Email notification skipped: BREVO_API_KEY or SMTP_HOST/SMTP_FROM_EMAIL not configured.")

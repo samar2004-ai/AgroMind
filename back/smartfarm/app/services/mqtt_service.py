@@ -101,6 +101,8 @@ def on_message(client, userdata, msg):
         data = json.loads(payload)
         logger.debug("Message received on %s: %s", msg.topic, data)
 
+        # JURY: Le capteur envoie un JSON structure en trois blocs:
+        # device, soil, air, light. Le backend transforme ce JSON en mesure DB.
         device_data = data.get("device", {})
         node_id = device_data.get("id")
         location = device_data.get("location", "")
@@ -244,6 +246,8 @@ def get_mqtt_client():
     if settings.mqtt_username and settings.mqtt_password:
         client.username_pw_set(settings.mqtt_username, settings.mqtt_password)
     if settings.mqtt_use_tls:
+        # JURY: TLS securise le lien Render -> broker cloud MQTT.
+        # C'est obligatoire avec HiveMQ Cloud sur le port 8883.
         client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS_CLIENT)
         client.tls_insecure_set(False)
 

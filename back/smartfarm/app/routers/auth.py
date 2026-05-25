@@ -642,6 +642,8 @@ def verify_signup_email(payload: schemas.VerifySignupEmailCodeRequest, db: Sessi
 # JURY: Genere un code temporaire et l'envoie par email pour reinitialiser le mot de passe.
 def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depends(database.get_db)):
     email = _normalize_email(payload.email)
+    # JURY: Reponse volontairement generique pour ne pas reveler si un email
+    # existe dans la base. C'est une bonne pratique de securite.
     generic_response = {
         "status": "success",
         "message": "Si cet email existe, un code de reinitialisation a ete envoye.",

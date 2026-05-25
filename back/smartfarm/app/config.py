@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     mqtt_port: int = int(os.getenv("MQTT_PORT", "1883"))
     mqtt_username: Optional[str] = os.getenv("MQTT_USERNAME")
     mqtt_password: Optional[str] = os.getenv("MQTT_PASSWORD")
+    # JURY: MQTT_USE_TLS=True permet au backend Render de se connecter
+    # a un broker cloud comme HiveMQ sur le port 8883.
     mqtt_use_tls: bool = _env_bool("MQTT_USE_TLS", False)
     weather_enabled: bool = _env_bool("WEATHER_ENABLED", True)
 
@@ -106,6 +108,8 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = _env_bool("SMTP_USE_TLS", True)
     smtp_use_ssl: bool = _env_bool("SMTP_USE_SSL", False)
     smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+    # JURY: Brevo est utilise en production car Render free peut bloquer SMTP.
+    # L'envoi passe par HTTPS, plus stable pour les codes email.
     brevo_api_key: Optional[str] = os.getenv("BREVO_API_KEY")
     brevo_sender_email: Optional[str] = os.getenv("BREVO_SENDER_EMAIL")
     brevo_sender_name: str = os.getenv("BREVO_SENDER_NAME", "AgroMind")

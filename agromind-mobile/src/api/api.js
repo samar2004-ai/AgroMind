@@ -29,6 +29,8 @@ const getExpoHost = () => {
 const getBaseUrl = () => {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv) {
+    // JURY: Dans l'APK EAS, cette variable pointe vers Render.
+    // Ainsi l'application mobile fonctionne meme si le PC est eteint.
     const url = normalize(fromEnv);
     debugLog('[API] Backend URL from EXPO_PUBLIC_API_URL:', url);
     return url;

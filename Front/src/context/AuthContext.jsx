@@ -22,6 +22,9 @@ const getErrorMessage = (error) => {
   return 'Erreur de communication avec le serveur.';
 };
 
+const EMAIL_VERIFICATION_DISABLED_MESSAGE =
+  'Verification email desactivee cote serveur. Active EMAIL_NOTIFICATIONS_ENABLED et configure Brevo sur Render.';
+
 // JURY-FUNC: Transforme/formate les donnees pour: normalize user.
 const normalizeUser = (rawUser) => {
   if (!rawUser) return null;
@@ -276,9 +279,14 @@ export function AuthProvider({ children }) {
       const response = await axios.post(`${API_URL}/api/auth/signup-email-code`, {
         email: String(email || '').trim(),
       });
+      if (response.data?.verification_required === false) {
+        return {
+          success: false,
+          message: EMAIL_VERIFICATION_DISABLED_MESSAGE,
+        };
+      }
       return {
         success: true,
-        verificationRequired: response.data?.verification_required !== false,
         message: response.data?.message || 'Code envoye par email.',
       };
     } catch (error) {
@@ -295,9 +303,14 @@ export function AuthProvider({ children }) {
         email: String(email || '').trim(),
         code: String(code || '').trim(),
       });
+      if (response.data?.verification_required === false) {
+        return {
+          success: false,
+          message: EMAIL_VERIFICATION_DISABLED_MESSAGE,
+        };
+      }
       return {
         success: true,
-        verificationRequired: response.data?.verification_required !== false,
         message: response.data?.message || 'Email verifie.',
       };
     } catch (error) {

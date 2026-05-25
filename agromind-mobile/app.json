@@ -44,7 +44,7 @@
       ]
     ],
     "extra": {
-      "apiUrl": "",
+      "apiUrl": "https://agromind-api-r5gh.onrender.com",
       "eas": {
         "projectId": "f36be442-6f4c-40e7-b566-5c34221b3a14"
       }

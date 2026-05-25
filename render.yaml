@@ -14,10 +14,12 @@ services:
         sync: false
       - key: DEBUG
         value: "False"
+      - key: PYTHON_VERSION
+        value: "3.12.10"
       - key: NOTIFICATIONS_ENABLED
-        value: "False"
+        value: "True"
       - key: EMAIL_NOTIFICATIONS_ENABLED
-        value: "False"
+        value: "True"
       - key: BREVO_API_KEY
         sync: false
       - key: BREVO_SENDER_EMAIL
@@ -33,7 +35,7 @@ services:
       - key: WEATHER_ENABLED
         value: "False"
       - key: PLANT_DISEASE_PRELOAD_ON_STARTUP
-        value: "False"
+        value: "True"
       - key: CORS_ORIGINS
         sync: false
       - key: MQTT_BROKER

@@ -49,6 +49,15 @@ const normalizeLoginFailure = (detail) => {
   };
 };
 
+const getApiErrorMessage = (error, fallback = 'Erreur serveur') => {
+  const detail = error?.response?.data?.detail || error?.response?.data?.message;
+  if (detail) return detail;
+  if (!error?.response) {
+    return 'Connexion au serveur impossible. Verifiez le reseau et relancez.';
+  }
+  return fallback;
+};
+
 // JURY-FUNC: Transforme/formate les donnees pour: normalize user.
 const normalizeUser = (rawUser) => {
   if (!rawUser) return null;
@@ -225,7 +234,7 @@ export function AuthProvider({ children }) {
       }
       return { success: false, message: response.data?.detail || 'Erreur de creation du compte' };
     } catch (error) {
-      return { success: false, message: error.response?.data?.detail || 'Erreur serveur' };
+      return { success: false, message: getApiErrorMessage(error) };
     }
   }, [login]);
 
@@ -234,6 +243,12 @@ export function AuthProvider({ children }) {
       const response = await api.post('/api/auth/signup-email-code', {
         email: String(email || '').trim(),
       });
+      if (response.data?.verification_required === false) {
+        return {
+          success: false,
+          message: 'Verification email desactivee cote serveur. Active EMAIL_NOTIFICATIONS_ENABLED et configure Brevo sur Render.',
+        };
+      }
       return {
         success: true,
         message: response.data?.message || 'Code envoye par email.',
@@ -241,7 +256,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.detail || 'Erreur serveur',
+        message: getApiErrorMessage(error),
       };
     }
   }, []);
@@ -252,6 +267,12 @@ export function AuthProvider({ children }) {
         email: String(email || '').trim(),
         code: String(code || '').trim(),
       });
+      if (response.data?.verification_required === false) {
+        return {
+          success: false,
+          message: 'Verification email desactivee cote serveur. Active EMAIL_NOTIFICATIONS_ENABLED et configure Brevo sur Render.',
+        };
+      }
       return {
         success: true,
         message: response.data?.message || 'Email verifie.',
@@ -259,7 +280,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.detail || 'Code invalide ou expire.',
+        message: getApiErrorMessage(error, 'Code invalide ou expire.'),
       };
     }
   }, []);
@@ -276,7 +297,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.detail || 'Erreur serveur',
+        message: getApiErrorMessage(error),
       };
     }
   }, []);
@@ -295,7 +316,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.detail || 'Code invalide ou expire.',
+        message: getApiErrorMessage(error, 'Code invalide ou expire.'),
       };
     }
   }, []);

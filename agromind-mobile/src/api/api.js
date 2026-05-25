@@ -10,6 +10,7 @@ import * as SecureStore from 'expo-secure-store';
 
 // JURY-FUNC: Transforme/formate les donnees pour: normalize.
 const normalize = (url) => String(url || '').replace(/\/+$/, '');
+const PRODUCTION_API_URL = 'https://agromind-api-r5gh.onrender.com';
 const TUNNEL_DOMAINS = ['.exp.direct', '.exp.host', '.expo.dev'];
 const debugLog = (...args) => {
   if (__DEV__) console.log(...args);
@@ -50,6 +51,12 @@ const getBaseUrl = () => {
   if (fromExtra) {
     const url = normalize(fromExtra);
     debugLog('[API] Backend URL from app.json extra.apiUrl:', url);
+    return url;
+  }
+
+  if (!__DEV__) {
+    const url = normalize(PRODUCTION_API_URL);
+    debugLog('[API] Backend URL production fallback:', url);
     return url;
   }
 
@@ -144,7 +151,7 @@ export const predictPlantDisease = async (imageAsset, zoneId = null) => {
 
   try {
     const response = await api.post('/api/disease-scans/predict-image', formData, {
-      timeout: 20000,
+      timeout: 60000,
       headers: {
         'Content-Type': 'multipart/form-data',
         'Cache-Control': 'no-cache',

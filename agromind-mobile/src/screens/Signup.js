@@ -85,6 +85,7 @@ export default function Signup({ onBackToLogin }) {
     crops: [],
     numZones: 1,
     zones: [{ name: '', culture: '', surface: '' }],
+    gpsLat: null,
     gpsLng: null,
     locationSource: 'mobile_gps',
     locationName: '',

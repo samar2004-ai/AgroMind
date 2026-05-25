@@ -22,7 +22,7 @@ const char* mqtt_server = "3c0624706f164ab3bb17a965ade1a8ca.s1.eu.hivemq.cloud";
 const int mqtt_port = 8883;
 const bool MQTT_USE_TLS = true;
 const char* mqtt_user = "agromind-device";
-const char* mqtt_password = "password_hivemq_mte3ek";
+const char* mqtt_password = "Azerty456&";
 
 const int FARM_ID = 4;
 const int ZONE_ID = 6; // Zone A dans le dashboard

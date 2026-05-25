@@ -1,5 +1,6 @@
 
 import base64
+import json
 import logging
 import re
 import smtplib
@@ -342,8 +343,10 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
     if not to_email:
         logger.info("Email notification skipped: missing recipient.")
         return False
+    if settings.brevo_api_key:
+        return _send_email_brevo(to_email, subject, body)
     if not settings.smtp_host or not settings.smtp_from_email:
-        logger.warning("Email notification skipped: SMTP_HOST/SMTP_FROM_EMAIL not configured.")
+        logger.warning("Email notification skipped: BREVO_API_KEY or SMTP_HOST/SMTP_FROM_EMAIL not configured.")
         return False
 
     msg = EmailMessage()
@@ -378,6 +381,45 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
         return True
     except Exception:
         logger.exception("Failed to send email notification to %s.", to_email)
+        return False
+
+
+def _send_email_brevo(to_email: str, subject: str, body: str) -> bool:
+    sender_email = settings.brevo_sender_email or settings.smtp_from_email or settings.smtp_username
+    if not sender_email:
+        logger.warning("Brevo email skipped: BREVO_SENDER_EMAIL or SMTP_FROM_EMAIL is missing.")
+        return False
+
+    payload = {
+        "sender": {
+            "name": settings.brevo_sender_name or "AgroMind",
+            "email": sender_email,
+        },
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "textContent": body,
+    }
+    req = Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "accept": "application/json",
+            "api-key": settings.brevo_api_key,
+            "content-type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(req, timeout=settings.smtp_timeout_seconds) as response:
+            status_code = getattr(response, "status", 200)
+            if status_code >= 400:
+                raw = response.read().decode("utf-8", errors="ignore")
+                logger.error("Failed to send Brevo email to %s. status=%s body=%s", to_email, status_code, raw)
+                return False
+        logger.info("Brevo email notification sent to %s (subject=%s).", to_email, subject)
+        return True
+    except Exception:
+        logger.exception("Failed to send Brevo email notification to %s.", to_email)
         return False
 
 

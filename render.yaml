@@ -18,6 +18,12 @@ services:
         value: "False"
       - key: EMAIL_NOTIFICATIONS_ENABLED
         value: "False"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: "AgroMind"
       - key: SMS_NOTIFICATIONS_ENABLED
         value: "False"
       - key: WHATSAPP_NOTIFICATIONS_ENABLED

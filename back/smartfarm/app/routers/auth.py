@@ -619,7 +619,7 @@ def send_signup_email_code(payload: schemas.SignupEmailCodeRequest, db: Session 
         db.commit()
         raise HTTPException(
             status_code=500,
-            detail="Email verification activee, mais l envoi SMTP a echoue. Verifiez SMTP_USERNAME/SMTP_PASSWORD sur Render.",
+            detail="Email verification activee, mais l envoi email a echoue. Verifiez BREVO_API_KEY sur Render.",
         )
     return {"status": "success", "message": "Code de verification envoye par email."}
 
@@ -673,7 +673,7 @@ def forgot_password(payload: schemas.ForgotPasswordRequest, db: Session = Depend
         db.commit()
         raise HTTPException(
             status_code=500,
-            detail="Envoi du code impossible. Verifiez la configuration SMTP sur Render.",
+            detail="Envoi du code impossible. Verifiez BREVO_API_KEY sur Render.",
         )
     return generic_response
 

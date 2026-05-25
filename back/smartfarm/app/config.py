@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = _env_bool("SMTP_USE_TLS", True)
     smtp_use_ssl: bool = _env_bool("SMTP_USE_SSL", False)
     smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+    brevo_api_key: Optional[str] = os.getenv("BREVO_API_KEY")
+    brevo_sender_email: Optional[str] = os.getenv("BREVO_SENDER_EMAIL")
+    brevo_sender_name: str = os.getenv("BREVO_SENDER_NAME", "AgroMind")
 
     sms_notifications_enabled: bool = _env_bool("SMS_NOTIFICATIONS_ENABLED", False)
     twilio_account_sid: Optional[str] = os.getenv("TWILIO_ACCOUNT_SID")

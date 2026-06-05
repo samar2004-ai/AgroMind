@@ -332,6 +332,7 @@ export default function Dashboard() {
       icon: <Droplets size={20} color={COLORS.green} />,
       color: COLORS.green,
       metrics: [
+        { label: 'Temp.', value: fmtNum(metrics.soilTemperature, 1, 'C'), color: COLORS.warn },
         { label: 'Hum.', value: fmtNum(metrics.humiditeSol, 1, '%'), color: COLORS.green },
         { label: 'EC', value: fmtNum(metrics.soilEC, 2, ''), color: COLORS.gold },
       ],

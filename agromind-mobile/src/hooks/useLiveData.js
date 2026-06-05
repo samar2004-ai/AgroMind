@@ -49,6 +49,12 @@ const normalizeAirMetric = (value) => {
   return parsed > 0 ? parsed : null;
 };
 
+const normalizeSensorMetric = (value) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed === -1 ? null : parsed;
+};
+
 // JURY-FUNC: Transforme/formate les donnees pour: format data.
 const formatData = (raw) => {
   // JURY-FUNC: Recupere les donnees pour: get field.
@@ -77,12 +83,12 @@ const formatData = (raw) => {
     fullDate: timestamp.toLocaleString('fr-FR'),
     timestamp: raw.timestamp ?? timestamp.toISOString(),
     timestampMs: timestamp.getTime(),
-    temperature: getField('temperature', 'temp_air', 'tempAir'),
-    humiditeAir: getField('humidity', 'hum_air', 'humiditeAir'),
-    humiditeSol: getField('soilHumidity', 'hum_sol', 'humiditeSol'),
-    soilTemperature: getField('soilTemperature', 'soil_temperature', 'temp_sol', 'soilTemp'),
-    soilEC: getField('soilEC', 'ec_sol', 'ecSol'),
-    luminosite: getField('light', 'light_lux', 'luminosite', 'lux'),
+    temperature: normalizeSensorMetric(getField('temperature', 'temp_air', 'tempAir')),
+    humiditeAir: normalizeSensorMetric(getField('humidity', 'hum_air', 'humiditeAir')),
+    humiditeSol: normalizeSensorMetric(getField('soilHumidity', 'hum_sol', 'humiditeSol')),
+    soilTemperature: normalizeSensorMetric(getField('soilTemperature', 'soil_temperature', 'temp_sol', 'soilTemp')),
+    soilEC: normalizeSensorMetric(getField('soilEC', 'ec_sol', 'ecSol')),
+    luminosite: normalizeSensorMetric(getField('light', 'light_lux', 'luminosite', 'lux')),
     qualiteAir: normalizeAirMetric(getField('airQuality', 'air_quality', 'qualiteAir', 'airQualityPPM', 'air_quality_ppm', 'ppm')),
     ppm: normalizeAirMetric(getField('airQualityPPM', 'air_quality_ppm', 'ppm', 'airQuality', 'air_quality', 'qualiteAir')),
     gaz: normalizeAirMetric(getField('gasPPM', 'gas_ppm', 'gaz', 'gazPPM', 'mq135_ppm', 'smoke_ppm')),

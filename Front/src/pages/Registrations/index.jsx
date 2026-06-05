@@ -426,7 +426,6 @@ function RegistrationDetailsModal({
         ) : null}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-          <div style={{ color: T.textMuted, fontSize: 12 }}>{item.admin_note ? `Info admin actuelle: ${item.admin_note}` : ''}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {!confirmTargetAction || confirmTargetAction === 'approve' ? (
               <button

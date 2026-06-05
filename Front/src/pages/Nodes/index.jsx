@@ -641,10 +641,6 @@ export default function Nodes() {
         <h1 style={{ fontSize: 30, fontWeight: 900, color: T.text, marginBottom: 0, letterSpacing: -0.4, lineHeight: 1.05 }}>
           Cockpit des noeuds ESP32
         </h1>
-        <p style={{ fontSize: 14, color: T.muted, margin: 0 }}>
-          {onlineNodesDisplay}/{totalNodesDisplay} noeuds operationnels sur le reseau
-          {diagnosticContext.active ? ` - ${diagnosticContext.farmer || diagnosticContext.farm ? 'vue ciblee' : 'diagnostic'}` : ''}
-        </p>
       </div>
 
       {isAdmin && !diagnosticContext.active ? (

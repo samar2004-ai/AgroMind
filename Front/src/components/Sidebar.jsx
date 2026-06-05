@@ -20,6 +20,15 @@ const NAV = [
   { id: 'settings', label: 'Parametres', path: '/settings' },
 ];
 
+const FARMER_NAV_ORDER = ['dashboard', 'alerts', 'reports', 'requests', 'settings'];
+const FARMER_NAV_LABELS = {
+  dashboard: 'Accueil',
+  alerts: 'Alertes',
+  reports: 'Rapport',
+  requests: 'Demande',
+  settings: 'Profil',
+};
+
 // JURY-FUNC: Orchestre la logique metier pour: sidebar.
 export default function Sidebar() {
   const [open, setOpen] = useState(true);
@@ -33,12 +42,16 @@ export default function Sidebar() {
     () => (
       isAdmin
         ? NAV.filter((item) => !['alerts', 'history', 'reports'].includes(item.id))
-        : NAV.filter((item) => !ADMIN_ONLY_NAV_IDS.has(item.id) && item.id !== 'nodes')
+        : FARMER_NAV_ORDER
+            .map((id) => NAV.find((item) => item.id === id))
+            .filter(Boolean)
+            .filter((item) => !ADMIN_ONLY_NAV_IDS.has(item.id) && item.id !== 'nodes')
+            .map((item) => ({ ...item, label: FARMER_NAV_LABELS[item.id] || item.label }))
     ),
     [ADMIN_ONLY_NAV_IDS, isAdmin]
   );
   const requestsPath = isAdmin ? '/admin/requests' : '/farmer/requests';
-  const requestsLabel = isAdmin ? 'Gestion demandes' : 'Mes demandes';
+  const requestsLabel = isAdmin ? 'Gestion demandes' : 'Demande';
 
   const farmName = user?.farmName || user?.farm?.farmName || 'Ferme AgroMind';
   const orgName = isAdmin ? 'Administration AgroMind' : farmName;

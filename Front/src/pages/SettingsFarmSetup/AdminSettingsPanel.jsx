@@ -372,9 +372,6 @@ export default function AdminSettingsPanel() {
       <div className="sf-card" style={{ marginBottom: 18 }}>
         <div style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: T.text }}>Cultures globales</h3>
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>
-            Ajoutez des cultures disponibles pour tous les utilisateurs. Suppression desactivee.
-          </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           {cultures.map((item) => (

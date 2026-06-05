@@ -429,7 +429,6 @@ function renderPayloadDetails(item, options = {}) {
     const rows = [
       { label: 'Zone concernee', value: zoneName },
       { label: 'Noeud', value: asText(nodeSnapshot.node_public_id || nodeSnapshot.node_id || item?.node_id) },
-      { label: 'Besoin', value: 'Verification technique et intervention si necessaire' },
     ];
 
     return (
@@ -1541,10 +1540,6 @@ export default function RequestsPage({ mode = 'auto' }) {
             placeholder="Rechercher un agriculteur (nom, email, telephone...)"
             style={inputStyle}
           />
-
-          <div style={{ fontSize: 12, color: T.textMuted, gridColumn: '1 / -1' }}>
-            Priorite geree automatiquement selon le type (ex: maintenance = haute).
-          </div>
         </div>
       ) : null}
 

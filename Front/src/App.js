@@ -224,7 +224,10 @@ function AppRoutes() {
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
       <Route path="/alerts" element={<Layout><AlertsRecommendations /></Layout>} />
-      <Route path="/history" element={<Layout><History /></Layout>} />
+      <Route
+        path="/history"
+        element={isAdmin ? <Layout><History /></Layout> : <Navigate to="/dashboard" replace />}
+      />
       <Route path="/reports" element={<Layout><Reports /></Layout>} />
       <Route
         path="/nodes"

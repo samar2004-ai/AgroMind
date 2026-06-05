@@ -13,6 +13,8 @@ export const CULTURES = [
   { value: 'olive', label: 'Olive' },
   { value: 'laitue', label: 'Laitue' },
   { value: 'piment', label: 'Piment' },
+  { value: 'vigne', label: 'Vigne' },
+  { value: 'pommier', label: 'Pommier' },
 ];
 
 export const DEFAULT_THRESHOLDS = [
@@ -33,7 +35,7 @@ export const AI_THRESHOLDS = [
   { key: 'soilEc', label: 'EC sol min', value: '1.2', unit: 'mS', color: '#E8D080' },
 ];
 
-export const CROP_OPTIONS = ['Tomates', 'Poivrons', 'Salades', 'Concombres', 'Fraises'];
+export const CROP_OPTIONS = ['Tomates', 'Poivrons', 'Salades', 'Concombres', 'Fraises', 'Vignes', 'Pommiers'];
 
 export const defaultZone = () => ({
   id: Date.now() + Math.random(),

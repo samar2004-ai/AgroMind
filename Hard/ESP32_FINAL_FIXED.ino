@@ -24,9 +24,9 @@ const bool MQTT_USE_TLS = true;
 const char* mqtt_user = "agromind-device";
 const char* mqtt_password = "Azerty456&";
 
-const int FARM_ID = 4;
-const int ZONE_ID = 6; // Zone A dans le dashboard
-const char* ZONE_LOCATION = "zone_6";
+const int FARM_ID = 1;
+const int ZONE_ID = 1; // Zone existante dans la base Render
+const char* ZONE_LOCATION = "zone_1";
 
 
 #define DE_PIN 18
@@ -59,7 +59,7 @@ Client& mqttNetworkClient() {
 
 // VARIABLES GLOBALES
 
-const char* DEVICE_ID = "ESP32-F4-Z6";
+const char* DEVICE_ID = "ESP32-F1-Z1";
 String clientID = DEVICE_ID; // Device ID unique (stable)
 String baseTopic = "smartfarm/" + String(DEVICE_ID); // smartfarm/{clientID}
 
@@ -212,7 +212,7 @@ void publishSensorData() {
  }
  
  // Creer JSON
- StaticJsonDocument<512> doc;
+ JsonDocument doc;
  
  doc["device"]["id"] = clientID;
  doc["device"]["farm_id"] = FARM_ID;
@@ -355,6 +355,52 @@ void reconnectMQTT() {
 // -----------------------------------------------------------------------------
 // FONCTION: Connecter WiFi avec la methode validee
 // -----------------------------------------------------------------------------
+const char* wifiStatusLabel(int status) {
+ switch (status) {
+ case WL_IDLE_STATUS: return "IDLE";
+ case WL_NO_SSID_AVAIL: return "NO_SSID_AVAIL";
+ case WL_SCAN_COMPLETED: return "SCAN_COMPLETED";
+ case WL_CONNECTED: return "CONNECTED";
+ case WL_CONNECT_FAILED: return "CONNECT_FAILED";
+ case WL_CONNECTION_LOST: return "CONNECTION_LOST";
+ case WL_DISCONNECTED: return "DISCONNECTED";
+ default: return "UNKNOWN";
+ }
+}
+
+void printWiFiScan() {
+ Serial.println("Scan WiFi disponible...");
+ int networks = WiFi.scanNetworks(false, true);
+ if (networks <= 0) {
+ Serial.println(" Aucun reseau WiFi detecte par l'ESP32");
+ WiFi.scanDelete();
+ return;
+ }
+
+ bool targetFound = false;
+ for (int i = 0; i < networks; i++) {
+ String foundSsid = WiFi.SSID(i);
+ if (foundSsid == ssid) targetFound = true;
+ Serial.print(" - ");
+ Serial.print(foundSsid);
+ Serial.print(" | RSSI=");
+ Serial.print(WiFi.RSSI(i));
+ Serial.print(" dBm | canal=");
+ Serial.print(WiFi.channel(i));
+ Serial.print(" | ");
+ Serial.println((WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "open" : "secure");
+ }
+
+ if (targetFound) {
+ Serial.println(" SSID cible trouve dans le scan.");
+ } else {
+ Serial.print(" SSID cible introuvable: ");
+ Serial.println(ssid);
+ Serial.println(" Verifier nom WiFi exact, 2.4GHz active, distance routeur, et hotspot/routeur allume.");
+ }
+ WiFi.scanDelete();
+}
+
 void connectWiFi() {
  Serial.println("Connexion WiFi...");
 
@@ -363,7 +409,10 @@ void connectWiFi() {
  WiFi.setAutoReconnect(true);
  WiFi.persistent(false);
  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+ WiFi.disconnect(false);
  delay(1000);
+ Serial.print("SSID cible: ");
+ Serial.println(ssid);
  WiFi.begin(ssid, password);
 
  int wifi_attempts = 0;
@@ -371,7 +420,9 @@ void connectWiFi() {
  delay(500);
  Serial.print(".");
  Serial.print(" status=");
- Serial.println(WiFi.status());
+ Serial.print(WiFi.status());
+ Serial.print(" ");
+ Serial.println(wifiStatusLabel(WiFi.status()));
  wifi_attempts++;
  }
 
@@ -384,7 +435,10 @@ void connectWiFi() {
  } else {
  Serial.println("\n WiFi non connecte. Reconnexion automatique active.");
  Serial.print("Status final: ");
- Serial.println(WiFi.status());
+ Serial.print(WiFi.status());
+ Serial.print(" ");
+ Serial.println(wifiStatusLabel(WiFi.status()));
+ printWiFiScan();
  }
  Serial.println();
 }

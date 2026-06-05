@@ -49,6 +49,12 @@ function parseMonthValue(mv) {
   return { year: y, month: m };
 }
 
+// JURY-FUNC: Orchestre la logique metier pour: month index value.
+function monthIndexValue(mv) {
+  const { year, month } = parseMonthValue(mv);
+  return year * 12 + month;
+}
+
 // JURY-FUNC: Orchestre la logique metier pour: prev month value.
 function prevMonthValue(mv) {
   const { year, month } = parseMonthValue(mv);
@@ -120,17 +126,18 @@ const StatCard = ({ label, value, sub, color }) => (
 );
 
 // JURY-FUNC: Orchestre la logique metier pour: water input.
-const WaterInput = ({ label, value, onChangeText, warn }) => (
+const WaterInput = ({ label, value, onChangeText, warn, editable = true }) => (
   <View className="flex-1">
     <Text className={`text-[10px] font-black uppercase tracking-wider mb-2 ${warn ? 'text-smartWarn' : 'text-smartTextSub'}`}>{label}</Text>
     <TextInput
       value={value}
       onChangeText={onChangeText}
+      editable={editable}
       keyboardType="numeric"
       placeholder="0"
       placeholderTextColor="#5A8070"
       className="bg-smartCard border rounded-2xl px-3 py-3 text-smartText text-sm"
-      style={{ borderColor: warn ? COLORS.warn : COLORS.cardBorder }}
+      style={{ borderColor: warn ? COLORS.warn : COLORS.cardBorder, opacity: editable ? 1 : 0.6 }}
     />
   </View>
 );
@@ -152,6 +159,7 @@ export default function Reports() {
   const [waterEnd, setWaterEnd] = useState('');
   const [waterAdditions, setWaterAdditions] = useState(['']);
   const [prevWaterEntry, setPrevWaterEntry] = useState(null);
+  const [waterEntryExists, setWaterEntryExists] = useState(false);
   const [waterSyncError, setWaterSyncError] = useState('');
   const [waterDirty, setWaterDirty] = useState(false);
   const [waterSaving, setWaterSaving] = useState(false);
@@ -221,6 +229,7 @@ export default function Reports() {
           setWaterStart(cur?.exists ? String(cur?.start ?? '') : '');
           setWaterEnd(cur?.exists ? String(cur?.end ?? '') : '');
           setWaterAdditions(cur?.exists && String(cur?.added ?? '').trim() !== '' ? [String(cur?.added ?? '')] : ['']);
+          setWaterEntryExists(Boolean(cur?.exists));
           setPrevWaterEntry(prev?.exists ? prev : null);
           setWaterDirty(false);
         }
@@ -230,6 +239,7 @@ export default function Reports() {
           setWaterStart('');
           setWaterEnd('');
           setWaterAdditions(['']);
+          setWaterEntryExists(false);
           setPrevWaterEntry(null);
           setWaterDirty(false);
           setWaterSyncError(e?.response?.data?.detail || e.message || 'Erreur sync eau.');
@@ -310,6 +320,16 @@ export default function Reports() {
     Number(health.days_warning || 0) > 0 ||
     Number(health.days_critical || 0) > 0;
 
+  const currentMonth = toMonthValue(new Date());
+  const selectedMonthIndex = monthIndexValue(month);
+  const currentMonthIndex = monthIndexValue(currentMonth);
+  const isPastMonth = selectedMonthIndex < currentMonthIndex;
+  const isCurrentMonth = selectedMonthIndex === currentMonthIndex;
+  const isFutureMonth = selectedMonthIndex > currentMonthIndex;
+  const canGoNextMonth = selectedMonthIndex < currentMonthIndex;
+  const reportLocked = isPastMonth && waterEntryExists;
+  const waterFormEditable = !reportLocked && !isFutureMonth;
+
   const additionsMeta = useMemo(() => {
     const raw = Array.isArray(waterAdditions) ? waterAdditions : [];
     const cleaned = raw.map((v) => String(v ?? '').trim());
@@ -372,6 +392,23 @@ export default function Reports() {
   const waterReliabilityView = waterReliabilityMeta[waterCalc.reliability] || waterReliabilityMeta.NONE;
   const waterCanExport = waterCalc.reliability === 'HIGH' || waterCalc.reliability === 'MEDIUM';
 
+  const canExportFinal =
+    Boolean(report) &&
+    isPastMonth &&
+    waterCanExport &&
+    !waterDirty &&
+    !loading &&
+    !waterSaving &&
+    !exporting;
+
+  const reportPeriodMessage = reportLocked
+    ? 'Rapport deja depose: les compteurs sont verrouilles. Consultation et export uniquement.'
+    : isCurrentMonth
+      ? 'Mois en cours: tu peux saisir les compteurs, mais le rapport final sera exportable apres la fin du mois.'
+      : isFutureMonth
+        ? 'Mois futur: la saisie et l export ne sont pas disponibles.'
+        : 'Mois termine: complete les compteurs, valide, puis exporte le rapport final.';
+
   let waterWarningText = 'Renseigne debut et fin pour calculer la consommation.';
   if (waterCalc.issue === 'missing_added_with_refill') {
     waterWarningText = 'Niveau fin superieur au debut: ajoute la quantite d eau ajoutee.';
@@ -383,11 +420,31 @@ export default function Reports() {
     waterWarningText = 'Valeurs eau incoherentes. Verifie debut, fin et ajouts.';
   }
 
+  const exportBlockReason = waterDirty
+    ? 'Valide d abord les compteurs du mois avant export.'
+    : !isPastMonth
+      ? 'Le rapport final ne peut etre exporte qu apres la fin du mois.'
+      : !waterCanExport
+        ? waterWarningText
+        : !report
+          ? 'Rapport indisponible pour ce mois.'
+          : '';
+
   const saveWaterInputs = useCallback(async () => {
     if (!farmId) return;
     if (mountedRef.current) {
       setWaterSyncError('');
       setWaterInfo('');
+    }
+
+    if (reportLocked) {
+      if (mountedRef.current) setWaterInfo('Rapport deja depose: les compteurs sont verrouilles.');
+      return;
+    }
+
+    if (isFutureMonth) {
+      if (mountedRef.current) setWaterSyncError('Impossible de saisir les compteurs pour un mois futur.');
+      return;
     }
 
     if (waterCalc.issue && waterCalc.issue !== 'empty') {
@@ -404,6 +461,7 @@ export default function Reports() {
     try {
       if (waterCalc.issue === 'empty') {
         await api.delete('/api/reports/monthly-water', { params: { month, farm_id: farmId } });
+        if (mountedRef.current) setWaterEntryExists(false);
       } else {
         await api.put(
           '/api/reports/monthly-water',
@@ -414,11 +472,12 @@ export default function Reports() {
           },
           { params: { month, farm_id: farmId } }
         );
+        if (mountedRef.current) setWaterEntryExists(true);
       }
 
       if (mountedRef.current) {
         setWaterDirty(false);
-        setWaterInfo('Compteur valide et enregistre pour ce mois.');
+        setWaterInfo(isPastMonth ? 'Compteur valide. Rapport final pret pour export.' : 'Compteur enregistre pour le mois en cours.');
       }
       await fetchReport();
     } catch (e) {
@@ -428,37 +487,42 @@ export default function Reports() {
     } finally {
       if (mountedRef.current) setWaterSaving(false);
     }
-  }, [farmId, month, waterCalc.issue, waterWarningText, waterStart, waterEnd, additionsMeta, waterAddedTotal, fetchReport, confirmDeleteMonthlyWater]);
+  }, [farmId, month, reportLocked, isFutureMonth, isPastMonth, waterCalc.issue, waterWarningText, waterStart, waterEnd, additionsMeta, waterAddedTotal, fetchReport, confirmDeleteMonthlyWater]);
 
   const handleWaterStartChange = useCallback((value) => {
+    if (!waterFormEditable) return;
     setWaterStart(value);
     setWaterDirty(true);
     setWaterInfo('');
     setWaterSyncError('');
-  }, []);
+  }, [waterFormEditable]);
 
   const handleWaterEndChange = useCallback((value) => {
+    if (!waterFormEditable) return;
     setWaterEnd(value);
     setWaterDirty(true);
     setWaterInfo('');
     setWaterSyncError('');
-  }, []);
+  }, [waterFormEditable]);
 
   const handleWaterAddedChange = useCallback((index, value) => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => prev.map((entry, i) => (i === index ? value : entry)));
     setWaterDirty(true);
     setWaterInfo('');
     setWaterSyncError('');
-  }, []);
+  }, [waterFormEditable]);
 
   const handleAddWaterAddition = useCallback(() => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => [...prev, '']);
     setWaterDirty(true);
     setWaterInfo('');
     setWaterSyncError('');
-  }, []);
+  }, [waterFormEditable]);
 
   const handleRemoveWaterAddition = useCallback((index) => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => {
       const next = prev.filter((_, i) => i !== index);
       return next.length > 0 ? next : [''];
@@ -466,7 +530,7 @@ export default function Reports() {
     setWaterDirty(true);
     setWaterInfo('');
     setWaterSyncError('');
-  }, []);
+  }, [waterFormEditable]);
 
   const summaryText = hasRealData
     ? `Sur ${monthLabel}, statut ${globalStatusLabel}. Score moyen ${health.avg_score ?? 0}/100. ${formatCount(alerts.unique_incidents ?? 0)} incidents uniques, dont ${formatCount(alerts.critical ?? 0)} critiques.`
@@ -553,15 +617,25 @@ export default function Reports() {
     irrigationEfficiencyScore !== null ||
     Boolean(irrigationNextAction);
   const hasMonthlyKeyPoints = positivePoints.length > 0 || watchPoints.length > 0;
-  const waterValidationStatus = waterDirty ? 'Compteur non valide' : 'Compteur valide';
-  const waterValidationColor = waterDirty ? COLORS.warn : COLORS.green;
+  const waterValidationStatus = reportLocked
+    ? 'Rapport depose - verrouille'
+    : waterDirty
+      ? 'Compteur non valide'
+      : waterEntryExists
+        ? 'Compteur valide'
+        : 'Compteur en attente';
+  const waterValidationColor = reportLocked ? COLORS.green : waterDirty ? COLORS.warn : waterEntryExists ? COLORS.green : COLORS.textMuted;
 
   // JURY-FUNC: Orchestre la logique metier pour: escape html.
   const escapeHtml = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   
   // JURY-FUNC: Orchestre la logique metier pour: handle export with auto generate.
   const handleExportWithAutoGenerate = async () => {
-    if (!report || exporting) return;
+    if (!canExportFinal) {
+      if (exportBlockReason) setError(exportBlockReason);
+      return;
+    }
+
     setExporting(true);
 
     try {
@@ -744,16 +818,28 @@ export default function Reports() {
             <Text className="text-smartGold text-[10px] font-black uppercase tracking-widest">Rapport mensuel</Text>
             <Text className="text-smartText text-lg font-black mt-1">{monthLabel}</Text>
           </View>
-          <TouchableOpacity onPress={() => setMonth(nextMonthValue(month))} className="bg-smartCard p-3 rounded-2xl border border-smartCardBorder">
+          <TouchableOpacity
+            onPress={() => {
+              if (canGoNextMonth) setMonth(nextMonthValue(month));
+            }}
+            disabled={!canGoNextMonth}
+            className="bg-smartCard p-3 rounded-2xl border border-smartCardBorder"
+            style={{ opacity: canGoNextMonth ? 1 : 0.45 }}
+          >
             <ChevronRight size={20} color={COLORS.textSub} />
           </TouchableOpacity>
         </View>
 
+        <View className="bg-smartCard border border-smartCardBorder p-4 rounded-2xl mb-5">
+          <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-wider mb-1">Regle rapport mensuel</Text>
+          <Text className="text-smartText text-xs leading-5">{reportPeriodMessage}</Text>
+        </View>
+
         <TouchableOpacity
           onPress={handleExportWithAutoGenerate}
-          disabled={loading || !report || exporting || waterDirty}
+          disabled={!canExportFinal}
           className="bg-smartGold py-4 rounded-[20px] items-center mb-8 flex-row justify-center"
-          style={{ opacity: loading || !report || exporting || waterDirty ? 0.5 : 1 }}
+          style={{ opacity: canExportFinal ? 1 : 0.5 }}
         >
           {exporting ? (
             <ActivityIndicator color="#050B07" />
@@ -761,11 +847,17 @@ export default function Reports() {
             <>
               <Download size={18} color="#050B07" className="mr-2" />
               <Text className="text-smartDark font-black text-sm uppercase tracking-widest">
-                Exporter le rapport
+                {isPastMonth ? 'Exporter le rapport' : 'Export final indisponible'}
               </Text>
             </>
           )}
         </TouchableOpacity>
+
+        {!canExportFinal && exportBlockReason ? (
+          <View className="bg-smartWarnDim border border-smartWarnBorder p-4 rounded-2xl mb-6">
+            <Text className="text-smartWarn text-xs font-bold">{exportBlockReason}</Text>
+          </View>
+        ) : null}
 
         <View className="flex-row items-center justify-between mb-6">
           <Text className="text-[11px] font-black uppercase tracking-wider" style={{ color: waterValidationColor }}>
@@ -788,27 +880,37 @@ export default function Reports() {
 
         <View className="mb-6">
           <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Eau mensuelle </Text>
-          <Text className="text-smartTextMuted text-[10px] mb-4 ml-1">Etapes: 1) Saisir les compteurs, 2) Valider compteur, 3) Generer/Exporter le rapport.</Text>
+          <Text className="text-smartTextMuted text-[10px] mb-4 ml-1">Etapes: 1) Saisir les compteurs, 2) Valider compteur, 3) Exporter seulement si le mois est termine.</Text>
           <Card className="p-4">
             <View className="flex-row gap-3 mb-3">
-              <WaterInput label="Debut (L)" value={waterStart} onChangeText={handleWaterStartChange} warn={waterInvalid && !String(waterStart).trim()} />
-              <WaterInput label="Fin (L)" value={waterEnd} onChangeText={handleWaterEndChange} warn={waterInvalid && !String(waterEnd).trim()} />
+              <WaterInput label="Debut (L)" value={waterStart} onChangeText={handleWaterStartChange} warn={waterInvalid && !String(waterStart).trim()} editable={waterFormEditable} />
+              <WaterInput label="Fin (L)" value={waterEnd} onChangeText={handleWaterEndChange} warn={waterInvalid && !String(waterEnd).trim()} editable={waterFormEditable} />
             </View>
             <View className="mb-3">
               <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-wider mb-2">Ajouts d'eau (L)</Text>
               {waterAdditions.map((added, index) => (
                 <View key={index} className="flex-row items-center gap-2 mb-2">
                   <View className="flex-1">
-                    <WaterInput value={added} onChangeText={(val) => handleWaterAddedChange(index, val)} warn={waterCalc.issue === 'invalid_added'} />
+                    <WaterInput value={added} onChangeText={(val) => handleWaterAddedChange(index, val)} warn={waterCalc.issue === 'invalid_added'} editable={waterFormEditable} />
                   </View>
                   {waterAdditions.length > 1 && (
-                    <TouchableOpacity onPress={() => handleRemoveWaterAddition(index)} className="p-2">
+                    <TouchableOpacity
+                      onPress={() => handleRemoveWaterAddition(index)}
+                      disabled={!waterFormEditable}
+                      className="p-2"
+                      style={{ opacity: waterFormEditable ? 1 : 0.35 }}
+                    >
                       <Text className="text-smartDanger font-bold text-lg">-</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               ))}
-              <TouchableOpacity onPress={handleAddWaterAddition} className="bg-smartGold/10 py-2 rounded-xl items-center mt-1 border border-smartGold/20">
+              <TouchableOpacity
+                onPress={handleAddWaterAddition}
+                disabled={!waterFormEditable}
+                className="bg-smartGold/10 py-2 rounded-xl items-center mt-1 border border-smartGold/20"
+                style={{ opacity: waterFormEditable ? 1 : 0.45 }}
+              >
                 <Text className="text-smartGold font-bold text-xs uppercase">+ Ajouter un remplissage</Text>
               </TouchableOpacity>
             </View>
@@ -817,14 +919,17 @@ export default function Reports() {
             </Text>
             <TouchableOpacity
               onPress={saveWaterInputs}
-              disabled={waterSaving || (!waterDirty && !waterSyncError)}
+              disabled={waterSaving || !waterFormEditable || (!waterDirty && !waterSyncError)}
               className="bg-smartGold py-3 rounded-2xl items-center mt-4"
-              style={{ opacity: waterSaving || (!waterDirty && !waterSyncError) ? 0.6 : 1 }}
+              style={{ opacity: waterSaving || !waterFormEditable || (!waterDirty && !waterSyncError) ? 0.6 : 1 }}
             >
               <Text className="text-smartDark font-black text-xs uppercase tracking-widest">
-                {waterSaving ? 'Validation...' : 'Valider compteur'}
+                {waterSaving ? 'Validation...' : reportLocked ? 'Rapport verrouille' : isFutureMonth ? 'Saisie indisponible' : 'Valider compteur'}
               </Text>
             </TouchableOpacity>
+            {reportLocked ? (
+              <Text className="text-smartGreen text-[10px] mt-3">Les donnees de ce rapport sont verrouillees.</Text>
+            ) : null}
             {!waterCanExport ? (
               <Text className="text-smartWarn text-[10px] mt-3">{waterWarningText}</Text>
             ) : null}

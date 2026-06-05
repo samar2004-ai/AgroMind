@@ -18,6 +18,23 @@ import { Droplets, Sun, Wind, Activity, LogOut } from 'lucide-react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 const { width } = Dimensions.get('window');
+const DASHBOARD_SENSOR_KEYS = [
+  'temperature',
+  'humiditeAir',
+  'humiditeSol',
+  'soilTemperature',
+  'soilEC',
+  'luminosite',
+  'qualiteAir',
+  'ppm',
+  'gaz',
+  'mq135Raw',
+];
+
+const hasSensorValue = (value) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed !== 0;
+};
 
 // JURY-FUNC: Orchestre la logique metier pour: leaf.
 const Leaf = ({ size, color }) => (
@@ -97,6 +114,16 @@ export default function Dashboard() {
   }, [selectedZoneId, zones]);
 
   const zoneData = activeZone?.capteurs ?? {};
+  const metricSource = activeZone ? zoneData : (current || {});
+  const hasSelectedLiveData = connected && DASHBOARD_SENSOR_KEYS.some((key) => hasSensorValue(metricSource?.[key]));
+  const readSelectedMetric = (...values) => {
+    if (!hasSelectedLiveData) return null;
+    for (const value of values) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return value;
+    }
+    return null;
+  };
   const onlineZones = (zones || []).filter((z) => String(z?.status || '').toLowerCase() !== 'offline');
   const aiScores = onlineZones
     .map((z) => Number(z?.healthScore))
@@ -128,16 +155,16 @@ export default function Dashboard() {
   };
 
   const metrics = {
-    temperature: connected ? (zoneData.temperature ?? current?.temperature ?? null) : null,
-    humiditeAir: connected ? (zoneData.humiditeAir ?? current?.humiditeAir ?? null) : null,
-    humiditeSol: connected ? (zoneData.humiditeSol ?? current?.humiditeSol ?? null) : null,
-    soilTemperature: connected ? (zoneData.soilTemperature ?? current?.soilTemperature ?? null) : null,
-    soilEC: connected ? (zoneData.soilEC ?? current?.soilEC ?? null) : null,
-    luminosite: connected ? (zoneData.luminosite ?? current?.luminosite ?? null) : null,
-    ppm: connected ? (zoneData.ppm ?? current?.ppm ?? null) : null,
-    gaz: connected ? (zoneData.gaz ?? current?.gaz ?? null) : null,
-    mq135Raw: connected ? (zoneData.mq135Raw ?? current?.mq135Raw ?? null) : null,
-    airQuality: connected ? (zoneData.qualiteAir ?? zoneData.ppm ?? current?.qualiteAir ?? current?.ppm ?? current?.airQuality ?? null) : null,
+    temperature: readSelectedMetric(metricSource.temperature),
+    humiditeAir: readSelectedMetric(metricSource.humiditeAir),
+    humiditeSol: readSelectedMetric(metricSource.humiditeSol),
+    soilTemperature: readSelectedMetric(metricSource.soilTemperature),
+    soilEC: readSelectedMetric(metricSource.soilEC),
+    luminosite: readSelectedMetric(metricSource.luminosite),
+    ppm: readSelectedMetric(metricSource.ppm),
+    gaz: readSelectedMetric(metricSource.gaz),
+    mq135Raw: readSelectedMetric(metricSource.mq135Raw),
+    airQuality: readSelectedMetric(metricSource.qualiteAir, metricSource.ppm, metricSource.airQuality),
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: weather code to text.
@@ -215,9 +242,9 @@ export default function Dashboard() {
     return `${(n / 1000).toFixed(1)}k`;
   };
 
-  const activeHistory = history.filter((h) =>
-    activeZone ? String(h.zoneId) === String(activeZone.id) : false
-  );
+  const activeHistory = hasSelectedLiveData
+    ? history.filter((h) => (activeZone ? String(h.zoneId) === String(activeZone.id) : false))
+    : [];
   const hasAirQualityData =
     [metrics.airQuality, metrics.ppm, metrics.gaz, metrics.mq135Raw].some((value) => Number.isFinite(Number(value)) && Number(value) > 0) ||
     activeHistory.some((h) => (
@@ -410,6 +437,13 @@ export default function Dashboard() {
           <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-4 ml-1">
             {`Capteurs et analyses${activeZone?.name ? ` - ${String(activeZone.name).toUpperCase()}` : ''}`}
           </Text>
+          {activeZone && !hasSelectedLiveData && (
+            <View className="mb-4 px-3 py-2 rounded-xl border border-smartText/10 bg-smartText/5">
+              <Text className="text-smartTextMuted text-[10px] font-semibold">
+                Aucune donnee live pour cette zone.
+              </Text>
+            </View>
+          )}
           <View className="flex-row flex-wrap justify-between">
             {summaryCards.map((card, i) => (
               <Card key={i} className="w-[48%] mb-4 p-0">
@@ -428,24 +462,30 @@ export default function Dashboard() {
                   </View>
                 </View>
                 <View className="h-24 pt-2">
-                  <LineChart
-                    data={card.chartData.length > 0 ? card.chartData : [{ value: 0 }]}
-                    width={width * 0.4}
-                    height={80}
-                    color={card.color}
-                    thickness={2}
-                    hideDataPoints
-                    hideAxesAndRules
-                    hideYAxisText
-                    xAxisThickness={0}
-                    yAxisThickness={0}
-                    areaChart
-                    startFillColor={card.color}
-                    startOpacity={0.15}
-                    endFillColor={card.color}
-                    endOpacity={0.01}
-                    curved
-                  />
+                  {card.chartData.length > 0 ? (
+                    <LineChart
+                      data={card.chartData}
+                      width={width * 0.4}
+                      height={80}
+                      color={card.color}
+                      thickness={2}
+                      hideDataPoints
+                      hideAxesAndRules
+                      hideYAxisText
+                      xAxisThickness={0}
+                      yAxisThickness={0}
+                      areaChart
+                      startFillColor={card.color}
+                      startOpacity={0.15}
+                      endFillColor={card.color}
+                      endOpacity={0.01}
+                      curved
+                    />
+                  ) : (
+                    <View className="h-20 items-center justify-center">
+                      <Text className="text-smartTextMuted text-[10px] font-semibold">Aucune donnee</Text>
+                    </View>
+                  )}
                 </View>
               </Card>
             ))}

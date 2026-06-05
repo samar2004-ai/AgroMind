@@ -1,9 +1,4 @@
-﻿"""JURY-OVERVIEW
-File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/routers/requests.py
-Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
-"""
-
-from datetime import datetime
+﻿from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
@@ -47,7 +42,7 @@ ALLOWED_TRANSITIONS = {
 }
 
 
-# JURY-FUNC: Orchestre la logique metier pour: as request payload.
+# Orchestre la logique metier pour: as request payload.
 def _as_request_payload(db: Session, req: models.ServiceRequest) -> dict:
     payload_json = dict(req.payload_json or {})
 
@@ -86,7 +81,7 @@ def _as_request_payload(db: Session, req: models.ServiceRequest) -> dict:
     }
 
 
-# JURY-FUNC: Orchestre la logique metier pour: log action.
+# Orchestre la logique metier pour: log action.
 def _log_action(
     db: Session,
     *,
@@ -113,13 +108,13 @@ def _log_action(
     db.add(log)
 
 
-# JURY-FUNC: Valide les preconditions/regles pour: ensure admin.
+#  Valide les preconditions/regles pour: ensure admin.
 def _ensure_admin(user: models.User):
     if (user.role or "").lower() != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces administrateur requis.")
 
 
-# JURY-FUNC: Valide les preconditions/regles pour: ensure admin password.
+#Valide les preconditions/regles pour: ensure admin password.
 def _ensure_admin_password(raw_password: str | None, current_user: models.User):
     admin_password = str(raw_password or "").strip()
     if not admin_password:
@@ -128,7 +123,7 @@ def _ensure_admin_password(raw_password: str | None, current_user: models.User):
         raise HTTPException(status_code=403, detail="Mot de passe admin invalide.")
 
 
-# JURY-FUNC: Valide les preconditions/regles pour: validate admin action note.
+# Valide les preconditions/regles pour: validate admin action note.
 def _validate_admin_action_note(next_status: str, raw_note: str | None) -> str:
     note = str(raw_note or "").strip()
     if next_status == "rejected":
@@ -155,7 +150,7 @@ def _ensure_farmer(user: models.User):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acces agriculteur requis.")
 
 
-# JURY-FUNC: Orchestre la logique metier pour: find request or 404.
+# Orchestre la logique metier pour: find request or 404.
 def _find_request_or_404(db: Session, request_id: int) -> models.ServiceRequest:
     req = db.query(models.ServiceRequest).filter(models.ServiceRequest.id == request_id).first()
     if not req:
@@ -163,7 +158,7 @@ def _find_request_or_404(db: Session, request_id: int) -> models.ServiceRequest:
     return req
 
 
-# JURY-FUNC: Valide les preconditions/regles pour: ensure farmer owns target.
+#Valide les preconditions/regles pour: ensure farmer owns target.
 def _ensure_farmer_owns_target(
     db: Session, farmer: models.User, farm_id: int | None, zone_id: int | None, node_id: int | None
 ):
@@ -192,7 +187,7 @@ def _ensure_farmer_owns_target(
             raise HTTPException(status_code=403, detail="Acces au noeud refuse.")
 
 
-# JURY-FUNC: Transforme/formate les donnees pour: serialize zone.
+#Transforme/formate les donnees pour: serialize zone.
 def _serialize_zone(zone: models.Zone) -> dict:
     return {
         "id": zone.id,
@@ -206,7 +201,7 @@ def _serialize_zone(zone: models.Zone) -> dict:
     }
 
 
-# JURY-FUNC: Orchestre la logique metier pour: prepare request data.
+# Orchestre la logique metier pour: prepare request data.
 def _prepare_request_data(
     db: Session,
     *,
@@ -380,7 +375,7 @@ def _parse_positive_float(value, field_name: str) -> float:
     return parsed
 
 
-# JURY-FUNC: Orchestre la logique metier pour: apply approved request effects.
+#Orchestre la logique metier pour: apply approved request effects.
 def _apply_approved_request_effects(
     db: Session,
     req: models.ServiceRequest,
@@ -565,7 +560,7 @@ def _apply_approved_request_effects(
     req.payload_json = payload_json
 
 
-# JURY-FUNC: Orchestre la logique metier pour: provision extension zone for installation.
+# Orchestre la logique metier pour: provision extension zone for installation.
 def _provision_extension_zone_for_installation(db: Session, req: models.ServiceRequest):
     if req.type != "extension_zone":
         return
@@ -618,7 +613,7 @@ def _provision_extension_zone_for_installation(db: Session, req: models.ServiceR
     req.payload_json = payload_json
 
 
-# JURY-FUNC: Orchestre la logique metier pour: cleanup provisioned extension zone for cancel or reject.
+# Orchestre la logique metier pour: cleanup provisioned extension zone for cancel or reject.
 def _cleanup_provisioned_extension_zone_for_cancel_or_reject(db: Session, req: models.ServiceRequest):
     if req.type != "extension_zone":
         return
@@ -659,7 +654,7 @@ def _cleanup_provisioned_extension_zone_for_cancel_or_reject(db: Session, req: m
     req.payload_json = payload_json
 
 
-# JURY-FUNC: Valide les preconditions/regles pour: ensure extension installation ready for complete.
+#Valide les preconditions/regles pour: ensure extension installation ready for complete.
 def _ensure_extension_installation_ready_for_complete(db: Session, req: models.ServiceRequest):
     if req.type != "extension_zone":
         return
@@ -711,7 +706,7 @@ def _ensure_extension_installation_ready_for_complete(db: Session, req: models.S
     req.payload_json = payload_json
 
 
-# JURY-FUNC: Orchestre la logique metier pour: find extension request for zone.
+#Orchestre la logique metier pour: find extension request for zone.
 def _find_extension_request_for_zone(
     db: Session,
     *,
@@ -739,7 +734,7 @@ def _find_extension_request_for_zone(
     return None
 
 
-# JURY-FUNC: Orchestre la logique metier pour: maybe auto mark extension installed on node create.
+#Orchestre la logique metier pour: maybe auto mark extension installed on node create.
 def maybe_auto_mark_extension_installed_on_node_create(
     db: Session,
     *,
@@ -777,7 +772,7 @@ def maybe_auto_mark_extension_installed_on_node_create(
     return req
 
 
-# JURY-FUNC: Orchestre la logique metier pour: maybe auto complete extension on first data.
+#Orchestre la logique metier pour: maybe auto complete extension on first data.
 def maybe_auto_complete_extension_on_first_data(
     db: Session,
     *,
@@ -910,7 +905,7 @@ def maybe_auto_complete_maintenance_on_data(
 
 
 @router.post("", response_model=schemas.ServiceRequestResponse)
-# JURY-FUNC: Cree une nouvelle ressource pour: create request.
+#Cree une nouvelle ressource pour: create request.
 def create_request(
     payload: schemas.ServiceRequestCreate,
     db: Session = Depends(database.get_db),
@@ -991,7 +986,7 @@ def get_my_requests(
 
 
 @admin_router.get("", response_model=list[schemas.ServiceRequestResponse])
-# JURY-FUNC: Recupere les donnees pour: list requests admin.
+# Recupere les donnees pour: list requests admin.
 def list_requests_admin(
     status_filter: str | None = Query(None, alias="status"),
     type_filter: str | None = Query(None, alias="type"),
@@ -1074,7 +1069,7 @@ def update_request_status_admin(
 
 
 @admin_router.post("/{request_id}/mark-installed", response_model=schemas.ServiceRequestResponse)
-# JURY-FUNC: Orchestre la logique metier pour: mark installed admin.
+# Orchestre la logique metier pour: mark installed admin.
 def mark_installed_admin(
     request_id: int,
     payload: schemas.ServiceRequestStatusUpdate,
@@ -1122,7 +1117,7 @@ def mark_installed_admin(
 
 
 @admin_router.post("/{request_id}/complete", response_model=schemas.ServiceRequestResponse)
-# JURY-FUNC: Orchestre la logique metier pour: complete request admin.
+# Orchestre la logique metier pour: complete request admin.
 def complete_request_admin(
     request_id: int,
     payload: schemas.ServiceRequestStatusUpdate,

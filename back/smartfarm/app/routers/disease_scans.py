@@ -58,6 +58,7 @@ CROP_ALIASES: dict[str, tuple[str, ...]] = {
     "apple": ("pommier", "pomme", "apple"),
     "pepper": ("poivron", "piment", "pepper"),
     "olive": ("olivier", "olive", "zitoun"),
+    "lettuce": ("laitue", "lettuce"),
 }
 
 

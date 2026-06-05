@@ -110,6 +110,26 @@ CROP_PROFILES = {
         "light":           {"min": 12000.0, "max": 45000.0},
         "ppm":             {"min": 300.0, "max": 600.0},
     },
+
+    "vigne": {
+        "temperature":     {"min": 15.0, "max": 32.0},
+        "humidity":        {"min": 40.0, "max": 70.0},
+        "soilHumidity":    {"min": 35.0, "max": 65.0},
+        "soilTemperature": {"min": 12.0, "max": 25.0},
+        "soilEC":          {"min": 0.8,  "max": 2.5},
+        "light":           {"min": 30000.0, "max": 90000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
+
+    "pommier": {
+        "temperature":     {"min": 12.0, "max": 28.0},
+        "humidity":        {"min": 45.0, "max": 75.0},
+        "soilHumidity":    {"min": 45.0, "max": 70.0},
+        "soilTemperature": {"min": 10.0, "max": 24.0},
+        "soilEC":          {"min": 0.5,  "max": 2.0},
+        "light":           {"min": 25000.0, "max": 80000.0},
+        "ppm":             {"min": 300.0, "max": 700.0},
+    },
 }
 
 
@@ -142,6 +162,11 @@ CULTURE_ALIASES = {
     "laitue":         "laitue",
     "chili":          "piment",
     "piment":         "piment",
+    "grape":          "vigne",
+    "raisin":         "vigne",
+    "vigne":          "vigne",
+    "apple":          "pommier",
+    "pommier":        "pommier",
     "wheat":          "ble",
     "corn":           "mais",
 }
@@ -458,6 +483,16 @@ _DISEASE_CROP_OVERRIDES = {
     "olivier": {
         "stress_hydrique_sol_max":   20.0,
         "brulure_temp_min":          36.0,
+    },
+    "vigne": {
+        "mildiou_hum_air_min":       70.0,
+        "mildiou_temp_max":          26.0,
+        "stress_hydrique_sol_max":   30.0,
+    },
+    "pommier": {
+        "mildiou_hum_air_min":       72.0,
+        "mildiou_temp_max":          25.0,
+        "stress_hydrique_sol_max":   35.0,
     },
     "ble": {
         "stress_hydrique_sol_max":   32.0,

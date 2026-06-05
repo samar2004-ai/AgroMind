@@ -136,10 +136,20 @@ def get_latest_all_nodes(
         if not node_ids:
             return []
 
-        node_zone_by_id = {
-            node_id: zone_id
-            for node_id, zone_id in (
-                db.query(models.Node.node_id, models.Node.zone_id)
+        node_meta_by_id = {
+            node_id: {
+                "zone_id": zone_id,
+                "farm_id": farm_id,
+                "zone_name": zone_name,
+            }
+            for node_id, zone_id, farm_id, zone_name in (
+                db.query(
+                    models.Node.node_id,
+                    models.Node.zone_id,
+                    models.Zone.farm_id,
+                    models.Zone.name,
+                )
+                .join(models.Zone, models.Node.zone_id == models.Zone.id)
                 .filter(models.Node.node_id.in_(node_ids))
                 .all()
             )
@@ -185,7 +195,8 @@ def get_latest_all_nodes(
         for node_id in node_ids:
             latest = latest_by_node.get(node_id)
             if latest:
-                current_node_zone_id = node_zone_by_id.get(node_id)
+                node_meta = node_meta_by_id.get(node_id, {})
+                current_node_zone_id = node_meta.get("zone_id")
                 if current_node_zone_id is not None and latest.zone_id != current_node_zone_id:
                     continue
                 if latest.timestamp and latest.timestamp < stale_cutoff:
@@ -202,7 +213,9 @@ def get_latest_all_nodes(
                         "gasPPM": getattr(latest, "air_gas_ppm", None),
                         "mq135Raw": getattr(latest, "mq135_raw", None),
                         "node_id": node_id,
+                        "farm_id": node_meta.get("farm_id"),
                         "zone_id": latest.zone_id,
+                        "zone_name": node_meta.get("zone_name"),
                         "timestamp": _utc_iso(latest.timestamp),
                     }
                 )

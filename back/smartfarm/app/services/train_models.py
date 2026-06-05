@@ -90,7 +90,7 @@ SCENARIOS = {
 # Nombre de tentatives max par ligne pour atteindre le label cible
 MAX_TRIES = 20
 
-CULTURES = ["tomate", "ble", "mais", "olivier", "piment", "poivron", "pomme_de_terre", "laitue"]
+CULTURES = ["tomate", "ble", "mais", "olivier", "piment", "poivron", "pomme_de_terre", "laitue", "vigne", "pommier"]
 SOILS    = ["argileux", "limoneux", "sableux"]
 
 TARGET_PER_CLASS = 1000   # lignes voulues par classe finale

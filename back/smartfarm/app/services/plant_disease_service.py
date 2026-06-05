@@ -65,10 +65,9 @@ class PlantDiseaseService:
 
     @staticmethod
     def _configure_tensorflow_runtime() -> None:
-        # Reduce TensorFlow startup noise in production logs.
-        os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
-        # Keep oneDNN enabled by default for performance; can be overridden in env if needed.
-        os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "1")
+        # Reduce TensorFlow startup noise; env values can still override these defaults.
+        os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+        os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
     @classmethod
     # JURY-FUNC: Recupere les donnees pour: load once.

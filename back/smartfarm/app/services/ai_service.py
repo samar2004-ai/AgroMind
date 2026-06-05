@@ -1,5 +1,4 @@
-﻿"""JURY-OVERVIEW
-File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/services/ai_service.py
+﻿"""
 Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
 """
 
@@ -65,12 +64,12 @@ SOIL_PROFILE_DEFAULTS = {
 SOIL_PROFILE_FALLBACK = {"N": 50.0, "P": 50.0, "K": 50.0, "ph": 6.5}
 
 
-# JURY-FUNC: Orchestre la logique metier pour: clamp float.
+#Orchestre la logique metier pour: clamp float.
 def _clamp_float(value: float, lower: float, upper: float) -> float:
     return max(lower, min(float(value), upper))
 
 
-# JURY-FUNC: Orchestre la logique metier pour: infer crop features.
+#Orchestre la logique metier pour: infer crop features.
 def build_crop_features(
     *,
     data_dict: dict,
@@ -129,12 +128,12 @@ def build_crop_features(
     return crop_features, ("derived_from_soil_type+ec+weather")
 
 
-# JURY-FUNC: Orchestre la logique metier pour: is alertable rule.
+#Orchestre la logique metier pour: is alertable rule.
 def _is_alertable_rule(violation: dict) -> bool:
     return (violation.get("criticality") or "").lower() in ALERTABLE_CRITICALITIES
 
 
-# JURY-FUNC: Orchestre la logique metier pour: alert identity.
+#Orchestre la logique metier pour: alert identity.
 def _alert_identity(parameter: str | None, issue: str | None) -> tuple[str, str]:
     """
     Normalize alert identity so the same unresolved problem is not re-created.
@@ -147,7 +146,7 @@ def _alert_identity(parameter: str | None, issue: str | None) -> tuple[str, str]
     return parameter_norm, issue_norm
 
 
-# JURY-FUNC: Orchestre la logique metier pour: in cooldown.
+# Orchestre la logique metier pour: in cooldown.
 def _in_cooldown(db, measurement: Measurement, key: tuple[str, str]) -> bool:
     parameter, issue = key
     parameter_norm = (parameter or "").strip().lower()
@@ -172,7 +171,7 @@ def _in_cooldown(db, measurement: Measurement, key: tuple[str, str]) -> bool:
     return datetime.utcnow() - latest_same_alert.created_at < timedelta(minutes=ALERT_COOLDOWN_MINUTES)
 
 
-# JURY-FUNC: Orchestre la logique metier pour: compute resource optimization.
+#Orchestre la logique metier pour: compute resource optimization.
 def compute_resource_optimization(
     data_dict: dict,
     weather_context: dict | None,
@@ -225,7 +224,7 @@ def compute_resource_optimization(
     }
 
 
-# JURY-FUNC: Transforme/formate les donnees pour: format resources for advice.
+#Transforme/formate les donnees pour: format resources for advice.
 def _format_resources_for_advice(resources: dict) -> str:
     """
     Machine-readable markers for monthly reports.
@@ -242,7 +241,7 @@ def _format_resources_for_advice(resources: dict) -> str:
     )
 
 
-# JURY-FUNC: Controle le cycle d execution pour: run ai analysis.
+#Controle le cycle d execution pour: run ai analysis.
 def run_ai_analysis(measurement_id: int):
     db = SessionLocal()
     try:

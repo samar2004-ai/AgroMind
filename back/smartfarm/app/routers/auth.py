@@ -38,7 +38,7 @@ REGISTRATION_MODE_OPEN = "open"
 REGISTRATION_MODE_RESTRICTED = "restricted"
 ALLOWED_REGISTRATION_MODES = {REGISTRATION_MODE_OPEN, REGISTRATION_MODE_RESTRICTED}
 CULTURES_KEY = "global_cultures"
-DEFAULT_CULTURES = ["tomate", "pomme_de_terre", "poivron", "olivier", "laitue", "piment"]
+DEFAULT_CULTURES = ["tomate", "pomme_de_terre", "poivron", "olivier", "laitue", "piment", "vigne", "pommier"]
 PASSWORD_RESET_CODE_MINUTES = 10
 PASSWORD_RESET_MAX_ATTEMPTS = 5
 SIGNUP_EMAIL_CODE_MINUTES = 10
@@ -116,7 +116,9 @@ def _get_global_cultures(db: Session) -> list[str]:
     if not raw:
         return list(DEFAULT_CULTURES)
     parsed = _normalize_cultures(raw.split(","))
-    return parsed or list(DEFAULT_CULTURES)
+    if not parsed:
+        return list(DEFAULT_CULTURES)
+    return _normalize_cultures([*parsed, *DEFAULT_CULTURES])
 
 
 # JURY: Garde d'acces: bloque l'operation si l'utilisateur courant n'est pas admin.

@@ -21,7 +21,7 @@ TOTAL_BY_SCENARIO = {
     "mildiou": 600,
 }
 
-CULTURES = ["tomate", "ble", "mais", "olivier", "piment", "poivron", "pomme_de_terre", "laitue"]
+CULTURES = ["tomate", "ble", "mais", "olivier", "piment", "poivron", "pomme_de_terre", "laitue", "vigne", "pommier"]
 SOILS = ["argileux", "limoneux", "sableux"]
 
 

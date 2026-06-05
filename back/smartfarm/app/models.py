@@ -1,6 +1,4 @@
-﻿"""JURY-OVERVIEW
-File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/models.py
-Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
+﻿"""Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
 """
 
 from sqlalchemy import Column, Integer, String, Float, DateTime, Enum, Boolean, ForeignKey, Text, JSON, UniqueConstraint
@@ -360,6 +358,3 @@ class AuditLog(Base):
     before_json = Column(JSON, nullable=True)
     after_json = Column(JSON, nullable=True)
     note = Column(Text, nullable=True)
-
-
-

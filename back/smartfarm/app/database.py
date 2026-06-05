@@ -1,9 +1,4 @@
-﻿"""JURY-OVERVIEW
-File: C:/Users/samar/OneDrive/Desktop/AgroMind/back/smartfarm/app/database.py
-Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux metier.
-"""
-
-from sqlalchemy import create_engine
+﻿from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings

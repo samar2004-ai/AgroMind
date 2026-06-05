@@ -12,6 +12,7 @@ import api from '../api/api';
 const STALE_WINDOW_MS = 5 * 60 * 1000;
 const AI_REFRESH_MS = 15000;
 const HISTORY_REFRESH_MS = 12000;
+const LIVE_REFRESH_MS = 8000;
 const SENSOR_KEYS = [
   'temperature',
   'humiditeAir',
@@ -638,7 +639,7 @@ export function useLiveData() {
 
   useEffect(() => {
     fetchLatest();
-    const interval = setInterval(fetchLatest, 3000);
+    const interval = setInterval(fetchLatest, LIVE_REFRESH_MS);
     return () => clearInterval(interval);
   }, [fetchLatest]);
 

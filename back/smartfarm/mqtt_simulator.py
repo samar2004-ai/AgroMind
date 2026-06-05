@@ -113,6 +113,7 @@ class MQTTSimulator:
         username: str | None = None,
         password: str | None = None,
         use_tls: bool = False,
+        farm_id: int = 1,
     ):
         self.broker_host = broker_host
         self.broker_port = broker_port
@@ -124,6 +125,7 @@ class MQTTSimulator:
         self.username = username
         self.password = password
         self.use_tls = use_tls
+        self.farm_id = farm_id
 
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
         if self.username and self.password:
@@ -181,6 +183,8 @@ class MQTTSimulator:
         payload = {
             "device": {
                 "id": node_id,
+                "farm_id": self.farm_id,
+                "zone_id": zone_id,
                 "location": f"zone_{zone_id}",
             },
             "soil": {
@@ -202,7 +206,7 @@ class MQTTSimulator:
         return payload
 
     def publish_data(self, zone_id: int, node_id: str, data: dict) -> bool:
-        topic = f"smartfarm/{zone_id}/sensors"
+        topic = f"smartfarm/{node_id}/sensors"
         try:
             result = self.client.publish(topic, json.dumps(data), qos=1)
             ok = result.rc == mqtt.MQTT_ERR_SUCCESS
@@ -260,6 +264,7 @@ def main():
     parser.add_argument("--username", default=None, help="MQTT username")
     parser.add_argument("--password", default=None, help="MQTT password")
     parser.add_argument("--tls", action="store_true", help="Use MQTT over TLS")
+    parser.add_argument("--farm-id", type=int, default=1, help="Farm ID included in MQTT payload")
     parser.add_argument("--zones", type=int, default=2, help="Number of zones")
     parser.add_argument("--nodes", type=int, default=2, help="Number of nodes per zone")
     parser.add_argument(
@@ -297,6 +302,7 @@ def main():
         username=args.username,
         password=args.password,
         use_tls=args.tls,
+        farm_id=args.farm_id,
     )
 
     if simulator.connect():

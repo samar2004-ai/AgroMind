@@ -24,9 +24,9 @@ const bool MQTT_USE_TLS = true;
 const char* mqtt_user = "agromind-device";
 const char* mqtt_password = "Azerty456&";
 
-const int FARM_ID = 1;
-const int ZONE_ID = 1; // Zone existante dans la base Render
-const char* ZONE_LOCATION = "zone_1";
+const int FARM_ID = 4;
+const int ZONE_ID = 6; // OnesPeace - Zone A dans la base Render
+const char* ZONE_LOCATION = "zone_6";
 
 
 #define DE_PIN 18
@@ -59,7 +59,7 @@ Client& mqttNetworkClient() {
 
 // VARIABLES GLOBALES
 
-const char* DEVICE_ID = "ESP32-F1-Z1";
+const char* DEVICE_ID = "ESP32-F4-Z6";
 String clientID = DEVICE_ID; // Device ID unique (stable)
 String baseTopic = "smartfarm/" + String(DEVICE_ID); // smartfarm/{clientID}
 

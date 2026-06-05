@@ -179,6 +179,9 @@ class MQTTSimulator:
 
     def generate_data(self, zone_id: int, node_id: str) -> dict:
         profile = SCENARIOS[self.scenario]
+        co2_ppm = sample(profile["co2"])
+        gas_ppm = round(max(400.0, min(6000.0, co2_ppm * 3.0 + random.uniform(-120.0, 120.0))), 2)
+        mq135_raw = round(max(0.0, (gas_ppm - 400.0) / 3.0), 2)
 
         payload = {
             "device": {
@@ -195,7 +198,10 @@ class MQTTSimulator:
             "air": {
                 "temperature": sample(profile["air_temp"]),
                 "humidity": sample(profile["air_hum"]),
-                "co2_ppm": sample(profile["co2"]),
+                "co2_ppm": co2_ppm,
+                "gas_ppm": gas_ppm,
+                "mq135_ppm": gas_ppm,
+                "mq135_raw": mq135_raw,
             },
             "light": {
                 "lux": sample(profile["light"]),
@@ -212,13 +218,14 @@ class MQTTSimulator:
             ok = result.rc == mqtt.MQTT_ERR_SUCCESS
             if ok:
                 logger.info(
-                    "Published [%s] zone=%s node=%s temp=%.1fC soilHum=%.1f%% co2=%.0fppm",
+                    "Published [%s] zone=%s node=%s temp=%.1fC soilHum=%.1f%% co2=%.0fppm gas=%.0fppm",
                     self.scenario,
                     zone_id,
                     node_id,
                     data["air"]["temperature"],
                     data["soil"]["humidity"],
                     data["air"]["co2_ppm"],
+                    data["air"]["gas_ppm"],
                 )
             return ok
         except Exception as exc:

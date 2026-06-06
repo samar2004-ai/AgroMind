@@ -1117,7 +1117,7 @@ function FarmerRequestsScreen() {
       if (current.extensionZoneName === nextAutoZoneName) return current;
       return { ...current, extensionZoneName: nextAutoZoneName };
     });
-  }, [nextAutoZoneName]);
+  }, [form.type, nextAutoZoneName]);
 
   const selectedMaintenanceZone = useMemo(
     () => zones.find((zone) => String(zone.id) === String(form.selectedMaintenanceZoneId)) || null,
@@ -1216,7 +1216,8 @@ function FarmerRequestsScreen() {
 
       if (type === 'extension_zone') {
         const requestedSurface = toHectares(form.extensionSurface);
-        if (!String(form.extensionZoneName || '').trim()) throw new Error('Nom de la nouvelle zone obligatoire.');
+        const requestedZoneName = String(nextAutoZoneName || '').trim();
+        if (!requestedZoneName) throw new Error('Nom de la nouvelle zone obligatoire.');
         if (!String(form.extensionCultureType || '').trim()) throw new Error('Type de culture obligatoire.');
         if (!String(form.extensionSoilType || '').trim()) throw new Error('Type de sol obligatoire.');
         if (!requestedSurface) throw new Error('Surface demandee invalide.');
@@ -1225,10 +1226,10 @@ function FarmerRequestsScreen() {
           farm_id: farmId,
           zone_id: null,
           node_id: null,
-          title: `Demande ajout zone - ${String(form.extensionZoneName || '').trim()}`,
+          title: `Demande ajout zone - ${requestedZoneName}`,
           description,
           payload_json: {
-            requested_zone_name: String(form.extensionZoneName || '').trim(),
+            requested_zone_name: requestedZoneName,
             culture_type: String(form.extensionCultureType || '').trim(),
             requested_surface: requestedSurface,
             soil_type: String(form.extensionSoilType || '').trim(),
@@ -1299,6 +1300,7 @@ function FarmerRequestsScreen() {
     selectedModificationZone?.name,
     selectedReductionZone?.name,
     selectedReductionZone?.surface,
+    nextAutoZoneName,
     user?.farm?.id,
     user?.farmId,
   ]);
@@ -1371,7 +1373,14 @@ function FarmerRequestsScreen() {
                 label={item.label}
                 color={form.type === item.value ? COLORS.gold : COLORS.textMuted}
                 active={form.type === item.value}
-                onPress={() => setForm((current) => ({ ...current, type: item.value }))}
+                onPress={() =>
+                  setForm((current) => ({
+                    ...current,
+                    type: item.value,
+                    description: item.value === 'maintenance_node' ? '' : current.description,
+                    extensionZoneName: item.value === 'extension_zone' ? nextAutoZoneName : current.extensionZoneName,
+                  }))
+                }
               />
             ))}
           </View>
@@ -1395,12 +1404,12 @@ function FarmerRequestsScreen() {
 
           {form.type === 'extension_zone' ? (
             <>
-              <AdminInput
-                label="Nom nouvelle zone (auto)"
-                value={form.extensionZoneName}
-                onChangeText={() => {}}
-                placeholder={nextAutoZoneName}
-              />
+              <View className="mb-3">
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Nouvelle zone</Text>
+                <View className="bg-smartCard/50 border border-smartCardBorder px-4 py-3 rounded-2xl">
+                  <Text className="text-smartGold text-base font-black">{nextAutoZoneName}</Text>
+                </View>
+              </View>
               <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Culture</Text>
               <View className="flex-row flex-wrap gap-2 mb-3">
                 {CROPS_LIST.map((crop) => (

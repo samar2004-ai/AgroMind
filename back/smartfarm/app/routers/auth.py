@@ -8,7 +8,7 @@ import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app import database, models, schemas
@@ -331,6 +331,137 @@ def _provision_user_farm_and_zones(
     return user, farm
 
 
+def _registration_for_user_identity(db: Session, user: models.User) -> Optional[models.RegistrationRequest]:
+    if user.id:
+        by_linked_user = (
+            db.query(models.RegistrationRequest)
+            .filter(models.RegistrationRequest.created_user_id == user.id)
+            .order_by(models.RegistrationRequest.created_at.desc())
+            .first()
+        )
+        if by_linked_user:
+            return by_linked_user
+
+    email = _normalize_email(user.email or "")
+    if email:
+        by_email = (
+            db.query(models.RegistrationRequest)
+            .filter(models.RegistrationRequest.email == email)
+            .order_by(models.RegistrationRequest.created_at.desc())
+            .first()
+        )
+        if by_email:
+            return by_email
+
+    phone = _normalize_phone(user.phone)
+    if phone:
+        return (
+            db.query(models.RegistrationRequest)
+            .filter(models.RegistrationRequest.phone == phone)
+            .order_by(models.RegistrationRequest.created_at.desc())
+            .first()
+        )
+    return None
+
+
+def _zones_payload_from_farm(db: Session, farm: Optional[models.Farm]) -> list[dict]:
+    if not farm:
+        return []
+
+    zones = (
+        db.query(models.Zone)
+        .filter(models.Zone.farm_id == farm.id)
+        .order_by(models.Zone.id.asc())
+        .all()
+    )
+    return [
+        {
+            "name": StringOrEmpty(zone.name).strip() or f"Zone {index + 1}",
+            "culture": _normalize_culture_value(StringOrEmpty(zone.culture_type).strip()) or "culture",
+            "surface": float(zone.surface) if zone.surface is not None else None,
+        }
+        for index, zone in enumerate(zones)
+    ]
+
+
+def _sync_active_registration_requests_from_users(db: Session) -> None:
+    active_farmers = (
+        db.query(models.User)
+        .filter(
+            func.lower(models.User.role) == "farmer",
+            func.lower(models.User.account_status) == "active",
+        )
+        .order_by(models.User.id.asc())
+        .all()
+    )
+    if not active_farmers:
+        return
+
+    changed = False
+    now = datetime.datetime.utcnow()
+
+    for user in active_farmers:
+        email = _normalize_email(user.email or "")
+        if not email:
+            continue
+
+        farm = (
+            db.query(models.Farm)
+            .filter(models.Farm.user_id == user.id)
+            .order_by(models.Farm.created_at.asc(), models.Farm.id.asc())
+            .first()
+        )
+        zones_payload = _zones_payload_from_farm(db, farm)
+        installation_completed_at = user.installation_completed_at or user.approved_at or (farm.created_at if farm else now)
+        approved_at = user.approved_at or installation_completed_at
+        registration = _registration_for_user_identity(db, user)
+
+        if registration:
+            registration.created_user_id = registration.created_user_id or user.id
+            registration.status = "active"
+            registration.first_name = StringOrEmpty(user.first_name).strip() or registration.first_name
+            registration.last_name = StringOrEmpty(user.last_name).strip() or registration.last_name
+            registration.phone = _normalize_phone(user.phone)
+            registration.approved_at = registration.approved_at or approved_at
+            registration.installation_completed_at = registration.installation_completed_at or installation_completed_at
+            registration.reviewed_at = registration.reviewed_at or registration.approved_at
+            changed = True
+            continue
+
+        crop_types = _normalize_cultures([StringOrEmpty(zone.get("culture")).strip() for zone in zones_payload])
+        created_at = farm.created_at if farm and farm.created_at else installation_completed_at
+        db.add(
+            models.RegistrationRequest(
+                status="active",
+                first_name=StringOrEmpty(user.first_name).strip() or email.split("@")[0],
+                last_name=StringOrEmpty(user.last_name).strip(),
+                email=email,
+                phone=_normalize_phone(user.phone),
+                password_hash=user.hashed_password or "",
+                farm_name=farm.farm_name if farm else None,
+                location=farm.location if farm else None,
+                gps_lat=farm.gps_lat if farm else None,
+                gps_lng=farm.gps_lng if farm else None,
+                location_source=(farm.location_source if farm else None) or "legacy_user",
+                soil_type=farm.soil_type if farm else None,
+                total_surface=farm.total_surface if farm else None,
+                crop_types_json=crop_types,
+                zones_json=zones_payload,
+                admin_note="Inscription synchronisee automatiquement depuis un compte farmer actif.",
+                created_user_id=user.id,
+                reviewed_at=approved_at,
+                approved_at=approved_at,
+                installation_completed_at=installation_completed_at,
+                created_at=created_at,
+                updated_at=now,
+            )
+        )
+        changed = True
+
+    if changed:
+        db.commit()
+
+
 @router.get("/check-phone/{phone}")
 # JURY: Endpoint de pre-validation: indique si un numero est deja reserve/utilise.
 def check_phone(phone: str, db: Session = Depends(database.get_db)):
@@ -483,6 +614,7 @@ def list_registration_requests(
     current_user: models.User = Depends(get_current_user),
 ):
     _require_admin(current_user)
+    _sync_active_registration_requests_from_users(db)
     query = db.query(models.RegistrationRequest)
 
     if status_filter:

@@ -61,6 +61,20 @@ Thumbs.db
 back/smartfarm/ai/.keras_cache/
 back/smartfarm/ai/models/agromind_scan_smoke*
 
+# Local presentation/render artifacts
+architecture_ia_*preview.png
+architecture_ia_*extracted.jpg
+context_slide_page5.png
+pdf_check_page1.png
+pdf_page1*.png
+pdf_render_page*.png
+plan_prssenation.md
+speech_agromind*.md
+docs/AgroMind_PFE_Presentation*.pptx
+docs/create_agromind_pfe_presentation.ps1
+docs/logos/
+extracted_page13_images/
+
 # Heavy local image datasets
 back/smartfarm/ai/datasets/raw/
 back/smartfarm/ai/datasets/processed/

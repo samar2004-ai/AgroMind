@@ -68,6 +68,9 @@ class PlantDiseaseService:
         # Reduce TensorFlow startup noise; env values can still override these defaults.
         os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
         os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
+        os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "1")
+        os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
 
     @classmethod
     # JURY-FUNC: Recupere les donnees pour: load once.
@@ -99,6 +102,11 @@ class PlantDiseaseService:
                     pass
                 try:
                     tf.get_logger().setLevel("ERROR")
+                except Exception:
+                    pass
+                try:
+                    tf.config.threading.set_intra_op_parallelism_threads(1)
+                    tf.config.threading.set_inter_op_parallelism_threads(1)
                 except Exception:
                     pass
             except Exception as exc:  # pragma: no cover

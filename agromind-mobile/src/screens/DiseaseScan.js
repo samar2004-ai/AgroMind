@@ -222,11 +222,8 @@ export default function DiseaseScan() {
           mode === 'camera'
             ? ImagePicker.launchCameraAsync
             : ImagePicker.launchImageLibraryAsync;
-        const modernImageType =
-          ImagePicker?.MediaType?.images || ImagePicker?.MediaType?.Images || null;
-
         const resultPicker = await picker({
-          mediaTypes: modernImageType ? [modernImageType] : ImagePicker.MediaTypeOptions.Images,
+          mediaTypes: ['images'],
           allowsEditing: true,
           quality: 0.8,
         });

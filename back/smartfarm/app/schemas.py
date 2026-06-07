@@ -223,6 +223,7 @@ class NodeHealthItem(BaseModel):
     status: str
     last_seen: Optional[datetime] = None
     is_online: bool
+    sensor_health: Optional[Dict[str, Any]] = None
 
 
 # JURY-FUNC: Orchestre la logique metier pour: node health summary response.

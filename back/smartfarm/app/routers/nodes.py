@@ -9,17 +9,52 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import func
+from sqlalchemy import and_, func
 from datetime import datetime, timedelta, timezone
 
 from app import database, models, schemas
 from app.security import get_current_user
 from app.routers.requests import maybe_auto_mark_extension_installed_on_node_create
+from app.services.sensor_health_service import build_sensor_health, has_sensor_issue
 
 router = APIRouter(tags=["Nodes"])
 # Node is considered offline if no measurement received in this window.
 # Kept configurable for demos via env var, default is realtime-friendly (5 min).
 OFFLINE_TIMEOUT_MINUTES = int(os.getenv("NODE_ONLINE_TIMEOUT_MINUTES", "5"))
+
+
+def _latest_measurements_by_node(db: Session, node_ids: list[str]) -> dict[str, models.Measurement]:
+    if not node_ids:
+        return {}
+
+    latest_ts_subquery = (
+        db.query(
+            models.Measurement.node_id.label("node_id"),
+            func.max(models.Measurement.timestamp).label("latest_ts"),
+        )
+        .filter(models.Measurement.node_id.in_(node_ids))
+        .group_by(models.Measurement.node_id)
+        .subquery()
+    )
+
+    measurements = (
+        db.query(models.Measurement)
+        .join(
+            latest_ts_subquery,
+            and_(
+                models.Measurement.node_id == latest_ts_subquery.c.node_id,
+                models.Measurement.timestamp == latest_ts_subquery.c.latest_ts,
+            ),
+        )
+        .all()
+    )
+
+    latest_by_node: dict[str, models.Measurement] = {}
+    for measurement in measurements:
+        current = latest_by_node.get(measurement.node_id)
+        if current is None or (measurement.timestamp, measurement.id) > (current.timestamp, current.id):
+            latest_by_node[measurement.node_id] = measurement
+    return latest_by_node
 
 
 # JURY-FUNC: Valide les preconditions/regles pour: ensure admin.
@@ -168,18 +203,8 @@ def get_node_health_summary(
         }
 
     node_ids = [n.node_id for n in nodes]
-    latest_map = {}
-    if node_ids:
-        rows = (
-            db.query(
-                models.Measurement.node_id,
-                func.max(models.Measurement.timestamp).label("latest_ts"),
-            )
-            .filter(models.Measurement.node_id.in_(node_ids))
-            .group_by(models.Measurement.node_id)
-            .all()
-        )
-        latest_map = {node_id: latest_ts for node_id, latest_ts in rows}
+    latest_measurements = _latest_measurements_by_node(db, node_ids)
+    latest_map = {node_id: measurement.timestamp for node_id, measurement in latest_measurements.items()}
 
     cutoff = datetime.utcnow() - timedelta(minutes=OFFLINE_TIMEOUT_MINUTES)
     items = []
@@ -192,8 +217,11 @@ def get_node_health_summary(
     for n in nodes:
         meta = node_meta_map.get(n.node_id, {})
         farm_id = meta.get("farm_id")
+        latest_measurement = latest_measurements.get(n.node_id)
         last_seen = latest_map.get(n.node_id)
         is_online = bool(last_seen and last_seen >= cutoff)
+        sensor_health = build_sensor_health(latest_measurement, is_online=is_online)
+        has_sensor_problem = has_sensor_issue(sensor_health)
         if is_online:
             online += 1
         else:
@@ -203,7 +231,7 @@ def get_node_health_summary(
             active += 1
         if status_value == "error":
             error += 1
-        if (not is_online) or status_value in {"error", "inactive"}:
+        if (not is_online) or status_value in {"error", "inactive"} or has_sensor_problem:
             technical_issues += 1
 
         items.append(
@@ -220,6 +248,7 @@ def get_node_health_summary(
                 status=n.status,
                 last_seen=last_seen,
                 is_online=is_online,
+                sensor_health=sensor_health,
             )
         )
 
@@ -369,18 +398,8 @@ def get_admin_overview(
     ) if eligible_farm_ids else []
     node_ids = [row[0] for row in node_rows]
 
-    latest_map = {}
-    if node_ids:
-        latest_rows = (
-            db.query(
-                models.Measurement.node_id,
-                func.max(models.Measurement.timestamp).label("latest_ts"),
-            )
-            .filter(models.Measurement.node_id.in_(node_ids))
-            .group_by(models.Measurement.node_id)
-            .all()
-        )
-        latest_map = {node_id: latest_ts for node_id, latest_ts in latest_rows}
+    latest_measurements = _latest_measurements_by_node(db, node_ids)
+    latest_map = {node_id: measurement.timestamp for node_id, measurement in latest_measurements.items()}
 
     cutoff = datetime.utcnow() - timedelta(minutes=OFFLINE_TIMEOUT_MINUTES)
     online_nodes = 0
@@ -390,15 +409,18 @@ def get_admin_overview(
 
     for node_id, node_status, farm_id in node_rows:
         status_value = (node_status or "").lower()
+        latest_measurement = latest_measurements.get(node_id)
         last_seen = latest_map.get(node_id)
         is_online = bool(last_seen and last_seen >= cutoff)
+        sensor_health = build_sensor_health(latest_measurement, is_online=is_online)
+        has_sensor_problem = has_sensor_issue(sensor_health)
 
         if is_online:
             online_nodes += 1
         else:
             offline_nodes += 1
 
-        has_technical_issue = (not is_online) or status_value in {"error", "inactive"}
+        has_technical_issue = (not is_online) or status_value in {"error", "inactive"} or has_sensor_problem
         if has_technical_issue:
             technical_issues += 1
         else:

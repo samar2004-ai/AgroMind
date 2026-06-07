@@ -13,15 +13,44 @@ import { getAuthHeaders } from '../../utils/authToken';
 
 const SENSOR_STATUS = {
   ok: { color: '#4ADE80', bg: '#4ADE8012', border: '#4ADE8025', label: 'Operationnel' },
+  warning: { color: '#FBBF24', bg: '#F59E0B14', border: '#F59E0B35', label: 'A verifier' },
   fault: { color: '#F87171', bg: '#EF444412', border: '#EF444428', label: 'En panne' },
+  offline: { color: '#94A3B8', bg: '#94A3B812', border: '#94A3B825', label: 'Hors ligne' },
   unknown: { color: '#94A3B8', bg: '#94A3B812', border: '#94A3B825', label: 'Hors ligne' },
 };
 const SENSOR_CATALOG = [
-  { name: 'DHT22', function: 'Temperature/Humidite air' },
-  { name: 'RS485', function: 'Humidite sol/Temp/EC' },
-  { name: 'BH1750', function: 'Rayonnement' },
-  { name: 'MQ135', function: 'Qualite air' },
+  { key: 'DHT22', name: 'DHT22', function: 'Temperature/Humidite air' },
+  { key: 'RS485', name: 'RS485', function: 'Humidite sol/Temp/EC' },
+  { key: 'BH1750', name: 'BH1750', function: 'Rayonnement' },
+  { key: 'MQ135', name: 'MQ135', function: 'Qualite air' },
 ];
+
+function getSensorDisplay(sensorHealth, sensorKey, onlineFallback) {
+  if (!onlineFallback) {
+    return { ...SENSOR_STATUS.offline, reason: 'Noeud hors ligne' };
+  }
+  const health = sensorHealth?.[sensorKey];
+  const status = String(health?.status || '').toLowerCase();
+  if (status === 'operational') {
+    return { ...SENSOR_STATUS.ok, label: health?.label || SENSOR_STATUS.ok.label, reason: health?.reason || '' };
+  }
+  if (status === 'warning') {
+    return { ...SENSOR_STATUS.warning, label: health?.label || SENSOR_STATUS.warning.label, reason: health?.reason || '' };
+  }
+  if (status === 'fault') {
+    return { ...SENSOR_STATUS.fault, label: health?.label || SENSOR_STATUS.fault.label, reason: health?.reason || '' };
+  }
+  if (status === 'offline') {
+    return { ...SENSOR_STATUS.offline, label: health?.label || SENSOR_STATUS.offline.label, reason: health?.reason || '' };
+  }
+  return { ...SENSOR_STATUS.ok, reason: '' };
+}
+
+function getSensorSearchText(sensorHealth) {
+  return Object.entries(sensorHealth || {})
+    .map(([name, item]) => `${name} ${item?.status || ''} ${item?.label || ''} ${item?.reason || ''}`)
+    .join(' ');
+}
 
 // JURY-FUNC: Orchestre la logique metier pour: nodes.
 export default function Nodes() {
@@ -275,10 +304,10 @@ export default function Nodes() {
   }, [diagnosticContext.active, isAdmin]);
 
   useEffect(() => {
-    if (!isAdmin) return undefined;
+    if (!user?.id) return undefined;
 
-    // JURY-FUNC: Recupere les donnees pour: fetch admin summary.
-    const fetchAdminSummary = async () => {
+    // JURY-FUNC: Recupere les donnees pour: fetch node health summary.
+    const fetchNodeHealthSummary = async () => {
       const authHeaders = getAuthHeaders();
       if (!authHeaders.Authorization) return;
       try {
@@ -291,14 +320,14 @@ export default function Nodes() {
         const data = await res.json();
         setAdminSummary(data || null);
       } catch (err) {
-        console.error('Error fetching admin node summary:', err);
+        console.error('Error fetching node health summary:', err);
       }
     };
 
-    fetchAdminSummary();
-    const interval = setInterval(fetchAdminSummary, 8000);
+    fetchNodeHealthSummary();
+    const interval = setInterval(fetchNodeHealthSummary, 8000);
     return () => clearInterval(interval);
-  }, [isAdmin]);
+  }, [user?.id]);
   const nodeHealthById = useMemo(() => {
     const map = {};
     (adminSummary?.items || []).forEach((item) => {
@@ -332,7 +361,7 @@ export default function Nodes() {
       const onlineText = (typeof health?.is_online === 'boolean')
         ? (health.is_online ? 'en ligne' : 'hors ligne')
         : '';
-      const sensorsText = 'dht22 rs485 bh1750 mq135';
+      const sensorsText = `dht22 rs485 bh1750 mq135 ${getSensorSearchText(health?.sensor_health)}`.toLowerCase();
       if (
         zoneName.includes(normalizedFocusSearchQuery) ||
         nodeName.includes(normalizedFocusSearchQuery) ||
@@ -372,6 +401,7 @@ export default function Nodes() {
             item?.node_id,
             item?.status,
             typeof health?.is_online === 'boolean' ? (health.is_online ? 'en ligne' : 'hors ligne') : '',
+            getSensorSearchText(health?.sensor_health),
           ];
           return searchableFields.some((value) =>
             String(value || '').toLowerCase().includes(normalizedSimpleSearchQuery)
@@ -823,8 +853,7 @@ export default function Nodes() {
                 {managedNodes.map((item) => {
                   const onlineState = isNodeOnline(item);
                   const batteryText = item.battery_level !== null && item.battery_level !== undefined ? `${item.battery_level}%` : '--';
-                  const sensorLabel = onlineState ? 'Operationnel' : 'Hors ligne';
-                  const sensorStyle = onlineState ? SENSOR_STATUS.ok : SENSOR_STATUS.unknown;
+                  const health = nodeHealthById[item?.node_id] || {};
 
 
                   return (
@@ -869,15 +898,18 @@ export default function Nodes() {
                       </div>
 
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
-                        {SENSOR_CATALOG.map((sensor) => (
-                          <div key={`${item.node_id}-${sensor.name}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 11px', borderRadius: 10, border: `1px solid ${sensorStyle.border}`, background: sensorStyle.bg }}>
-                            <div>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{sensor.name}</div>
-                              <div style={{ fontSize: 10, color: T.muted }}>{sensor.function}</div>
+                        {SENSOR_CATALOG.map((sensor) => {
+                          const sensorStyle = getSensorDisplay(health?.sensor_health, sensor.key, onlineState);
+                          return (
+                            <div key={`${item.node_id}-${sensor.name}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 11px', borderRadius: 10, border: `1px solid ${sensorStyle.border}`, background: sensorStyle.bg }}>
+                              <div>
+                                <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{sensor.name}</div>
+                                <div style={{ fontSize: 10, color: T.muted }}>{sensor.function}</div>
+                              </div>
+                              <span title={sensorStyle.reason || sensorStyle.label} style={{ fontSize: 11, fontWeight: 700, color: sensorStyle.color }}>{sensorStyle.label}</span>
                             </div>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: sensorStyle.color }}>{sensorLabel}</span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -1202,7 +1234,8 @@ export default function Nodes() {
                       <div style={{ fontSize: 12, fontWeight: 700, color: T.textSub, marginTop: 2 }}>Etat capteurs</div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
                         {SENSOR_CATALOG.map((sensor) => {
-                          const style = isNodeOnline(node) ? SENSOR_STATUS.ok : SENSOR_STATUS.unknown;
+                          const health = nodeHealthById[node?.node_id] || {};
+                          const style = getSensorDisplay(health?.sensor_health, sensor.key, isNodeOnline(node));
                           return (
                             <div
                               key={sensor.name}
@@ -1221,7 +1254,7 @@ export default function Nodes() {
                                 <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{sensor.name}</div>
                                 <div style={{ fontSize: 10, color: T.muted }}>{sensor.function}</div>
                               </div>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: style.color }}>{style.label}</span>
+                              <span title={style.reason || style.label} style={{ fontSize: 11, fontWeight: 700, color: style.color }}>{style.label}</span>
                             </div>
                           );
                         })}

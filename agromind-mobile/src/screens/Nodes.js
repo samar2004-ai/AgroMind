@@ -18,6 +18,25 @@ const SENSOR_STATUS = {
   error: { color: COLORS.danger, label: 'En panne', icon: <AlertCircle size={16} color={COLORS.danger} /> },
   offline: { color: COLORS.textMuted, label: 'Hors ligne', icon: <Activity size={16} color={COLORS.textMuted} /> },
 };
+const SENSOR_CATALOG = [
+  { key: 'DHT22', name: 'DHT22', function: 'Temperature/Humidite air' },
+  { key: 'RS485', name: 'RS485', function: 'Humidite sol/Temp/EC' },
+  { key: 'BH1750', name: 'BH1750', function: 'Rayonnement' },
+  { key: 'MQ135', name: 'MQ135', function: 'Qualite air' },
+];
+const SENSOR_HEALTH_STATUS = {
+  operational: { color: COLORS.green, label: 'Operationnel' },
+  warning: { color: COLORS.warn, label: 'A verifier' },
+  fault: { color: COLORS.danger, label: 'En panne' },
+  offline: { color: COLORS.textMuted, label: 'Hors ligne' },
+};
+
+function getSensorHealthDisplay(sensorHealth, sensorKey, isOnline) {
+  if (!isOnline) return SENSOR_HEALTH_STATUS.offline;
+  const item = sensorHealth?.[sensorKey];
+  const status = String(item?.status || '').toLowerCase();
+  return SENSOR_HEALTH_STATUS[status] || SENSOR_HEALTH_STATUS.operational;
+}
 
 // JURY-FUNC: Orchestre la logique metier pour: nodes.
 export default function Nodes() {
@@ -192,6 +211,26 @@ export default function Nodes() {
                     <Text className="text-smartTextSub text-xs text-center mt-2">Ce noeud est hors ligne ou n'a pas encore envoye de mesures.</Text>
                   </Card>
                 )}
+
+                <Card className="p-4">
+                  <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-3">Etat capteurs</Text>
+                  {SENSOR_CATALOG.map((sensor) => {
+                    const display = getSensorHealthDisplay(selectedNode.sensor_health, sensor.key, Boolean(selectedNode.is_online));
+                    const reason = selectedNode.sensor_health?.[sensor.key]?.reason;
+                    return (
+                      <View
+                        key={sensor.key}
+                        className="flex-row items-center justify-between py-3 border-b border-smartCardBorder"
+                      >
+                        <View className="flex-1 pr-3">
+                          <Text className="text-smartText font-black text-sm">{sensor.name}</Text>
+                          <Text className="text-smartTextMuted text-[10px] mt-1">{reason || sensor.function}</Text>
+                        </View>
+                        <Text style={{ color: display.color, fontSize: 11, fontWeight: '900' }}>{display.label}</Text>
+                      </View>
+                    );
+                  })}
+                </Card>
               </View>
             )}
           </View>

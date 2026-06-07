@@ -207,6 +207,7 @@ function RegistrationDetailsModal({
   pendingAction,
   approvePasswordModalOpen,
   busy,
+  actionError,
   onClose,
   onNoteChange,
   onActionDateChange,
@@ -235,6 +236,15 @@ function RegistrationDetailsModal({
   const confirmTargetLabel = actionLabelByKey[confirmTargetAction] || '--';
   const isRejectAction = confirmTargetAction === 'reject';
   const showActionDate = !!confirmTargetAction && !isRejectAction && confirmTargetAction !== 'approve';
+  const passwordDialogOpen = canManage && !!confirmTargetAction && approvePasswordModalOpen;
+  const inputStyle = {
+    width: '100%',
+    borderRadius: 10,
+    border: `1px solid ${T.border}`,
+    background: T.inputBg,
+    color: T.text,
+    padding: 10,
+  };
 
   const zones = Array.isArray(item.zones_json) ? item.zones_json : [];
   const infoRowStyle = {
@@ -270,9 +280,37 @@ function RegistrationDetailsModal({
           border: `1px solid ${T.border}`,
           borderRadius: 14,
           padding: 16,
+          position: 'relative',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="Fermer"
+          title="Fermer"
+          style={{
+            position: 'sticky',
+            top: 0,
+            float: 'right',
+            zIndex: 2,
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            border: `1px solid ${T.border}`,
+            background: 'rgba(5,12,9,0.92)',
+            color: T.text,
+            fontSize: 20,
+            lineHeight: '28px',
+            fontWeight: 800,
+            cursor: busy ? 'not-allowed' : 'pointer',
+            opacity: busy ? 0.55 : 1,
+            marginLeft: 10,
+          }}
+        >
+          ×
+        </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap', paddingRight: 44 }}>
           <div style={{ fontSize: 20, fontWeight: 800, color: T.text }}>
             {buildRegistrationTitle(item)}
           </div>
@@ -355,35 +393,17 @@ function RegistrationDetailsModal({
           <div
             style={{
               marginTop: 12,
-              padding: 10,
-              borderRadius: 10,
+              padding: 11,
+              borderRadius: 12,
               border: `1px solid ${T.border}`,
-              background: 'rgba(34,211,238,0.06)',
+              background: 'rgba(255,255,255,0.02)',
               display: 'grid',
               gap: 8,
             }}
           >
             <div style={{ fontSize: 12, color: T.textMuted, fontWeight: 800 }}>
-              Confirmation action admin: {confirmTargetLabel}
+              Details action admin: {confirmTargetLabel}
             </div>
-            {confirmTargetAction !== 'approve' ? (
-              <input
-                type="password"
-                name="adminPassword"
-                autoComplete="current-password"
-                value={adminPassword}
-                onChange={(event) => onAdminPasswordChange(event.target.value)}
-                placeholder="Mot de passe admin (obligatoire)"
-                style={{
-                  width: '100%',
-                  borderRadius: 10,
-                  border: `1px solid ${T.border}`,
-                  background: T.inputBg,
-                  color: T.text,
-                  padding: 10,
-                }}
-              />
-            ) : null}
             {isRejectAction ? (
               <textarea
                 value={note}
@@ -420,6 +440,21 @@ function RegistrationDetailsModal({
                   Date prevue d'installation (obligatoire). Selection via calendrier uniquement, puis envoi email au client.
                 </div>
               </>
+            ) : null}
+            {actionError && !approvePasswordModalOpen ? (
+              <div
+                style={{
+                  background: 'rgba(239,68,68,0.12)',
+                  color: '#fca5a5',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  borderRadius: 10,
+                  padding: 10,
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {actionError}
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -465,13 +500,13 @@ function RegistrationDetailsModal({
                     opacity: busy ? 0.75 : 1,
                   }}
                 >
-                  {busy ? 'Traitement...' : confirmTargetAction === 'approve' ? 'Confirmer validation' : actionLabelByKey.approve}
+                  {busy ? 'Traitement...' : confirmTargetAction === 'approve' ? 'Continuer' : actionLabelByKey.approve}
                 </button>
                 {confirmTargetAction !== 'approve' ? (
                   <button
                     onClick={() => {
                       if (confirmTargetAction === 'reject') {
-                        onConfirmPendingAction('reject');
+                        onOpenApprovePasswordModal();
                         return;
                       }
                       onPickAction('reject');
@@ -488,7 +523,7 @@ function RegistrationDetailsModal({
                       opacity: busy ? 0.75 : 1,
                     }}
                   >
-                    {busy ? 'Traitement...' : confirmTargetAction === 'reject' ? 'Confirmer refus' : actionLabelByKey.reject}
+                    {busy ? 'Traitement...' : confirmTargetAction === 'reject' ? 'Continuer' : actionLabelByKey.reject}
                   </button>
                 ) : null}
               </>
@@ -498,7 +533,7 @@ function RegistrationDetailsModal({
               <button
                 onClick={() => {
                   if (confirmTargetAction === 'activate') {
-                    onConfirmPendingAction('activate');
+                    onOpenApprovePasswordModal();
                     return;
                   }
                   onPickAction('activate');
@@ -515,7 +550,7 @@ function RegistrationDetailsModal({
                   opacity: busy ? 0.75 : 1,
                 }}
               >
-                {busy ? 'Traitement...' : confirmTargetAction === 'activate' ? 'Confirmer activation' : actionLabelByKey.activate}
+                {busy ? 'Traitement...' : confirmTargetAction === 'activate' ? 'Continuer' : actionLabelByKey.activate}
               </button>
             ) : null}
 
@@ -523,7 +558,7 @@ function RegistrationDetailsModal({
               <button
                 onClick={() => {
                   if (confirmTargetAction === 'deactivate') {
-                    onConfirmPendingAction('deactivate');
+                    onOpenApprovePasswordModal();
                     return;
                   }
                   onPickAction('deactivate');
@@ -540,61 +575,174 @@ function RegistrationDetailsModal({
                   opacity: busy ? 0.75 : 1,
                 }}
               >
-                {busy ? 'Traitement...' : confirmTargetAction === 'deactivate' ? 'Confirmer desactivation' : actionLabelByKey.deactivate}
+                {busy ? 'Traitement...' : confirmTargetAction === 'deactivate' ? 'Continuer' : actionLabelByKey.deactivate}
               </button>
             ) : null}
 
           </div>
         </div>
 
-        {confirmTargetAction === 'approve' && approvePasswordModalOpen ? (
+        {passwordDialogOpen ? (
           <div
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(0,0,0,0.65)',
+              background: 'rgba(0,0,0,0.72)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               zIndex: 3000,
               padding: 16,
+              backdropFilter: 'blur(6px)',
             }}
           >
             <div
               style={{
                 width: '100%',
-                maxWidth: 440,
-                borderRadius: 12,
+                maxWidth: 580,
+                background: 'linear-gradient(180deg, rgba(7,18,13,0.96), rgba(4,10,7,0.98))',
                 border: `1px solid ${T.border}`,
-                background: T.card,
-                padding: 14,
+                borderRadius: 18,
+                padding: 18,
+                boxShadow: '0 28px 52px rgba(0,0,0,0.5)',
                 display: 'grid',
-                gap: 10,
+                gap: 12,
               }}
             >
-              <div style={{ fontWeight: 800, color: T.text }}>Confirmation de securite</div>
-              <div style={{ fontSize: 12, color: T.textMuted }}>
-                Saisissez le mot de passe admin pour confirmer la validation.
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: 19, fontWeight: 900, color: T.text }}>Validation administrateur</div>
+                  <div style={{ color: T.textSub, fontSize: 13, marginTop: 3 }}>
+                    Action: <strong style={{ color: T.text }}>{confirmTargetLabel}</strong>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      borderRadius: 999,
+                      padding: '4px 10px',
+                      fontWeight: 800,
+                      border: `1px solid ${T.border}`,
+                      background: 'rgba(255,255,255,0.03)',
+                      color: T.textMuted,
+                    }}
+                  >
+                    1/2 Details
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      borderRadius: 999,
+                      padding: '4px 10px',
+                      fontWeight: 800,
+                      border: '1px solid #22d3ee77',
+                      background: 'rgba(34,211,238,0.16)',
+                      color: '#67e8f9',
+                    }}
+                  >
+                    2/2 Mot de passe
+                  </span>
+                </div>
               </div>
-              <input
-                type="password"
-                name="adminPasswordConfirmApprove"
-                autoComplete="current-password"
-                value={adminPassword}
-                onChange={(event) => onAdminPasswordChange(event.target.value)}
-                placeholder="Mot de passe admin (obligatoire)"
+
+              <div
                 style={{
-                  width: '100%',
-                  borderRadius: 10,
                   border: `1px solid ${T.border}`,
-                  background: T.inputBg,
-                  color: T.text,
-                  padding: 10,
+                  background: 'rgba(255,255,255,0.02)',
+                  borderRadius: 12,
+                  padding: 11,
+                  display: 'grid',
+                  gap: 8,
                 }}
-              />
+              >
+                {isRejectAction ? (
+                  <div>
+                    <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 4, fontWeight: 700 }}>
+                      Raison du refus
+                    </div>
+                    <div
+                      style={{
+                        color: T.text,
+                        border: `1px solid ${T.border}`,
+                        background: T.inputBg,
+                        borderRadius: 10,
+                        padding: 10,
+                        minHeight: 44,
+                      }}
+                    >
+                      {note || '--'}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 4, fontWeight: 700 }}>
+                      {confirmTargetAction === 'approve' ? 'Date prevue installation' : 'Date action'}
+                    </div>
+                    <div
+                      style={{
+                        color: T.text,
+                        border: `1px solid ${T.border}`,
+                        background: T.inputBg,
+                        borderRadius: 10,
+                        padding: 10,
+                      }}
+                    >
+                      {confirmTargetAction === 'approve' ? plannedInstallationAt : actionDate}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 4, fontWeight: 700 }}>
+                    Mot de passe admin (obligatoire)
+                  </div>
+                  <input
+                    type="password"
+                    name="adminPasswordConfirmAction"
+                    autoComplete="current-password"
+                    autoFocus
+                    value={adminPassword}
+                    onChange={(event) => onAdminPasswordChange(event.target.value)}
+                    placeholder="Saisir le mot de passe administrateur"
+                    style={inputStyle}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  border: '1px solid rgba(34,211,238,0.35)',
+                  background: 'rgba(34,211,238,0.10)',
+                  color: '#a5f3fc',
+                  borderRadius: 10,
+                  padding: '9px 10px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Verification de securite: confirmez votre mot de passe pour appliquer cette action.
+              </div>
+
+              {actionError ? (
+                <div
+                  style={{
+                    background: 'rgba(239,68,68,0.12)',
+                    color: '#fca5a5',
+                    border: '1px solid rgba(239,68,68,0.35)',
+                    borderRadius: 10,
+                    padding: 10,
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  {actionError}
+                </div>
+              ) : null}
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button
-                  onClick={onCloseApprovePasswordModal}
+                  onClick={onCancelPendingAction}
                   disabled={busy}
                   style={{
                     border: `1px solid ${T.border}`,
@@ -608,19 +756,34 @@ function RegistrationDetailsModal({
                   Annuler
                 </button>
                 <button
-                  onClick={() => onConfirmPendingAction('approve')}
+                  onClick={onCloseApprovePasswordModal}
                   disabled={busy}
                   style={{
-                    border: '1px solid #4ade80',
-                    background: 'rgba(74,222,128,0.16)',
-                    color: '#4ade80',
-                    borderRadius: 8,
+                    border: `1px solid ${T.border}`,
+                    background: 'transparent',
+                    color: T.textSub,
+                    borderRadius: 9,
                     padding: '8px 12px',
-                    fontWeight: 700,
                     cursor: busy ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  {busy ? 'Traitement...' : 'Confirmer validation'}
+                  Retour
+                </button>
+                <button
+                  onClick={() => onConfirmPendingAction(confirmTargetAction)}
+                  disabled={busy}
+                  style={{
+                    border: 'none',
+                    background: T.gradient,
+                    color: '#04100b',
+                    borderRadius: 9,
+                    padding: '8px 14px',
+                    fontWeight: 900,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    opacity: busy ? 0.75 : 1,
+                  }}
+                >
+                  {busy ? 'Traitement...' : 'Valider action'}
                 </button>
               </div>
             </div>
@@ -654,6 +817,7 @@ export default function RegistrationsPage() {
     plannedInstallationAt: '',
     pendingAction: '',
     approvePasswordModalOpen: false,
+    actionError: '',
     busy: false,
   });
 
@@ -818,6 +982,7 @@ export default function RegistrationsPage() {
       plannedInstallationAt: '',
       pendingAction: '',
       approvePasswordModalOpen: false,
+      actionError: '',
       busy: false,
     });
   };
@@ -839,6 +1004,7 @@ export default function RegistrationsPage() {
       plannedInstallationAt: '',
       pendingAction: '',
       approvePasswordModalOpen: false,
+      actionError: '',
       busy: false,
     });
 
@@ -858,6 +1024,8 @@ export default function RegistrationsPage() {
       adminPassword: '',
       plannedInstallationAt: '',
       pendingAction: '',
+      approvePasswordModalOpen: false,
+      actionError: '',
       busy: false,
     });
   };
@@ -873,6 +1041,7 @@ export default function RegistrationsPage() {
         actionDate: todayInputDate(),
         note: '',
         approvePasswordModalOpen: false,
+        actionError: '',
         plannedInstallationAt: action === 'approve' ? current.plannedInstallationAt : '',
       };
     });
@@ -889,25 +1058,46 @@ export default function RegistrationsPage() {
         actionDate: todayInputDate(),
         note: '',
         approvePasswordModalOpen: false,
+        actionError: '',
         plannedInstallationAt: '',
       };
     });
   };
 
-  // JURY-FUNC: Orchestre la logique metier pour: open approve password modal.
+  // JURY-FUNC: Orchestre la logique metier pour: open admin password modal.
   const openApprovePasswordModal = () => {
+    const action = String(details.pendingAction || '').trim();
+    if (!action) return;
+    const cleanNote = String(details.note || '').trim();
+    const cleanActionDate = String(details.actionDate || '').trim();
     const cleanPlannedInstallationDate = String(details.plannedInstallationAt || '').trim();
     const plannedInstallationAtPayload = normalizeInstallationDateForApi(cleanPlannedInstallationDate);
-    if (!plannedInstallationAtPayload) {
-      setError('Date d installation prevue obligatoire.');
+
+    let validationMessage = '';
+    if (action === 'reject' && !cleanNote) {
+      validationMessage = 'Raison du refus obligatoire.';
+    } else if (action === 'approve' && !plannedInstallationAtPayload) {
+      validationMessage = 'Date d installation prevue obligatoire.';
+    } else if (action !== 'reject' && action !== 'approve' && !cleanActionDate) {
+      validationMessage = 'Date action obligatoire.';
+    }
+
+    if (validationMessage) {
+      setDetails((current) => ({ ...current, actionError: validationMessage }));
       return;
     }
-    setDetails((current) => ({ ...current, approvePasswordModalOpen: true }));
+    setError('');
+    setDetails((current) => ({
+      ...current,
+      approvePasswordModalOpen: true,
+      adminPassword: '',
+      actionError: '',
+    }));
   };
 
-  // JURY-FUNC: Orchestre la logique metier pour: close approve password modal.
+  // JURY-FUNC: Orchestre la logique metier pour: close admin password modal.
   const closeApprovePasswordModal = () => {
-    setDetails((current) => ({ ...current, approvePasswordModalOpen: false, adminPassword: '' }));
+    setDetails((current) => ({ ...current, approvePasswordModalOpen: false, adminPassword: '', actionError: '' }));
   };
 
   // JURY-FUNC: Orchestre la logique metier pour: apply action.
@@ -920,7 +1110,7 @@ export default function RegistrationsPage() {
     const cleanPlannedInstallationDate = String(details.plannedInstallationAt || '').trim();
     const plannedInstallationAtPayload = normalizeInstallationDateForApi(cleanPlannedInstallationDate);
     const actionMeta = action === 'reject' ? cleanNote : cleanActionDate;
-    setDetails((current) => ({ ...current, busy: true }));
+    setDetails((current) => ({ ...current, busy: true, actionError: '' }));
     setError('');
 
     try {
@@ -977,8 +1167,7 @@ export default function RegistrationsPage() {
       closeDetails();
       fetchRegistrations();
     } catch (err) {
-      setError(err.message || 'Erreur action admin.');
-      setDetails((current) => ({ ...current, busy: false }));
+      setDetails((current) => ({ ...current, busy: false, actionError: err.message || 'Erreur action admin.' }));
     }
   };
 
@@ -1154,11 +1343,12 @@ export default function RegistrationsPage() {
         pendingAction={details.pendingAction}
         approvePasswordModalOpen={details.approvePasswordModalOpen}
         busy={details.busy}
+        actionError={details.actionError}
         onClose={closeDetails}
-        onNoteChange={(note) => setDetails((current) => ({ ...current, note }))}
-        onActionDateChange={(actionDate) => setDetails((current) => ({ ...current, actionDate }))}
-        onAdminPasswordChange={(adminPassword) => setDetails((current) => ({ ...current, adminPassword }))}
-        onPlannedInstallationAtChange={(plannedInstallationAt) => setDetails((current) => ({ ...current, plannedInstallationAt }))}
+        onNoteChange={(note) => setDetails((current) => ({ ...current, note, actionError: '' }))}
+        onActionDateChange={(actionDate) => setDetails((current) => ({ ...current, actionDate, actionError: '' }))}
+        onAdminPasswordChange={(adminPassword) => setDetails((current) => ({ ...current, adminPassword, actionError: '' }))}
+        onPlannedInstallationAtChange={(plannedInstallationAt) => setDetails((current) => ({ ...current, plannedInstallationAt, actionError: '' }))}
         onPickAction={pickPendingAction}
         onCancelPendingAction={cancelPendingAction}
         onOpenApprovePasswordModal={openApprovePasswordModal}

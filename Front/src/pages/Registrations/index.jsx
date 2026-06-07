@@ -236,7 +236,8 @@ function RegistrationDetailsModal({
   const confirmTargetLabel = actionLabelByKey[confirmTargetAction] || '--';
   const isRejectAction = confirmTargetAction === 'reject';
   const showActionDate = !!confirmTargetAction && !isRejectAction && confirmTargetAction !== 'approve';
-  const passwordDialogOpen = canManage && !!confirmTargetAction && approvePasswordModalOpen;
+  const inlineActivatePasswordStep = confirmTargetAction === 'activate' && approvePasswordModalOpen;
+  const passwordDialogOpen = canManage && !!confirmTargetAction && approvePasswordModalOpen && !inlineActivatePasswordStep;
   const inputStyle = {
     width: '100%',
     borderRadius: 10,
@@ -421,7 +422,7 @@ function RegistrationDetailsModal({
                 placeholder="Raison du refus (obligatoire)"
               />
             ) : null}
-            {showActionDate ? (
+            {showActionDate && !inlineActivatePasswordStep ? (
               <CalendarOnlyDateInput
                 value={actionDate}
                 onChange={onActionDateChange}
@@ -455,6 +456,91 @@ function RegistrationDetailsModal({
               >
                 {actionError}
               </div>
+            ) : null}
+
+            {inlineActivatePasswordStep ? (
+              <>
+                <div>
+                  <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 4, fontWeight: 700 }}>
+                    Date d'installation confirmee
+                  </div>
+                  <div
+                    style={{
+                      color: T.text,
+                      border: `1px solid ${T.border}`,
+                      background: T.inputBg,
+                      borderRadius: 10,
+                      padding: 10,
+                    }}
+                  >
+                    {actionDate || '--'}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 4, fontWeight: 700 }}>
+                    Mot de passe admin
+                  </div>
+                  <input
+                    type="password"
+                    name="adminPasswordActivate"
+                    autoComplete="current-password"
+                    autoFocus
+                    value={adminPassword}
+                    onChange={(event) => onAdminPasswordChange(event.target.value)}
+                    placeholder="Saisir le mot de passe administrateur"
+                    style={inputStyle}
+                  />
+                </div>
+                {actionError ? (
+                  <div
+                    style={{
+                      background: 'rgba(239,68,68,0.12)',
+                      color: '#fca5a5',
+                      border: '1px solid rgba(239,68,68,0.35)',
+                      borderRadius: 10,
+                      padding: 10,
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {actionError}
+                  </div>
+                ) : null}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={onCloseApprovePasswordModal}
+                    disabled={busy}
+                    style={{
+                      border: `1px solid ${T.border}`,
+                      background: 'transparent',
+                      color: T.textSub,
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    Modifier date
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onConfirmPendingAction(confirmTargetAction)}
+                    disabled={busy}
+                    style={{
+                      border: '1px solid #22d3ee',
+                      background: 'rgba(34,211,238,0.16)',
+                      color: '#22d3ee',
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                      fontWeight: 800,
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                      opacity: busy ? 0.75 : 1,
+                    }}
+                  >
+                    {busy ? 'Traitement...' : 'Confirmer activation'}
+                  </button>
+                </div>
+              </>
             ) : null}
           </div>
         ) : null}
@@ -529,7 +615,7 @@ function RegistrationDetailsModal({
               </>
             ) : null}
 
-            {canActivate ? (
+            {canActivate && !inlineActivatePasswordStep ? (
               <button
                 onClick={() => {
                   if (confirmTargetAction === 'activate') {
@@ -550,7 +636,7 @@ function RegistrationDetailsModal({
                   opacity: busy ? 0.75 : 1,
                 }}
               >
-                {busy ? 'Traitement...' : confirmTargetAction === 'activate' ? 'Continuer' : actionLabelByKey.activate}
+                {busy ? 'Traitement...' : confirmTargetAction === 'activate' ? 'Valider date' : actionLabelByKey.activate}
               </button>
             ) : null}
 
@@ -1038,7 +1124,7 @@ export default function RegistrationsPage() {
         ...current,
         pendingAction: action,
         adminPassword: '',
-        actionDate: todayInputDate(),
+        actionDate: action === 'activate' ? '' : todayInputDate(),
         note: '',
         approvePasswordModalOpen: false,
         actionError: '',

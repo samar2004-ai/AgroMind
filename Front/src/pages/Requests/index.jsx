@@ -1196,14 +1196,12 @@ export default function RequestsPage({ mode = 'auto' }) {
       } else {
         buttons.push({ key: 'complete', label: 'Terminer', color: '#4ade80' });
       }
-      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
     } else if (status === 'approved_waiting_installation') {
-      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
+      return null;
     } else if (status === 'mark_installed') {
       if (!requiresInstallation) {
         buttons.push({ key: 'complete', label: 'Terminer', color: '#4ade80' });
       }
-      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
     }
 
     if (!buttons.length) return null;
@@ -2109,24 +2107,6 @@ export default function RequestsPage({ mode = 'auto' }) {
                   >
                     Fermer
                   </button>
-                  {isPasswordStep ? (
-                    <button
-                      onClick={() =>
-                        setAdminActionDialog((current) => ({ ...current, passwordStep: false, adminPassword: '', error: '' }))
-                      }
-                      disabled={adminActionDialog.busy}
-                      style={{
-                        border: `1px solid ${T.border}`,
-                        background: 'transparent',
-                        color: T.textSub,
-                        borderRadius: 9,
-                        padding: '8px 12px',
-                        cursor: adminActionDialog.busy ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      Retour
-                    </button>
-                  ) : null}
                   <button
                     onClick={isPasswordStep ? confirmAdminAction : continueAdminAction}
                     disabled={adminActionDialog.busy}

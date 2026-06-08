@@ -744,34 +744,6 @@ function RegistrationDetailsModal({
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button
-                  onClick={onCancelPendingAction}
-                  disabled={busy}
-                  style={{
-                    border: `1px solid ${T.border}`,
-                    background: 'transparent',
-                    color: T.textSub,
-                    borderRadius: 8,
-                    padding: '8px 12px',
-                    cursor: busy ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  Annuler
-                </button>
-                <button
-                  onClick={onCloseApprovePasswordModal}
-                  disabled={busy}
-                  style={{
-                    border: `1px solid ${T.border}`,
-                    background: 'transparent',
-                    color: T.textSub,
-                    borderRadius: 9,
-                    padding: '8px 12px',
-                    cursor: busy ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  Retour
-                </button>
-                <button
                   onClick={() => onConfirmPendingAction(confirmTargetAction)}
                   disabled={busy}
                   style={{

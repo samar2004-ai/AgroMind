@@ -2094,20 +2094,6 @@ export default function RequestsPage({ mode = 'auto' }) {
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}>
                   <button
-                    onClick={closeAdminActionDialog}
-                    disabled={adminActionDialog.busy}
-                    style={{
-                      border: `1px solid ${T.border}`,
-                      background: 'transparent',
-                      color: T.textSub,
-                      borderRadius: 9,
-                      padding: '8px 12px',
-                      cursor: adminActionDialog.busy ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Fermer
-                  </button>
-                  <button
                     onClick={isPasswordStep ? confirmAdminAction : continueAdminAction}
                     disabled={adminActionDialog.busy}
                     style={{

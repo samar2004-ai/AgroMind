@@ -24,7 +24,7 @@ const STATUS_LABELS = {
   pending: 'En attente',
   approved: 'Approuvee',
   approved_waiting_installation: 'En attente installation',
-  mark_installed: 'Installee',
+  mark_installed: 'Installation confirmee',
   completed: 'Terminee',
   rejected: 'Refusee',
   cancelled: 'Annulee',
@@ -55,18 +55,20 @@ const ADMIN_ACTION_LABELS = {
   approved: 'Approuver',
   rejected: 'Refuser',
   approved_waiting_installation: 'En attente installation',
-  mark_installed: 'Marquer installee',
+  mark_installed: 'Installation confirmee',
   complete: 'Terminer',
+  cancelled: 'Annuler la demande',
   pending: 'Remettre en attente',
 };
 
 const ADMIN_FILTER_DEFAULT = { status: 'pending', type: '', search: '' };
+const INSTALLATION_REQUEST_TYPES = new Set(['maintenance_node', 'extension_zone']);
 const ACTIVE_STATUSES = new Set(['pending', 'approved', 'approved_waiting_installation', 'mark_installed']);
 const CLOSED_STATUSES = new Set(['completed', 'rejected', 'cancelled']);
 const HISTORY_DECISION_LABELS = {
-  completed: 'Approuvee',
+  completed: 'Terminee',
   rejected: 'Refusee',
-  cancelled: 'Refusee',
+  cancelled: 'Annulee',
 };
 const HISTORY_DECISION_STYLE = {
   completed: { color: '#4ade80', bg: 'rgba(74,222,128,0.14)', border: '#4ade80' },
@@ -107,6 +109,11 @@ function isIsoLikeDate(value) {
 function isInstallationDateAction(action) {
   const value = String(action || '').trim().toLowerCase();
   return value === 'approved_waiting_installation';
+}
+
+function isReasonAction(action) {
+  const value = String(action || '').trim().toLowerCase();
+  return value === 'rejected' || value === 'cancelled';
 }
 
 // JURY-FUNC: Transforme/formate les donnees pour: format admin info value.
@@ -955,22 +962,52 @@ export default function RequestsPage({ mode = 'auto' }) {
         throw new Error(payload?.detail || 'Action admin impossible.');
       }
 
+      const updatedItem = await response.json().catch(() => null);
       const nextStatus =
         action === 'complete'
           ? 'completed'
           : action === 'mark_installed'
             ? 'mark_installed'
             : action;
+      const resolvedStatus = String(updatedItem?.status || nextStatus).toLowerCase();
+      const optimisticUpdatedItem = {
+        ...(updatedItem || {}),
+        status: updatedItem?.status || nextStatus,
+        admin_note: updatedItem?.admin_note ?? (adminMeta || null),
+      };
       setItems((current) =>
         (Array.isArray(current) ? current : []).map((item) => {
           if (Number(item?.id) !== Number(requestId)) return item;
           return {
             ...item,
-            status: nextStatus,
-            admin_note: adminMeta || item?.admin_note || null,
+            ...optimisticUpdatedItem,
           };
         })
       );
+      setRequestDetailsDialog((current) => {
+        if (!current.open || Number(current.item?.id) !== Number(requestId)) return current;
+        const targetStatus = String(adminFilters.status || '').trim().toLowerCase();
+        const stillInActiveView = ACTIVE_STATUSES.has(resolvedStatus);
+        const stillMatchesStatusFilter = !targetStatus || resolvedStatus === targetStatus;
+        if (isAdminView && adminListMode !== 'history' && (!stillInActiveView || !stillMatchesStatusFilter)) {
+          return {
+            open: false,
+            item: null,
+            requesterDisplay: '--',
+            requesterEmail: '--',
+            requesterPhone: '--',
+            farmDisplay: '--',
+            zoneDisplay: '--',
+          };
+        }
+        return {
+          ...current,
+          item: {
+            ...(current.item || {}),
+            ...optimisticUpdatedItem,
+          },
+        };
+      });
 
       await fetchRequests();
       return true;
@@ -1023,9 +1060,12 @@ export default function RequestsPage({ mode = 'auto' }) {
     const actionDate = String(adminActionDialog.actionDate || '').trim();
     const today = todayInputDate();
 
-    if (action === 'rejected') {
+    if (isReasonAction(action)) {
       if (!reason) {
-        setAdminActionDialog((current) => ({ ...current, error: 'Raison de refus obligatoire.' }));
+        setAdminActionDialog((current) => ({
+          ...current,
+          error: action === 'cancelled' ? 'Raison d annulation obligatoire.' : 'Raison de refus obligatoire.',
+        }));
         return;
       }
     } else if (!actionDate) {
@@ -1050,14 +1090,16 @@ export default function RequestsPage({ mode = 'auto' }) {
     }
     const action = String(adminActionDialog.action || '').toLowerCase();
     const adminMeta =
-      action === 'rejected'
+      isReasonAction(action)
         ? String(adminActionDialog.reason || '').trim()
         : String(adminActionDialog.actionDate || '').trim();
 
     if (!adminMeta) {
       setAdminActionDialog((current) => ({
         ...current,
-        error: action === 'rejected' ? 'Raison de refus obligatoire.' : 'Date obligatoire pour cette action.',
+        error: isReasonAction(action)
+          ? (action === 'cancelled' ? 'Raison d annulation obligatoire.' : 'Raison de refus obligatoire.')
+          : 'Date obligatoire pour cette action.',
       }));
       return;
     }
@@ -1139,29 +1181,29 @@ export default function RequestsPage({ mode = 'auto' }) {
     const status = String(item.status || '').toLowerCase();
     const requestType = String(item.type || '').toLowerCase();
     const buttons = [];
-    const installationRequiredTypes = new Set(['maintenance_node', 'extension_zone']);
+    const requiresInstallation = INSTALLATION_REQUEST_TYPES.has(requestType);
 
     if (status === 'pending') {
-      // Approval now goes directly to installation waiting workflow
-      // to capture intervention/install date in a structured way.
-      buttons.push({ key: 'approved_waiting_installation', label: 'Approuver', color: '#4ade80' });
+      buttons.push({
+        key: requiresInstallation ? 'approved_waiting_installation' : 'approved',
+        label: 'Approuver',
+        color: '#4ade80',
+      });
       buttons.push({ key: 'rejected', label: 'Refuser', color: T.danger });
     } else if (status === 'approved') {
-      if (installationRequiredTypes.has(requestType)) {
-        buttons.push({ key: 'approved_waiting_installation', label: 'En attente installation', color: '#f59e0b' });
+      if (requiresInstallation) {
+        buttons.push({ key: 'approved_waiting_installation', label: 'Planifier installation', color: '#f59e0b' });
       } else {
         buttons.push({ key: 'complete', label: 'Terminer', color: '#4ade80' });
       }
-      buttons.push({ key: 'cancelled', label: 'Annuler', color: '#f87171' });
+      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
     } else if (status === 'approved_waiting_installation') {
-      buttons.push({ key: 'mark_installed', label: 'Marquer installee', color: '#22d3ee' });
-      buttons.push({ key: 'cancelled', label: 'Annuler', color: '#f87171' });
+      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
     } else if (status === 'mark_installed') {
-      buttons.push({ key: 'complete', label: 'Terminer', color: '#4ade80' });
-      buttons.push({ key: 'cancelled', label: 'Annuler', color: '#f87171' });
-    } else if (status === 'rejected' || status === 'cancelled') {
-      buttons.push({ key: 'approved', label: 'Approuver', color: '#4ade80' });
-      buttons.push({ key: 'pending', label: 'Remettre en attente', color: '#fbbf24' });
+      if (!requiresInstallation) {
+        buttons.push({ key: 'complete', label: 'Terminer', color: '#4ade80' });
+      }
+      buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: '#f87171' });
     }
 
     if (!buttons.length) return null;
@@ -1701,10 +1743,36 @@ export default function RequestsPage({ mode = 'auto' }) {
               border: `1px solid ${T.border}`,
               borderRadius: 14,
               padding: 16,
+              position: 'relative',
               display: 'grid',
               gap: 12,
             }}
           >
+            <button
+              type="button"
+              onClick={closeRequestDetailsDialog}
+              aria-label="Fermer"
+              title="Fermer"
+              style={{
+                position: 'sticky',
+                top: 0,
+                justifySelf: 'end',
+                zIndex: 2,
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                border: `1px solid ${T.border}`,
+                background: 'rgba(5,12,9,0.92)',
+                color: T.text,
+                fontSize: 20,
+                lineHeight: '28px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                marginBottom: -46,
+              }}
+            >
+              &times;
+            </button>
             {(() => {
               const item = requestDetailsDialog.item;
               const status = String(item?.status || '').toLowerCase();
@@ -1808,24 +1876,24 @@ export default function RequestsPage({ mode = 'auto' }) {
                     </div>
                   ) : null}
 
-                  {isAdminView ? renderAdminActions(item) : null}
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button
-                      onClick={closeRequestDetailsDialog}
+                  {isAdminView && INSTALLATION_REQUEST_TYPES.has(requestType) && ['approved_waiting_installation', 'mark_installed'].includes(status) ? (
+                    <div
                       style={{
-                        border: `1px solid ${T.border}`,
-                        background: 'transparent',
-                        color: T.textSub,
-                        borderRadius: 8,
-                        padding: '8px 12px',
+                        border: '1px solid rgba(245,158,11,0.35)',
+                        background: 'rgba(245,158,11,0.10)',
+                        color: '#fcd34d',
+                        borderRadius: 10,
+                        padding: '9px 10px',
+                        fontSize: 12,
                         fontWeight: 700,
-                        cursor: 'pointer',
                       }}
                     >
-                      Fermer
-                    </button>
-                  </div>
+                      Confirmation automatique: la demande sera cloturee apres reception des donnees reelles du noeud installe.
+                    </div>
+                  ) : null}
+
+                  {isAdminView ? renderAdminActions(item) : null}
+
                 </>
               );
             })()}
@@ -1849,7 +1917,11 @@ export default function RequestsPage({ mode = 'auto' }) {
         >
           {(() => {
             const actionLabel = ADMIN_ACTION_LABELS[adminActionDialog.action] || adminActionDialog.action;
-            const isRejectedAction = String(adminActionDialog.action || '').toLowerCase() === 'rejected';
+            const actionKey = String(adminActionDialog.action || '').toLowerCase();
+            const needsReason = isReasonAction(actionKey);
+            const isPasswordStep = Boolean(adminActionDialog.passwordStep);
+            const reasonLabel = actionKey === 'cancelled' ? 'Raison d annulation' : 'Raison du refus';
+            const firstStepButtonLabel = needsReason ? 'Valider raison' : 'Valider date';
             return (
               <div
                 style={{
@@ -1862,9 +1934,35 @@ export default function RequestsPage({ mode = 'auto' }) {
                   boxShadow: '0 28px 52px rgba(0,0,0,0.5)',
                   display: 'grid',
                   gap: 12,
+                  position: 'relative',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={closeAdminActionDialog}
+                  disabled={adminActionDialog.busy}
+                  aria-label="Fermer"
+                  title="Fermer"
+                  style={{
+                    position: 'absolute',
+                    top: 12,
+                    right: 12,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    border: `1px solid ${T.border}`,
+                    background: 'rgba(5,12,9,0.92)',
+                    color: T.text,
+                    fontSize: 20,
+                    lineHeight: '28px',
+                    fontWeight: 800,
+                    cursor: adminActionDialog.busy ? 'not-allowed' : 'pointer',
+                    opacity: adminActionDialog.busy ? 0.55 : 1,
+                  }}
+                >
+                  &times;
+                </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', paddingRight: 44 }}>
                   <div>
                     <div style={{ fontSize: 19, fontWeight: 900, color: T.text }}>Validation administrateur</div>
                     <div style={{ color: T.textSub, fontSize: 13, marginTop: 3 }}>
@@ -1883,7 +1981,7 @@ export default function RequestsPage({ mode = 'auto' }) {
                         color: !adminActionDialog.passwordStep ? '#86efac' : T.textMuted,
                       }}
                     >
-                      1/2 Détails
+                      1/2 Details
                     </span>
                     <span
                       style={{
@@ -1911,29 +2009,44 @@ export default function RequestsPage({ mode = 'auto' }) {
                     gap: 8,
                   }}
                 >
-                  {isRejectedAction ? (
-                    <CompactField label="Raison du refus (obligatoire)" fullWidth>
-                      <textarea
-                        value={adminActionDialog.reason}
-                        onChange={(event) => setAdminActionDialog((current) => ({ ...current, reason: event.target.value, error: '' }))}
-                        rows={3}
-                        placeholder="Ex: informations insuffisantes pour valider."
-                        style={{ ...inputStyle, resize: 'vertical' }}
-                      />
-                    </CompactField>
+                  {!isPasswordStep ? (
+                    needsReason ? (
+                      <CompactField label={`${reasonLabel} (obligatoire)`} fullWidth>
+                        <textarea
+                          value={adminActionDialog.reason}
+                          onChange={(event) => setAdminActionDialog((current) => ({ ...current, reason: event.target.value, error: '' }))}
+                          rows={3}
+                          placeholder={actionKey === 'cancelled' ? 'Ex: demande annulee apres verification admin.' : 'Ex: informations insuffisantes pour valider.'}
+                          style={{ ...inputStyle, resize: 'vertical' }}
+                        />
+                      </CompactField>
+                    ) : (
+                      <CompactField label="Date action (obligatoire)" fullWidth>
+                        <input
+                          type="date"
+                          value={adminActionDialog.actionDate}
+                          min={isInstallationDateAction(adminActionDialog.action) ? todayInputDate() : undefined}
+                          onChange={(event) => setAdminActionDialog((current) => ({ ...current, actionDate: event.target.value, error: '' }))}
+                          style={inputStyle}
+                        />
+                      </CompactField>
+                    )
                   ) : (
-                    <CompactField label="Date action (obligatoire)" fullWidth>
-                      <input
-                        type="date"
-                        value={adminActionDialog.actionDate}
-                        min={isInstallationDateAction(adminActionDialog.action) ? todayInputDate() : undefined}
-                        onChange={(event) => setAdminActionDialog((current) => ({ ...current, actionDate: event.target.value, error: '' }))}
-                        style={inputStyle}
-                      />
+                    <CompactField label={needsReason ? `${reasonLabel} confirmee` : 'Date confirmee'} fullWidth>
+                      <div
+                        style={{
+                          ...inputStyle,
+                          minHeight: 40,
+                          display: 'flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        {needsReason ? (adminActionDialog.reason || '--') : (adminActionDialog.actionDate || '--')}
+                      </div>
                     </CompactField>
                   )}
 
-                  {adminActionDialog.passwordStep ? (
+                  {isPasswordStep ? (
                     <CompactField label="Mot de passe admin (obligatoire)" fullWidth>
                       <input
                         type="password"
@@ -1949,7 +2062,7 @@ export default function RequestsPage({ mode = 'auto' }) {
                   ) : null}
                 </div>
 
-                {adminActionDialog.passwordStep ? (
+                {isPasswordStep ? (
                   <div
                     style={{
                       border: '1px solid rgba(34,211,238,0.35)',
@@ -1994,9 +2107,9 @@ export default function RequestsPage({ mode = 'auto' }) {
                       cursor: adminActionDialog.busy ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    Annuler
+                    Fermer
                   </button>
-                  {adminActionDialog.passwordStep ? (
+                  {isPasswordStep ? (
                     <button
                       onClick={() =>
                         setAdminActionDialog((current) => ({ ...current, passwordStep: false, adminPassword: '', error: '' }))
@@ -2015,7 +2128,7 @@ export default function RequestsPage({ mode = 'auto' }) {
                     </button>
                   ) : null}
                   <button
-                    onClick={adminActionDialog.passwordStep ? confirmAdminAction : continueAdminAction}
+                    onClick={isPasswordStep ? confirmAdminAction : continueAdminAction}
                     disabled={adminActionDialog.busy}
                     style={{
                       border: 'none',
@@ -2028,7 +2141,7 @@ export default function RequestsPage({ mode = 'auto' }) {
                       opacity: adminActionDialog.busy ? 0.75 : 1,
                     }}
                   >
-                    {adminActionDialog.busy ? 'Traitement...' : (adminActionDialog.passwordStep ? 'Valider action' : 'Continuer')}
+                    {adminActionDialog.busy ? 'Traitement...' : (isPasswordStep ? 'Confirmer action' : firstStepButtonLabel)}
                   </button>
                 </div>
               </div>

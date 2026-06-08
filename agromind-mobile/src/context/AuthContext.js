@@ -12,6 +12,7 @@ const AuthContext = createContext(null);
 const debugLog = (...args) => {
   if (__DEV__) console.log(...args);
 };
+const LOGIN_TIMEOUT_MS = 90000;
 
 // JURY-FUNC: Transforme/formate les donnees pour: login failure.
 const normalizeLoginFailure = (detail) => {
@@ -150,10 +151,11 @@ export function AuthProvider({ children }) {
     try {
       debugLog('[Auth] Attempting login for:', identifier);
       debugLog('[Auth] API base URL:', API_URL);
-      const response = await api.post('/api/auth/login', {
+      const payload = {
         email: String(identifier || '').trim(),
         password,
-      });
+      };
+      const response = await api.post('/api/auth/login', payload, { timeout: LOGIN_TIMEOUT_MS });
       debugLog('[Auth] Login response status:', response.status);
 
       if (response.data?.status === 'success') {
@@ -165,6 +167,33 @@ export function AuthProvider({ children }) {
       console.warn('[Auth] Login failed:', response.data);
       return normalizeLoginFailure(response.data?.detail || response.data?.message);
     } catch (error) {
+      const isTimeout =
+        error?.code === 'ECONNABORTED' ||
+        String(error?.message || '').toLowerCase().includes('timeout');
+
+      if (!error.response && isTimeout) {
+        try {
+          debugLog('[Auth] Login timeout. Waking backend then retrying once.');
+          await api.get('/', { timeout: 60000 });
+          const retryResponse = await api.post('/api/auth/login', {
+            email: String(identifier || '').trim(),
+            password,
+          }, { timeout: LOGIN_TIMEOUT_MS });
+
+          if (retryResponse.data?.status === 'success') {
+            debugLog('[Auth] Login successful after retry');
+            const normalizedUser = await persistSession(retryResponse.data.user, retryResponse.data.access_token);
+            if (mountedRef.current) setUser(normalizedUser);
+            return { success: true, user: normalizedUser };
+          }
+          return normalizeLoginFailure(retryResponse.data?.detail || retryResponse.data?.message);
+        } catch (retryError) {
+          const retryDetail = retryError.response?.data?.detail || retryError.message;
+          console.error('[Auth] Login Retry Error:', retryDetail);
+          if (retryError.response) return normalizeLoginFailure(retryDetail);
+        }
+      }
+
       const detail = error.response?.data?.detail || error.message;
       console.error('[Auth] Login Error:', detail);
       if (!error.response) {
@@ -172,7 +201,7 @@ export function AuthProvider({ children }) {
         return {
           success: false,
           reason: 'network',
-          message: 'Connexion au serveur impossible. Verifiez le reseau et relancez.',
+          message: 'Connexion au serveur impossible ou serveur en demarrage. Reessayez dans quelques instants.',
         };
       }
       return normalizeLoginFailure(detail);

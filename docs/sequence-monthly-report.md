@@ -8,20 +8,17 @@ title AgroMind - Diagramme de Sequence (Rapport Mensuel)
 autonumber
 
 actor "Agriculteur" as User
-participant "MonthlyReport.jsx" as Front
+participant "Web MonthlyReport.jsx / Mobile Reports.js" as Front
 participant "API /api/reports" as API
 participant "Security get_current_user" as Auth
-database "DB (Users/Farms/Zones/Measurements/Predictions/Alerts)" as DB
-participant "Navigateur (window.print)" as Browser
+database "DB (Farms/Zones/Measurements/Alerts/Predictions/MonthlyWater)" as DB
+participant "Export Web\nhtml2canvas + jsPDF" as WebPdf
+participant "Export Mobile\nExpo Print + Sharing" as MobilePdf
 
-User -> Front: Choisir mois + cliquer "Generer rapport"
-Front -> Front: Lire token (sf_token/access_token)
-
-alt Scope ferme
-  Front -> API: GET /monthly/farm/{farm_id}?month=YYYY-MM + Bearer token
-else Scope zone
-  Front -> API: GET /monthly/{zone_id}?month=YYYY-MM + Bearer token
-end
+User -> Front: Choisir un mois
+Front -> Front: Lire token et ferme/zone
+Front -> API: GET /monthly-water?month=YYYY-MM&farm_id=...
+Front -> API: GET /monthly/farm/{farm_id}?month=YYYY-MM&include_text=true
 
 API -> Auth: Verifier JWT + utilisateur courant
 Auth -> DB: Charger utilisateur
@@ -30,35 +27,37 @@ DB --> Auth: user / none
 alt Token invalide/expire
   Auth --> API: 401 Unauthorized
   API --> Front: 401
-  Front -> Front: logout()
-  Front --> User: "Session expiree. Reconnecte-toi."
+  Front --> User: Session expiree
 else Token valide
-  API -> DB: Verifier acces (zone/farm appartient au user)
-  alt Acces refuse
-    DB --> API: mismatch
-    API --> Front: 403 Access denied
-    Front --> User: Message erreur
-  else Ressource introuvable
-    DB --> API: none
-    API --> Front: 404 Not found
-    Front --> User: Message erreur
-  else OK
-    API -> DB: Requetes predictions+alertes du mois
-    API -> API: Calcul KPI (score, status, alertes, ressources, recommandations)
-    API --> Front: 200 JSON rapport
-    Front -> Front: setReport(report)
-    Front --> User: Affichage dashboard rapport
-  end
+  API -> DB: Verifier acces ferme/zone
+  API -> DB: Charger mesures, alertes, predictions, compteurs eau
+  API -> API: Calcul KPI, alertes, eau, recommandations
+  API --> Front: 200 JSON rapport + compteurs
+  Front --> User: Affichage du rapport mensuel
+end
+
+== Validation compteurs eau ==
+alt Mois passe deja valide
+  Front --> User: Champs verrouilles, consultation/export uniquement
+else Mois courant ou mois passe non valide
+  User -> Front: Saisir debut, fin, ajouts eau
+  Front -> API: PUT /monthly-water
+  API -> DB: Enregistrer compteurs mensuels
+  API --> Front: Compteurs valides
 end
 
 == Export PDF ==
-User -> Front: Cliquer "Exporter PDF"
-Front -> Front: Verifier compteurs eau (mois courant + precedent)
-alt Donnees eau incompletes
-  Front --> User: Export desactive
-else Donnees valides
-  Front -> Browser: window.print()
-  Browser --> User: Boite impression / PDF
+User -> Front: Cliquer Exporter le rapport
+alt Mois courant/futur ou compteurs invalides
+  Front --> User: Export final indisponible
+else Mois passe + compteurs valides
+  alt Web
+    Front -> WebPdf: Capturer le rapport et generer PDF
+    WebPdf --> User: Telechargement PDF
+  else Mobile
+    Front -> MobilePdf: Generer PDF depuis HTML puis partager
+    MobilePdf --> User: Partage du PDF
+  end
 end
 
 @enduml

@@ -14,6 +14,7 @@ import { LineChart } from 'react-native-gifted-charts';
 import { Calendar, TrendingUp, ChevronLeft, ChevronRight, AlertCircle, Download } from 'lucide-react-native';
 import api from '../api/api';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 const { width } = Dimensions.get('window');
@@ -785,10 +786,18 @@ export default function Reports() {
 </body>
 </html>`;
 
-      const fileUri = FileSystem.documentDirectory + `agromind-report-${month}-${farmId}.html`;
-      await FileSystem.writeAsStringAsync(fileUri, html);
+      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      let fileUri = uri;
+      try {
+        const targetUri = FileSystem.documentDirectory + `agromind-report-${month}-${farmId}.pdf`;
+        await FileSystem.copyAsync({ from: uri, to: targetUri });
+        fileUri = targetUri;
+      } catch (copyError) {
+        console.warn('Copie PDF rapport:', copyError?.message || copyError);
+      }
+
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, { UTI: 'public.html', mimeType: 'text/html' });
+        await Sharing.shareAsync(fileUri, { UTI: 'com.adobe.pdf', mimeType: 'application/pdf' });
       } else {
         setError("Le partage n'est pas disponible sur cet appareil.");
       }

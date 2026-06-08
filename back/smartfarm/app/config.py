@@ -82,8 +82,8 @@ class Settings(BaseSettings):
 
     # URL de la base: PostgreSQL en production, SQLite local si rien n'est configure.
     database_url: str = os.getenv(
-        "DATABASE_URL",
-        "sqlite:///./smartfarm.db",
+        "DATABASE_URL_OVERRIDE",
+        os.getenv("DATABASE_URL", "sqlite:///./smartfarm.db"),
     )
 
     # Parametres JWT: signature du token, algorithme et duree d'expiration.
@@ -217,6 +217,8 @@ class Settings(BaseSettings):
 
 # Objet global importe par le reste du backend: from app.config import settings.
 settings = Settings()
+if os.getenv("DATABASE_URL_OVERRIDE"):
+    settings.database_url = os.getenv("DATABASE_URL_OVERRIDE")
 
 
 

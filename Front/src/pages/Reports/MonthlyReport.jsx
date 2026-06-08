@@ -78,6 +78,12 @@ function prevMonth(mv) {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+function monthIndexValue(mv) {
+  if (!/^\d{4}-\d{2}$/.test(mv || '')) return 0;
+  const [year, month] = mv.split('-').map(Number);
+  return year * 12 + month;
+}
+
 // JURY-FUNC: Orchestre la logique metier pour: water from entry.
 function waterFromEntry(entry) {
   try {
@@ -187,6 +193,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   const [waterEnd, setWaterEnd] = useState('');
   const [waterAdditions, setWaterAdditions] = useState(['']);
   const [prevWaterEntry, setPrevWaterEntry] = useState(null);
+  const [waterEntryExists, setWaterEntryExists] = useState(false);
   const [waterSyncError, setWaterSyncError] = useState('');
   const [waterDirty, setWaterDirty] = useState(false);
   const [waterSaving, setWaterSaving] = useState(false);
@@ -235,6 +242,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
         } else {
           setWaterAdditions(['']);
         }
+        setWaterEntryExists(Boolean(currentPayload?.exists));
         setWaterDirty(false);
         setPrevWaterEntry(prevPayload?.exists ? prevPayload : null);
       } catch (e) {
@@ -242,6 +250,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
         setWaterStart('');
         setWaterEnd('');
         setWaterAdditions(['']);
+        setWaterEntryExists(false);
         setWaterDirty(false);
         setPrevWaterEntry(null);
         setWaterSyncError(e.message || 'Erreur synchronisation eau.');
@@ -279,7 +288,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: null,
         reliability: 'NONE',
-        methodLabel: 'DonnÃ©es en attente',
+        methodLabel: 'Donnees en attente',
         issue: 'empty',
       };
     }
@@ -292,7 +301,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: null,
         reliability: 'LOW',
-        methodLabel: 'DonnÃ©es incomplÃ¨tes',
+        methodLabel: 'Donnees incompletes',
         issue: 'missing_start_end',
       };
     }
@@ -301,7 +310,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: null,
         reliability: 'LOW',
-        methodLabel: 'Valeurs Ã  vÃ©rifier',
+        methodLabel: 'Valeurs a verifier',
         issue: 'invalid_start_end',
       };
     }
@@ -310,7 +319,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: null,
         reliability: 'LOW',
-        methodLabel: 'Ajustements Ã  vÃ©rifier',
+        methodLabel: 'Ajustements a verifier',
         issue: 'invalid_added',
       };
     }
@@ -321,14 +330,14 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
         return {
           used: null,
           reliability: 'LOW',
-          methodLabel: 'Valeurs Ã  corriger',
+          methodLabel: 'Valeurs a corriger',
           issue: 'negative_result',
         };
       }
       return {
         used: exact,
         reliability: 'HIGH',
-        methodLabel: "Calcul d'aprÃ¨s relevÃ©s",
+        methodLabel: "Calcul d'apres releves",
         issue: null,
       };
     }
@@ -337,7 +346,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       return {
         used: +(s - e).toFixed(2),
         reliability: 'MEDIUM',
-        methodLabel: 'Estimation calculÃ©e',
+        methodLabel: 'Estimation calculee',
         issue: null,
       };
     }
@@ -359,6 +368,13 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
   const waterMethodLabel = waterCalc.methodLabel;
   const waterCanExport = waterReliability === 'HIGH' || waterReliability === 'MEDIUM';
   const waterInvalid = waterReliability === 'LOW';
+  const currentMonth = toMonthValue(new Date());
+  const selectedMonthIndex = monthIndexValue(month);
+  const currentMonthIndex = monthIndexValue(currentMonth);
+  const isPastMonth = selectedMonthIndex < currentMonthIndex;
+  const isFutureMonth = selectedMonthIndex > currentMonthIndex;
+  const reportLocked = isPastMonth && waterEntryExists;
+  const waterFormEditable = !reportLocked && !isFutureMonth;
 
   useEffect(() => {
     if (document.getElementById('agromind-print-css')) return undefined;
@@ -460,7 +476,14 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
           ]
         : [];
 
-  const canExport = !loading && !exporting && !waterSaving && waterCanExport && !waterDirty;
+  const canExport =
+    Boolean(report) &&
+    isPastMonth &&
+    !loading &&
+    !exporting &&
+    !waterSaving &&
+    waterCanExport &&
+    !waterDirty;
 
   const hasRealData =
     Number(health.avg_score || 0) > 0 ||
@@ -519,6 +542,16 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     setWaterSyncError('');
     setWaterInfo('');
 
+    if (reportLocked) {
+      setWaterInfo('Rapport deja depose: les compteurs sont verrouilles.');
+      return;
+    }
+
+    if (isFutureMonth) {
+      setWaterSyncError('Impossible de saisir les compteurs pour un mois futur.');
+      return;
+    }
+
     if (waterCalc.issue && waterCalc.issue !== 'empty') {
       setWaterSyncError(waterWarningText);
       return;
@@ -543,6 +576,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
           throw new Error('Session expiree. Reconnecte-toi.');
         }
         if (!delRes.ok) throw new Error('Suppression eau impossible.');
+        setWaterEntryExists(false);
       } else {
         const putRes = await fetch(baseUrl, {
           method: 'PUT',
@@ -567,10 +601,11 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
           const payload = await putRes.json().catch(() => ({}));
           throw new Error(payload?.detail || 'Validation compteur impossible.');
         }
+        setWaterEntryExists(true);
       }
 
       setWaterDirty(false);
-      setWaterInfo('Compteur valide et enregistre pour ce mois.');
+      setWaterInfo(isPastMonth ? 'Compteur valide. Rapport final pret pour export.' : 'Compteur enregistre pour le mois en cours.');
       await fetchReport();
     } catch (e) {
       setWaterSyncError(e.message || 'Erreur synchronisation eau.');
@@ -582,6 +617,9 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     zoneId,
     month,
     waterScopeQuery,
+    reportLocked,
+    isFutureMonth,
+    isPastMonth,
     waterCalc.issue,
     waterWarningText,
     waterStart,
@@ -594,6 +632,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle water start change.
   const handleWaterStartChange = (e) => {
+    if (!waterFormEditable) return;
     setWaterStart(e.target.value);
     setWaterDirty(true);
     setWaterInfo('');
@@ -602,6 +641,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle water end change.
   const handleWaterEndChange = (e) => {
+    if (!waterFormEditable) return;
     setWaterEnd(e.target.value);
     setWaterDirty(true);
     setWaterInfo('');
@@ -610,6 +650,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle water added change.
   const handleWaterAddedChange = (index, value) => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => prev.map((entry, i) => (i === index ? value : entry)));
     setWaterDirty(true);
     setWaterInfo('');
@@ -618,6 +659,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle add water addition.
   const handleAddWaterAddition = () => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => [...prev, '']);
     setWaterDirty(true);
     setWaterInfo('');
@@ -626,6 +668,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle remove water addition.
   const handleRemoveWaterAddition = (index) => {
+    if (!waterFormEditable) return;
     setWaterAdditions((prev) => {
       const next = prev.filter((_, i) => i !== index);
       return next.length > 0 ? next : [''];
@@ -637,7 +680,13 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   const exportBlockReason = waterDirty
     ? 'Valide d abord les compteurs du mois avant export.'
-    : waterWarningText;
+    : !isPastMonth
+      ? 'Le rapport final ne peut etre exporte qu apres la fin du mois.'
+      : !waterCanExport
+        ? waterWarningText
+        : !report
+          ? 'Rapport indisponible pour ce mois.'
+          : '';
 
   const watchPoints = [];
   if ((alerts.critical || 0) > 0) watchPoints.push(`${alerts.critical} alerte(s) urgente(s) a traiter rapidement.`);
@@ -696,7 +745,10 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
 
   // JURY-FUNC: Orchestre la logique metier pour: handle export with auto generate.
   const handleExportWithAutoGenerate = async () => {
-    if (!waterCanExport || waterDirty || loading || waterSaving || exporting) return;
+    if (!canExport) {
+      if (exportBlockReason) setError(exportBlockReason);
+      return;
+    }
 
     setExporting(true);
     try {
@@ -707,8 +759,14 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
     }
   };
 
-  const waterValidationStatus = waterDirty ? 'Compteur non valide' : 'Compteur valide';
-  const waterValidationColor = waterDirty ? '#b45309' : '#15803d';
+  const waterValidationStatus = reportLocked
+    ? 'Rapport depose - verrouille'
+    : waterDirty
+      ? 'Compteur non valide'
+      : waterEntryExists
+        ? 'Compteur valide'
+        : 'Compteur en attente';
+  const waterValidationColor = reportLocked ? '#15803d' : waterDirty ? '#b45309' : waterEntryExists ? '#15803d' : '#64748b';
 
   return (
     <div style={{ padding: 24, background: 'radial-gradient(circle at top left, #0d2713 0%, #04100b 45%, #020704 100%)', minHeight: '100vh', color: T.text || '#0f172a' }}>
@@ -742,7 +800,17 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               placeholder="ex: 1200"
               value={waterStart}
               onChange={handleWaterStartChange}
-              style={{ border: '1px solid #d1d5db', borderRadius: 8, padding: '8px 10px', fontSize: 13, width: 140, background: '#fff' }}
+              disabled={!waterFormEditable}
+              style={{
+                border: '1px solid #d1d5db',
+                borderRadius: 8,
+                padding: '8px 10px',
+                fontSize: 13,
+                width: 140,
+                background: waterFormEditable ? '#fff' : '#e2e8f0',
+                opacity: waterFormEditable ? 1 : 0.65,
+                cursor: waterFormEditable ? 'text' : 'not-allowed',
+              }}
             />
           </div>
 
@@ -753,7 +821,17 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               placeholder="ex: 980"
               value={waterEnd}
               onChange={handleWaterEndChange}
-              style={{ border: `1px solid ${waterInvalid ? '#b45309' : '#d1d5db'}`, borderRadius: 8, padding: '8px 10px', fontSize: 13, width: 140, background: '#fff' }}
+              disabled={!waterFormEditable}
+              style={{
+                border: `1px solid ${waterInvalid ? '#b45309' : '#d1d5db'}`,
+                borderRadius: 8,
+                padding: '8px 10px',
+                fontSize: 13,
+                width: 140,
+                background: waterFormEditable ? '#fff' : '#e2e8f0',
+                opacity: waterFormEditable ? 1 : 0.65,
+                cursor: waterFormEditable ? 'text' : 'not-allowed',
+              }}
             />
           </div>
 
@@ -769,35 +847,23 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
                     placeholder={index === 0 ? 'ex: 250' : 'ex: 120'}
                     value={value}
                     onChange={(e) => handleWaterAddedChange(index, e.target.value)}
+                    disabled={!waterFormEditable}
                     style={{
                       border: `1px solid ${waterCalc.issue === 'invalid_added' ? '#b45309' : '#d1d5db'}`,
                       borderRadius: 8,
                       padding: '8px 10px',
                       fontSize: 13,
                       width: 140,
-                      background: '#fff',
+                      background: waterFormEditable ? '#fff' : '#e2e8f0',
+                      opacity: waterFormEditable ? 1 : 0.65,
+                      cursor: waterFormEditable ? 'text' : 'not-allowed',
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={handleAddWaterAddition}
-                    style={{
-                      border: '1px solid #166534',
-                      borderRadius: 8,
-                      padding: '6px 9px',
-                      background: '#ecfdf3',
-                      color: '#166534',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                    title="Ajouter une autre valeur"
-                  >
-                    +
-                  </button>
                   {waterAdditions.length > 1 ? (
                     <button
                       type="button"
                       onClick={() => handleRemoveWaterAddition(index)}
+                      disabled={!waterFormEditable}
                       style={{
                         border: '1px solid #b91c1c',
                         borderRadius: 8,
@@ -805,7 +871,8 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
                         background: '#fef2f2',
                         color: '#b91c1c',
                         fontWeight: 800,
-                        cursor: 'pointer',
+                        cursor: waterFormEditable ? 'pointer' : 'not-allowed',
+                        opacity: waterFormEditable ? 1 : 0.45,
                       }}
                       title="Supprimer cette valeur"
                     >
@@ -817,12 +884,31 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               <div style={{ fontSize: 11, color: '#64748b' }}>
                 Total ajouts: {waterAddedTotal !== null && additionsMeta.hasAny ? Number(waterAddedTotal.toFixed(2)) : 0} L
               </div>
+              <button
+                type="button"
+                onClick={handleAddWaterAddition}
+                disabled={!waterFormEditable}
+                style={{
+                  border: '1px solid #166534',
+                  borderRadius: 8,
+                  padding: '8px 10px',
+                  background: '#ecfdf3',
+                  color: '#166534',
+                  fontWeight: 800,
+                  cursor: waterFormEditable ? 'pointer' : 'not-allowed',
+                  opacity: waterFormEditable ? 1 : 0.45,
+                  width: 'fit-content',
+                }}
+                title="Ajouter une autre valeur"
+              >
+                + Ajouter un remplissage
+              </button>
             </div>
           </div>
 
           <button
             onClick={saveWaterInputs}
-            disabled={waterSaving || (!waterDirty && !waterSyncError)}
+            disabled={waterSaving || !waterFormEditable || (!waterDirty && !waterSyncError)}
             style={{
               border: 'none',
               borderRadius: 8,
@@ -830,12 +916,12 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
               background: '#0f4b2b',
               color: '#fff',
               fontWeight: 700,
-              cursor: waterSaving || (!waterDirty && !waterSyncError) ? 'not-allowed' : 'pointer',
-              opacity: waterSaving || (!waterDirty && !waterSyncError) ? 0.6 : 1,
+              cursor: waterSaving || !waterFormEditable || (!waterDirty && !waterSyncError) ? 'not-allowed' : 'pointer',
+              opacity: waterSaving || !waterFormEditable || (!waterDirty && !waterSyncError) ? 0.6 : 1,
               fontSize: 13,
             }}
           >
-            {waterSaving ? 'Validation...' : 'Valider compteur'}
+            {waterSaving ? 'Validation...' : reportLocked ? 'Rapport verrouille' : isFutureMonth ? 'Saisie indisponible' : 'Valider compteur'}
           </button>
 
         </div>
@@ -854,7 +940,7 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
             fontSize: 14,
           }}
         >
-          {exporting ? 'Generation...' : 'Exporter'}
+          {exporting ? 'Generation...' : isPastMonth ? 'Exporter le rapport' : 'Export final indisponible'}
         </button>
       </div>
 
@@ -870,6 +956,12 @@ export default function MonthlyReport({ zoneId, farmId, initialMonth }) {
       {!canExport && report ? (
         <div className="no-print" style={{ maxWidth: 980, margin: '0 auto 16px', padding: '10px 14px', background: '#fefce8', border: '1px solid #fcd34d', borderRadius: 8, fontSize: 13, color: '#78350f' }}>
           {exportBlockReason}
+        </div>
+      ) : null}
+
+      {reportLocked ? (
+        <div className="no-print" style={{ maxWidth: 980, margin: '0 auto 16px', padding: '10px 14px', background: '#ecfdf3', border: '1px solid #86efac', borderRadius: 8, fontSize: 13, color: '#166534' }}>
+          Rapport deja depose: les compteurs sont verrouilles. Consultation et export uniquement.
         </div>
       ) : null}
 

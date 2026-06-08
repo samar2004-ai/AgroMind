@@ -68,6 +68,7 @@ const getBaseUrl = () => {
 
 const API_URL = getBaseUrl();
 let unauthorizedHandler = null;
+const API_TIMEOUT_MS = 60000;
 
 export const setUnauthorizedHandler = (handler) => {
   unauthorizedHandler = typeof handler === 'function' ? handler : null;
@@ -75,7 +76,7 @@ export const setUnauthorizedHandler = (handler) => {
 
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 30000,
+  timeout: API_TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json',
   },

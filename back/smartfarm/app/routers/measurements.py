@@ -25,6 +25,7 @@ from ai.inference.ai_models import ml_engine
 router = APIRouter(tags=["Measurements"])
 STALE_NODE_WINDOW_MINUTES = 5
 FUTURE_DATA_TOLERANCE_MINUTES = 2
+HISTORY_LIMIT_MAX = 5000
 
 
 def _utc_iso(value: Optional[datetime]) -> Optional[str]:
@@ -33,6 +34,14 @@ def _utc_iso(value: Optional[datetime]) -> Optional[str]:
     if value.tzinfo is None:
         return value.isoformat(timespec="seconds") + "Z"
     return value.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+def _utc_naive(value: Optional[datetime]) -> Optional[datetime]:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 # JURY: Recupere la zone cible; 404 si l'identifiant n'existe pas.
@@ -529,20 +538,24 @@ def create_measurement(
 # JURY: Historique des mesures d'une zone avec controle d'acces.
 def get_zone_measurements(
     zone_id: int,
-    limit: int = Query(40, le=100),
+    limit: int = Query(500, ge=1, le=HISTORY_LIMIT_MAX),
+    start: Optional[datetime] = Query(None, description="Date debut ISO optionnelle"),
+    end: Optional[datetime] = Query(None, description="Date fin ISO optionnelle"),
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
     try:
         _ensure_zone_access(db, current_user, zone_id)
 
-        measurements = (
-            db.query(models.Measurement)
-            .filter(models.Measurement.zone_id == zone_id)
-            .order_by(desc(models.Measurement.timestamp))
-            .limit(limit)
-            .all()
-        )
+        query = db.query(models.Measurement).filter(models.Measurement.zone_id == zone_id)
+        start_dt = _utc_naive(start)
+        end_dt = _utc_naive(end)
+        if start_dt:
+            query = query.filter(models.Measurement.timestamp >= start_dt)
+        if end_dt:
+            query = query.filter(models.Measurement.timestamp < end_dt)
+
+        measurements = query.order_by(desc(models.Measurement.timestamp)).limit(limit).all()
 
         return [
             {
@@ -571,20 +584,24 @@ def get_zone_measurements(
 # JURY: Historique des mesures d'un noeud avec controle d'acces.
 def get_node_measurements(
     node_id: str,
-    limit: int = Query(40, le=100),
+    limit: int = Query(500, ge=1, le=HISTORY_LIMIT_MAX),
+    start: Optional[datetime] = Query(None, description="Date debut ISO optionnelle"),
+    end: Optional[datetime] = Query(None, description="Date fin ISO optionnelle"),
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(get_current_user),
 ):
     try:
         _ensure_node_access(db, current_user, node_id)
 
-        measurements = (
-            db.query(models.Measurement)
-            .filter(models.Measurement.node_id == node_id)
-            .order_by(desc(models.Measurement.timestamp))
-            .limit(limit)
-            .all()
-        )
+        query = db.query(models.Measurement).filter(models.Measurement.node_id == node_id)
+        start_dt = _utc_naive(start)
+        end_dt = _utc_naive(end)
+        if start_dt:
+            query = query.filter(models.Measurement.timestamp >= start_dt)
+        if end_dt:
+            query = query.filter(models.Measurement.timestamp < end_dt)
+
+        measurements = query.order_by(desc(models.Measurement.timestamp)).limit(limit).all()
 
         return [
             {

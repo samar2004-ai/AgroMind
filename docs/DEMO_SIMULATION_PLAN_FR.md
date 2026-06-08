@@ -67,7 +67,7 @@ Ensuite dans le Front:
 1. Ouvre `Rapports mensuels`
 2. Choisis le mois (ex: `avril 2026`)
 3. Clique `Generer rapport`
-4. Clique `Exporter HTML`
+4. Clique `Exporter le rapport` pour obtenir le PDF
 
 ## Resultat attendu par scenario
 1. `normal`

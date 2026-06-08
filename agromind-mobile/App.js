@@ -43,12 +43,13 @@ import { CROPS_LIST, SOIL_TYPES as SIGNUP_SOIL_TYPES } from './src/utils/signupC
 
 const ADMIN_ACTIVE_REQUEST_STATUSES = new Set(['pending', 'approved', 'approved_waiting_installation', 'mark_installed']);
 const REGISTRATION_QUERY = 'pending_review,approved_waiting_installation,active,rejected';
+const INSTALLATION_REQUEST_TYPES = new Set(['maintenance_node', 'extension_zone']);
 
 const REQUEST_STATUS_LABELS = {
   pending: 'En attente',
   approved: 'Approuvee',
   approved_waiting_installation: 'En attente installation',
-  mark_installed: 'Installee',
+  mark_installed: 'Installation confirmee',
   completed: 'Terminee',
   rejected: 'Refusee',
   cancelled: 'Annulee',
@@ -212,28 +213,38 @@ function buildRegistrationTitle(item) {
 function getRequestActions(item) {
   const status = String(item?.status || '').toLowerCase();
   const reqType = String(item?.type || '').toLowerCase();
-  const installationRequiredTypes = new Set(['maintenance_node', 'extension_zone']);
+  const requiresInstallation = INSTALLATION_REQUEST_TYPES.has(reqType);
   const buttons = [];
 
   if (status === 'pending') {
-    buttons.push({ key: 'approved', label: 'Approuver', color: COLORS.green });
+    buttons.push({
+      key: requiresInstallation ? 'approved_waiting_installation' : 'approved',
+      label: 'Approuver',
+      color: COLORS.green,
+    });
     buttons.push({ key: 'rejected', label: 'Refuser', color: COLORS.danger });
   } else if (status === 'approved') {
-    if (installationRequiredTypes.has(reqType)) {
-      buttons.push({ key: 'approved_waiting_installation', label: 'Attente installation', color: '#f59e0b' });
+    if (requiresInstallation) {
+      buttons.push({ key: 'approved_waiting_installation', label: 'Planifier installation', color: '#f59e0b' });
     } else {
       buttons.push({ key: 'complete', label: 'Terminer', color: '#34d399' });
     }
-    buttons.push({ key: 'cancelled', label: 'Annuler', color: COLORS.danger });
+    buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: COLORS.danger });
   } else if (status === 'approved_waiting_installation') {
-    buttons.push({ key: 'mark_installed', label: 'Marquer installee', color: '#22d3ee' });
-    buttons.push({ key: 'cancelled', label: 'Annuler', color: COLORS.danger });
+    buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: COLORS.danger });
   } else if (status === 'mark_installed') {
-    buttons.push({ key: 'complete', label: 'Terminer', color: '#34d399' });
-    buttons.push({ key: 'cancelled', label: 'Annuler', color: COLORS.danger });
+    if (!requiresInstallation) {
+      buttons.push({ key: 'complete', label: 'Terminer', color: '#34d399' });
+    }
+    buttons.push({ key: 'cancelled', label: 'Annuler la demande', color: COLORS.danger });
   }
 
   return buttons;
+}
+
+function isRequestReasonAction(action) {
+  const key = String(action || '').toLowerCase();
+  return key === 'rejected' || key === 'cancelled';
 }
 
 function StatusBadge({ status, labels }) {
@@ -485,9 +496,9 @@ function AdminRequestsScreen() {
       setModalError('Mot de passe admin obligatoire.');
       return;
     }
-    if (pendingAction === 'rejected') {
+    if (isRequestReasonAction(pendingAction)) {
       if (!cleanReason) {
-        setModalError('Raison de refus obligatoire.');
+        setModalError(pendingAction === 'cancelled' ? 'Raison d annulation obligatoire.' : 'Raison de refus obligatoire.');
         return;
       }
     } else if (!cleanDate) {
@@ -495,7 +506,7 @@ function AdminRequestsScreen() {
       return;
     }
 
-    const note = pendingAction === 'rejected' ? cleanReason : cleanDate;
+    const note = isRequestReasonAction(pendingAction) ? cleanReason : cleanDate;
     const requestId = selectedItem.id;
     let endpoint = '';
     let method = 'PATCH';
@@ -604,6 +615,14 @@ function AdminRequestsScreen() {
               <Text className="text-smartTextSub text-xs mt-1">Type: {toRequestTypeLabel(selectedItem.type)} | Statut: {REQUEST_STATUS_LABELS[String(selectedItem.status || '').toLowerCase()] || selectedItem.status}</Text>
             </View>
 
+            {INSTALLATION_REQUEST_TYPES.has(String(selectedItem.type || '').toLowerCase()) && ['approved_waiting_installation', 'mark_installed'].includes(String(selectedItem.status || '').toLowerCase()) ? (
+              <View className="bg-smartWarnDim border border-smartWarnBorder rounded-2xl p-3 mb-3">
+                <Text className="text-smartWarn text-xs font-bold">
+                  Confirmation automatique: la demande sera cloturee apres reception des donnees reelles du noeud installe.
+                </Text>
+              </View>
+            ) : null}
+
             <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Action admin</Text>
             <View className="flex-row flex-wrap gap-2 mb-3">
               {getRequestActions(selectedItem).map((action) => (
@@ -623,12 +642,12 @@ function AdminRequestsScreen() {
 
             {!!pendingAction ? (
               <View className="bg-smartCard/60 border border-smartCardBorder rounded-2xl p-3 mb-3">
-                {pendingAction === 'rejected' ? (
+                {isRequestReasonAction(pendingAction) ? (
                   <AdminInput
-                    label="Raison de refus"
+                    label={pendingAction === 'cancelled' ? 'Raison d annulation' : 'Raison de refus'}
                     value={reason}
                     onChangeText={setReason}
-                    placeholder="Expliquer pourquoi la demande est refusee"
+                    placeholder={pendingAction === 'cancelled' ? 'Expliquer pourquoi la demande est annulee' : 'Expliquer pourquoi la demande est refusee'}
                     multiline
                   />
                 ) : (
@@ -797,11 +816,6 @@ function AdminRegistrationsScreen() {
           admin_password: cleanPassword,
           planned_installation_at: pendingAction === 'approve' ? planned : null,
         });
-      } else if (pendingAction === 'activate') {
-        await api.patch(`/api/auth/registrations/${id}/activate`, {
-          note: cleanActionDate,
-          admin_password: cleanPassword,
-        });
       } else if (pendingAction === 'deactivate') {
         await api.patch(`/api/auth/registrations/${id}/deactivate`, {
           note: cleanReason,
@@ -820,8 +834,9 @@ function AdminRegistrationsScreen() {
 
   const detailsStatus = String(detailsItem?.status || '').toLowerCase();
   const canApprove = detailsStatus === 'pending_review';
-  const canActivate = detailsStatus === 'approved_waiting_installation';
+  const waitingInstallation = detailsStatus === 'approved_waiting_installation';
   const canDeactivate = detailsStatus === 'active';
+  const canManageRegistration = canApprove || canDeactivate;
 
   return (
     <>
@@ -909,57 +924,57 @@ function AdminRegistrationsScreen() {
               <Text className="text-smartTextSub text-xs mt-1">Installation terminee: {formatDate(detailsItem.installation_completed_at)}</Text>
             </View>
 
-            <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Action admin</Text>
-            <View className="flex-row flex-wrap gap-2 mb-3">
-              {canApprove ? (
-                <>
-                  <ActionChip
-                    label="Approuver"
-                    color={COLORS.green}
-                    active={pendingAction === 'approve'}
-                    onPress={() => {
-                      setPendingAction('approve');
-                      setModalError('');
-                    }}
-                    disabled={busy}
-                  />
-                  <ActionChip
-                    label="Refuser"
-                    color={COLORS.danger}
-                    active={pendingAction === 'reject'}
-                    onPress={() => {
-                      setPendingAction('reject');
-                      setModalError('');
-                    }}
-                    disabled={busy}
-                  />
-                </>
-              ) : null}
-              {canActivate ? (
-                <ActionChip
-                  label="Activer apres installation"
-                  color="#22d3ee"
-                  active={pendingAction === 'activate'}
-                  onPress={() => {
-                    setPendingAction('activate');
-                    setModalError('');
-                  }}
-                  disabled={busy}
-                />
-              ) : null}
-              {canDeactivate ? (
-                <ActionChip
-                  label="Desactiver client"
-                  color={COLORS.danger}
-                  active={pendingAction === 'deactivate'}
-                  onPress={() => {
-                    setPendingAction('deactivate');
-                    setModalError('');
-                  }}
-                  disabled={busy}
-                />
-              ) : null}
-            </View>
+            {waitingInstallation ? (
+              <View className="bg-smartWarnDim border border-smartWarnBorder rounded-2xl p-3 mb-3">
+                <Text className="text-smartWarn text-xs font-bold">
+                  Activation automatique apres installation reelle: le compte sera active lorsque les premieres donnees capteurs seront recues.
+                </Text>
+              </View>
+            ) : null}
+
+            {canManageRegistration ? (
+              <>
+                <Text className="text-smartTextSub text-[10px] font-black uppercase tracking-[2px] mb-2 ml-1">Action admin</Text>
+                <View className="flex-row flex-wrap gap-2 mb-3">
+                  {canApprove ? (
+                    <>
+                      <ActionChip
+                        label="Approuver"
+                        color={COLORS.green}
+                        active={pendingAction === 'approve'}
+                        onPress={() => {
+                          setPendingAction('approve');
+                          setModalError('');
+                        }}
+                        disabled={busy}
+                      />
+                      <ActionChip
+                        label="Refuser"
+                        color={COLORS.danger}
+                        active={pendingAction === 'reject'}
+                        onPress={() => {
+                          setPendingAction('reject');
+                          setModalError('');
+                        }}
+                        disabled={busy}
+                      />
+                    </>
+                  ) : null}
+                  {canDeactivate ? (
+                    <ActionChip
+                      label="Desactiver client"
+                      color={COLORS.danger}
+                      active={pendingAction === 'deactivate'}
+                      onPress={() => {
+                        setPendingAction('deactivate');
+                        setModalError('');
+                      }}
+                      disabled={busy}
+                    />
+                  ) : null}
+                </View>
+              </>
+            ) : null}
 
             {!!pendingAction ? (
               <View className="bg-smartCard/60 border border-smartCardBorder rounded-2xl p-3 mb-3">
@@ -1017,16 +1032,18 @@ function AdminRegistrationsScreen() {
               <TouchableOpacity onPress={closeDetails} disabled={busy} className="flex-1 py-3 rounded-2xl border border-smartCardBorder items-center">
                 <Text className="text-smartTextSub text-xs font-black uppercase tracking-widest">{busy ? '...' : 'Fermer'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={applyRegistrationAction}
-                disabled={busy || !pendingAction}
-                className="flex-1 py-3 rounded-2xl border border-smartGold bg-smartGold/20 items-center flex-row justify-center"
-              >
-                <ShieldCheck size={16} color={COLORS.gold} />
-                <Text className="text-smartGold text-xs font-black uppercase tracking-widest ml-2">
-                  {busy ? 'Traitement...' : 'Confirmer'}
-                </Text>
-              </TouchableOpacity>
+              {canManageRegistration ? (
+                <TouchableOpacity
+                  onPress={applyRegistrationAction}
+                  disabled={busy || !pendingAction}
+                  className="flex-1 py-3 rounded-2xl border border-smartGold bg-smartGold/20 items-center flex-row justify-center"
+                >
+                  <ShieldCheck size={16} color={COLORS.gold} />
+                  <Text className="text-smartGold text-xs font-black uppercase tracking-widest ml-2">
+                    {busy ? 'Traitement...' : 'Confirmer'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
         ) : null}

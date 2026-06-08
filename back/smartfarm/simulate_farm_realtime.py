@@ -6,6 +6,7 @@ import random
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Sequence
 
 from app.database import SessionLocal
 from app.models import Farm, Measurement, Node, User, Zone
@@ -41,6 +42,33 @@ def _safe_mid(bounds: dict | None, fallback: float) -> float:
     if hi is None:
         return float(lo)
     return (float(lo) + float(hi)) / 2.0
+
+
+def _split_csv(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _zone_name_keys(name: str | None) -> set[str]:
+    raw = str(name or "").strip().lower()
+    if not raw:
+        return set()
+    keys = {raw}
+    if raw.startswith("zone "):
+        keys.add(raw.removeprefix("zone ").strip())
+    return {key for key in keys if key}
+
+
+def _normalize_zone_names(zone_names: Sequence[str] | None) -> set[str]:
+    keys: set[str] = set()
+    for name in zone_names or []:
+        keys.update(_zone_name_keys(name))
+    return keys
+
+
+def _format_zone_list(zones: Sequence[Zone]) -> str:
+    return ", ".join(f"{zone.name or zone.id}(id={zone.id})" for zone in zones)
 
 
 def _state_from_measurement(m: Measurement | None) -> dict | None:
@@ -206,7 +234,15 @@ def _classify_state(state: dict, thresholds: dict) -> str:
     return "NORMAL"
 
 
-def _prepare_targets(db, email: str, rng: random.Random, use_last_values: bool):
+def _prepare_targets(
+    db,
+    email: str,
+    rng: random.Random,
+    use_last_values: bool,
+    *,
+    zone_ids: Sequence[int] | None = None,
+    zone_names: Sequence[str] | None = None,
+):
     user = db.query(User).filter(User.email == email).first()
     if not user:
         raise RuntimeError(f"Utilisateur introuvable: {email}")
@@ -223,6 +259,27 @@ def _prepare_targets(db, email: str, rng: random.Random, use_last_values: bool):
     )
     if not zones:
         raise RuntimeError(f"Aucune zone active sur la ferme: {farm.farm_name}")
+
+    zone_id_filter = {int(zone_id) for zone_id in zone_ids or []}
+    zone_name_filter = _normalize_zone_names(zone_names)
+    if zone_id_filter or zone_name_filter:
+        available_zones = list(zones)
+        zones = [
+            zone
+            for zone in zones
+            if (not zone_id_filter or zone.id in zone_id_filter)
+            and (not zone_name_filter or _zone_name_keys(zone.name) & zone_name_filter)
+        ]
+        if not zones:
+            filters = []
+            if zone_id_filter:
+                filters.append(f"ids={sorted(zone_id_filter)}")
+            if zone_name_filter:
+                filters.append(f"names={sorted(zone_name_filter)}")
+            raise RuntimeError(
+                f"Aucune zone active ne correspond aux filtres ({', '.join(filters)}). "
+                f"Zones disponibles: {_format_zone_list(available_zones)}"
+            )
 
     contexts: list[ZoneContext] = []
     for index, zone in enumerate(zones, start=1):
@@ -279,6 +336,9 @@ def run(
     scenario: str = "normal",
     seed: int = 42,
     use_last_values: bool = False,
+    zone_ids: Sequence[int] | None = None,
+    zone_names: Sequence[str] | None = None,
+    analyze: bool = False,
 ):
     if scenario not in SCENARIOS:
         raise RuntimeError(f"Scenario invalide: {scenario}. Choisir parmi {SCENARIOS}")
@@ -286,12 +346,23 @@ def run(
     rng = random.Random(seed)
     db = SessionLocal()
     try:
-        farm, contexts = _prepare_targets(db, email, rng=rng, use_last_values=use_last_values)
+        farm, contexts = _prepare_targets(
+            db,
+            email,
+            rng=rng,
+            use_last_values=use_last_values,
+            zone_ids=zone_ids,
+            zone_names=zone_names,
+        )
 
         print(f"[INFO] Ferme cible: {farm.farm_name} (farm_id={farm.id})")
         print(f"[INFO] Email farmer: {email}")
         print(f"[INFO] Scenario: {scenario}")
         print(f"[INFO] Nodes cibles: {len(contexts)}")
+        if zone_ids or zone_names:
+            print(f"[INFO] Zones filtrees: {_format_zone_list([ctx.zone for ctx in contexts])}")
+        if analyze:
+            print("[INFO] Analyse IA activee apres chaque cycle.")
         print("[INFO] Profils detectes:")
         for ctx in contexts:
             print(
@@ -305,6 +376,7 @@ def run(
             now = datetime.now(UTC).replace(tzinfo=None)
 
             summary_levels = {"NORMAL": 0, "WARNING": 0, "CRITICAL": 0}
+            measurement_ids: list[int] = []
             for idx, ctx in enumerate(contexts, start=1):
                 phase = (idx * math.pi) / max(2, len(contexts))
                 normal_target = _normal_target(ctx.thresholds, progress, phase)
@@ -325,20 +397,21 @@ def run(
                 ctx.node.battery_level = int(_clip(float(ctx.node.battery_level or 90) - battery_drop, 12.0, 100.0))
                 ctx.node.status = "active"
 
-                db.add(
-                    Measurement(
-                        zone_id=ctx.zone.id,
-                        node_id=ctx.node.node_id,
-                        timestamp=now,
-                        temp_air=round(ctx.state["temp_air"], 2),
-                        hum_air=round(ctx.state["hum_air"], 2),
-                        hum_sol=round(ctx.state["hum_sol"], 2),
-                        temp_sol=round(ctx.state["temp_sol"], 2),
-                        ec_sol=round(ctx.state["ec_sol"], 3),
-                        light_lux=round(ctx.state["light_lux"], 1),
-                        air_quality_ppm=round(ctx.state["air_quality_ppm"], 1),
-                    )
+                measurement = Measurement(
+                    zone_id=ctx.zone.id,
+                    node_id=ctx.node.node_id,
+                    timestamp=now,
+                    temp_air=round(ctx.state["temp_air"], 2),
+                    hum_air=round(ctx.state["hum_air"], 2),
+                    hum_sol=round(ctx.state["hum_sol"], 2),
+                    temp_sol=round(ctx.state["temp_sol"], 2),
+                    ec_sol=round(ctx.state["ec_sol"], 3),
+                    light_lux=round(ctx.state["light_lux"], 1),
+                    air_quality_ppm=round(ctx.state["air_quality_ppm"], 1),
                 )
+                db.add(measurement)
+                db.flush()
+                measurement_ids.append(int(measurement.id))
                 maybe_auto_activate_registration_on_telemetry(
                     db,
                     zone_id=ctx.zone.id,
@@ -346,6 +419,11 @@ def run(
                 )
 
             db.commit()
+            if analyze and measurement_ids:
+                from app.services.ai_service import run_ai_analysis
+
+                for measurement_id in measurement_ids:
+                    run_ai_analysis(measurement_id)
             print(
                 f"[OK] Cycle {cycle}/{cycles} | {now.isoformat()}Z | "
                 f"NORMAL={summary_levels['NORMAL']} WARNING={summary_levels['WARNING']} CRITICAL={summary_levels['CRITICAL']}"
@@ -365,6 +443,9 @@ def main():
     parser.add_argument("--cycles", type=int, default=18, help="Nombre de cycles")
     parser.add_argument("--interval", type=int, default=20, help="Intervalle en secondes")
     parser.add_argument("--seed", type=int, default=42, help="Graine aleatoire (reproductibilite)")
+    parser.add_argument("--zone-ids", default="", help="IDs de zones separes par virgule, ex: 7,8")
+    parser.add_argument("--zone-names", default="", help="Noms/lettres de zones separes par virgule, ex: Zone B,Zone C ou B,C")
+    parser.add_argument("--analyze", action="store_true", help="Declencher aussi predictions et alertes IA")
     parser.add_argument(
         "--use-last-values",
         action="store_true",
@@ -378,6 +459,9 @@ def main():
         interval=max(1, args.interval),
         seed=int(args.seed),
         use_last_values=bool(args.use_last_values),
+        zone_ids=[int(value) for value in _split_csv(args.zone_ids)],
+        zone_names=_split_csv(args.zone_names),
+        analyze=bool(args.analyze),
     )
 
 

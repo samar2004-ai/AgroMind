@@ -19,6 +19,7 @@ import SettingsFarmSetup from './pages/SettingsFarmSetup/index';
 import RequestsPage from './pages/Requests';
 import RegistrationsPage from './pages/Registrations';
 import Sidebar from './components/Sidebar';
+import { DemoBanner, DemoEntry } from './demo/DemoUI';
 
 // JURY-FUNC: Orchestre la logique metier pour: smart farm logo.
 const SmartFarmLogo = ({ size = 40, color = '#C9A84C', opacity = 1, style = {} }) => (
@@ -138,6 +139,7 @@ function Layout({ children }) {
               ))}
             </div>
           ) : null}
+          <DemoBanner />
           <div className="app-main-scroll" style={{ flex: 1, overflowY: 'auto', position: 'relative', zIndex: 1 }}>{children}</div>
         </main>
       </div>
@@ -219,6 +221,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/demo" element={<DemoEntry />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />

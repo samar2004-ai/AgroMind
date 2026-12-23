@@ -8,6 +8,7 @@ import { computeZoneStatus } from '../utils/sensorHelpers';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config/api';
 import { getAuthToken } from '../utils/authToken';
+import { demoPastMeasures, isDemo } from '../demo/demo';
 
 // JURY-FUNC: Transforme/formate les donnees pour: normalize air metric.
 const normalizeAirMetric = (value) => {
@@ -68,6 +69,17 @@ const aggregateToData = (aggregate) => {
   });
 
   return result;
+};
+
+const toHistoryEntries = (rows) => {
+  const groups = { global: makeAggregate('global') };
+  rows.forEach((row) => {
+    const key = String(row.zoneId);
+    groups[key] = groups[key] || makeAggregate(key);
+    addToAggregate(groups[key], row);
+    addToAggregate(groups.global, row);
+  });
+  return Object.values(groups).map(aggregateToData);
 };
 
 const mergeHistoryEntries = (previous, entries) => {
@@ -339,7 +351,14 @@ export function useLiveData(onNewAlert) {
         globalAvg,
         ...Object.keys(zoneAverages).map((zId) => ({ ...zoneAverages[zId], zoneId: String(zId) })),
       ];
-      setHistory((previous) => mergeHistoryEntries(previous, newHistoryEntries));
+      setHistory((previous) =>
+        mergeHistoryEntries(
+          previous.length === 0 && isDemo()
+            ? demoPastMeasures().flatMap((rows) => toHistoryEntries(rows.map(formatData)))
+            : previous,
+          newHistoryEntries
+        )
+      );
 
       // --- 2. Update Zones with Aggregated Data ---
       setZones((previous) =>

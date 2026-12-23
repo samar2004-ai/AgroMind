@@ -142,7 +142,7 @@ export default function Login() {
             </h1>
 
             <p style={{ color: '#93A79C', fontSize: 16, maxWidth: 520, marginBottom: 28 }}>
-              Suivez vos capteurs IoT, recevez des alertes utiles et gardez un historique clair apres la modularisation.
+              Suivez vos capteurs IoT, recevez des alertes utiles et gardez un historique clair de vos cultures.
             </p>
 
             <div className="auth-hero-feature-list" style={{ display: 'grid', gap: 14 }}>
@@ -273,6 +273,14 @@ export default function Login() {
                   <span style={{ position: 'relative', zIndex: 1 }}>{loading ? 'Connexion en cours...' : 'Se connecter'}</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('/demo')}
+                style={{ width: '100%', minHeight: 54, borderRadius: 14, border: '1px solid #C9A84C', background: 'transparent', color: '#E8D080', font: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}
+              >
+                Essayer la démo, sans compte
+              </button>
 
               <div style={{ marginTop: 24, textAlign: 'center' }}>
                 <span style={{ fontSize: 16, color: '#6B8978' }}>Pas encore de compte ? </span>

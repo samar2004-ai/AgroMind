@@ -9,6 +9,10 @@
       "destination": "https://agromind-api-r5gh.onrender.com/uploads/:path*"
     },
     {
+      "source": "/alerts/:path+",
+      "destination": "https://agromind-api-r5gh.onrender.com/alerts/:path+"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

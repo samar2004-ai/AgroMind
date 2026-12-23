@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo } 
 import axios from 'axios';
 import { API_URL } from '../config/api';
 import { isTokenUsableForApi } from '../utils/authToken';
+import { DEMO_TOKEN, DEMO_USER } from '../demo/demo';
 
 const AuthContext = createContext(null);
 
@@ -135,18 +136,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const demoLogin = useCallback(() => {
-    const demoUser = {
-      id: 999,
-      fullName: 'Demo Utilisateur',
-      name: 'Demo Utilisateur',
-      email: 'demo@smartfarm.local',
-      role: 'farmer',
-      farm: { id: 1, farmName: 'Ferme Demo AgroMind' },
-      farmId: 1,
-      farmName: 'Ferme Demo AgroMind',
-    };
-    const demoToken = 'demo-token-offline';
-    const normalizedUser = persistSession(demoUser, demoToken);
+    const normalizedUser = persistSession(DEMO_USER, DEMO_TOKEN);
     setUser(normalizedUser);
     return true;
   }, []);

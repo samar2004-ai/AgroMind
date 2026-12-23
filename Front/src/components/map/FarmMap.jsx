@@ -5,6 +5,7 @@ Role: Voir docs/JURY_CODE_WALKTHROUGH.md pour le detail des fonctions et du flux
 
 import { MapContainer, Polygon, TileLayer, Tooltip as MapTooltip } from 'react-leaflet';
 import { MAP_CONFIG } from '../../utils/constants';
+import { DEMO_MAP_CENTER, isDemo } from '../../demo/demo';
 
 // JURY-FUNC: Orchestre la logique metier pour: farm map.
 export default function FarmMap({ zones, selectedId, onZoneClick }) {
@@ -30,7 +31,7 @@ export default function FarmMap({ zones, selectedId, onZoneClick }) {
         </div>
       </div>
 
-      <MapContainer center={MAP_CONFIG.center} zoom={MAP_CONFIG.zoom} style={{ height: 280, width: '100%' }} zoomControl>
+      <MapContainer center={isDemo() ? DEMO_MAP_CENTER : MAP_CONFIG.center} zoom={MAP_CONFIG.zoom} style={{ height: 280, width: '100%' }} zoomControl>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution=" OpenStreetMap" />
         {drawableZones.map((zone) => (
           <Polygon

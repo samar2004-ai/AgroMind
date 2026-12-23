@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { API_URL } from '../../config/api';
+import { isDemo } from '../../demo/demo';
 import { getAuthHeaders } from '../../utils/authToken';
 import { T } from '../../utils/helpers';
 import { CULTURES } from '../SettingsFarmSetup/constants';
@@ -909,7 +910,7 @@ export default function RequestsPage({ mode = 'auto' }) {
       setFarmerConfirmDialog({ open: false, password: '', error: '', busy: false, body: null });
       await fetchRequests();
       await fetchFarmerFormData();
-      alert('Demande envoyee avec succes. Un email de confirmation vous a ete envoye.');
+      alert(isDemo() ? 'Demande ajoutee a la demo.' : 'Demande envoyee avec succes. Un email de confirmation vous a ete envoye.');
     } catch (err) {
       setFarmerConfirmDialog(c => ({ ...c, error: err.message || 'Erreur de confirmation.' }));
     } finally {

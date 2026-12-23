@@ -384,13 +384,13 @@ export default function Dashboard() {
     },
     {
       title: 'Lumiere',
-      icon: 'Ã¢Ëœâ‚¬',
+      icon: null,
       lines: [{ dataKey: 'luminosite', label: 'Intensite', color: C.gold, value: (metrics.luminosite != null ? (Number(metrics.luminosite) / 1000).toFixed(1) : '--'), unit: 'klux' }],
     },
     hasAirQualityData
       ? {
           title: 'Qualite de l air',
-          icon: 'Ã¢Å¡â€”',
+          icon: null,
           lines: [
             { dataKey: 'qualiteAir', label: 'CO2', color: '#6EE7B7', value: formatMetric(metrics.qualiteAir, 0), unit: 'ppm' },
             { dataKey: 'ppm', label: 'Gaz', color: C.green, value: formatMetric(metrics.ppm, 0), unit: 'ppm' },
@@ -843,7 +843,7 @@ export default function Dashboard() {
 
         {!isAdmin ? (
         <>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 16 }}>
           <Card style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <div style={{ fontSize: 12, color: C.textMuted, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Meteo</div>
@@ -1013,7 +1013,7 @@ export default function Dashboard() {
             </Card>
           ) : null}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16, minHeight: 280, paddingBottom: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: 16, minHeight: 280, paddingBottom: 20 }}>
             {summaryCards.map((card) => (
               <Card key={card.title} style={{ padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <div
